@@ -217,6 +217,11 @@ function switched(history) {
   return !!(a && b && a !== b);
 }
 const FOLLOWUP = /(^|[^\p{L}])(это|этот|that|it|this)([^\p{L}]|$)|мұны|осыны|соны|^а /iu;
+// вопрос с числами (пример, сравнение, задача) — как is_math в chat.py
+const MATH_RE = /[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[0-9]+|[0-9]+\D{0,20}(кейін|после|after)/i;
+const MATH_VOTES = 9;
+function isMath(t) { return MATH_RE.test(t); }
+
 function freshContext(history) {   // как fresh_context в lang.py
   const last = history[history.length - 1] || "";
   if (WANT.some(([, r]) => r.test(last))) return (last.match(/[\p{L}\p{N}]+/gu) || []).length > 3 && !FOLLOWUP.test(last);
@@ -256,7 +261,10 @@ function personalize(text, name, history, keep) {
   text = text.replace(/, ([A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{1,14})(?=[.!?,])/g, (m, w) => known.has(w) ? m : ", " + name);
   const last = history[history.length - 1] || "";
   if (GREET_IN.test(last) && !text.includes(name)) text = text.replace(GREET_OUT, (m) => m + ", " + name);
-  return text;
+  // «Привет, Нур, Что нового?» -> «Привет, Нур! Что нового?» (но «Нур, Абай был поэтом» не трогаем)
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(esc + ", ([A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]*)", "g"),
+                      (m, w) => known.has(w) ? m : name + "! " + w);
 }
 
 function contextIds(gpt, tok, history, maxNew) {

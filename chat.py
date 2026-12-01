@@ -89,6 +89,17 @@ def logprob(prefix, reply_ids):
     return lp.gather(1, torch.tensor(seq[-n:])[:, None]).mean().item()
 
 
+MATH = re.compile(r"[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[0-9]+|[0-9]+\D{0,20}(кейін|после|after)", re.I)
+
+
+MATH_VOTES = 9
+
+
+def is_math(t):
+    """Вопрос с числами (пример, сравнение, задача) — на него отвечаем по одному вопросу и без фантазий."""
+    return bool(MATH.search(t))
+
+
 def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_cand=N_CAND, mmi=MMI,
           return_all=False):
     """history — список реплик по очереди (последняя — от человека).
@@ -100,7 +111,10 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         norm.append(normalize(t, hint))
     history = norm
     want = target_lang(history)
-    ids = context_ids(history[-1:] if fresh_context(history) else history)       # отвечаем на языке собеседника (см. lang.py)
+    math = is_math(history[-1])
+    if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
+        temperature, rep_penalty, mmi, n_cand = 0.6, 1.0, 0.0, MATH_VOTES
+    ids = context_ids(history[-1:] if math or fresh_context(history) else history)       # отвечаем на языке собеседника (см. lang.py)
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])
     cands = {}
     tries = 0
@@ -109,7 +123,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         out = model.generate(ids, max_new=MAX_NEW, temperature=temperature, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
         if out:
-            cands[tuple(out)] = None
+            cands[tuple(out)] = cands.get(tuple(out), 0) + 1
     if not cands:
         return "..."
     scored = []
@@ -123,6 +137,15 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     best_cond = max(x[2] for x in scored)
     scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
                                x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, x[0]), reverse=True)
+    if math:   # голосование: несколько попыток решить пример, берём ответ, который получался чаще всего
+        votes = {}
+        for c, n in cands.items():
+            num = re.findall(r"[0-9]+", tok.decode(c))
+            if num:
+                votes[num[-1]] = votes.get(num[-1], 0) + n
+        if votes:
+            top = max(votes, key=votes.get)
+            scored.sort(key=lambda x: (re.findall(r"[0-9]+", x[1])[-1:] == [top]), reverse=True)
     return scored if return_all else scored[0][1]
 
 

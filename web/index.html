@@ -429,8 +429,12 @@ async function answer() {
     const b = addRow("bot", direct); history.push(direct); renderCands([]); return;
   }
   const want = targetLang(history);
-  const ids = contextIds(gpt, tok, freshContext(history) ? history.slice(-1) : history, MAX_NEW);
+  // пример с числами: решаем его несколько раз аккуратно и берём ответ, который получался чаще всего
+  const math = isMath(history[history.length - 1] || "");
+  if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
+  const ids = contextIds(gpt, tok, math || freshContext(history) ? history.slice(-1) : history, MAX_NEW);
   const gs = { ...s, ban: want ? BANS[want] : null };
+  const count = new Map();
   const bubble = addRow("bot");
   bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i><small></small></span>';
   const note = bubble.querySelector("small");
@@ -445,6 +449,7 @@ async function answer() {
     const g = generateOne(gpt, ids, gs, MAX_NEW);
     const key = g.out.join(",");
     if (g.out.length && !seen.has(key)) seen.set(key, g);
+    count.set(key, (count.get(key) || 0) + 1);
   }
   note.textContent = "выбирает лучший";
   await tick();
@@ -458,6 +463,13 @@ async function answer() {
   const done = c => /[.!?"]$/.test(c.text) && c.cond >= bestCond - 0.6 ? 1 : 0;
   const okLang = c => !want || [want, null].includes(langOf(c.text)) ? 1 : 0;
   cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (b.score - a.score));
+  if (math) {   // голосование по последнему числу в ответе
+    const lastNum = c => (c.text.match(/[0-9]+/g) || []).pop();
+    const votes = new Map();
+    for (const c of cands) if (lastNum(c)) votes.set(lastNum(c), (votes.get(lastNum(c)) || 0) + count.get(c.out.join(",")));
+    const top = [...votes].sort((a, b) => b[1] - a[1])[0];
+    if (top) cands.sort((a, b) => (lastNum(b) === top[0]) - (lastNum(a) === top[0]));
+  }
   renderCands(cands);
   bubble.textContent = "";
   if (!cands.length || !cands[0].text) { bubble.textContent = "…"; history.push("..."); return; }
