@@ -170,6 +170,31 @@ function normalize(t) {
   return t;
 }
 
+// ---------- имя собеседника ----------
+// Аид учился на диалогах из фильмов и иногда обращается к собеседнику по случайному имени («Привет, Митч.»).
+// Если мы знаем имя, подставляем его, а на приветствие отвечаем по имени.
+const CAP_WORD = /[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+/g;
+const GREET_IN = /^(привет|здравствуй|здравствуйте|здорово|хай|салам|сәлем|салем|сәлеметсіз|hi|hello|hey|good (morning|evening|afternoon)|добр(ый|ое) (день|вечер|утро)|доброе утро|қайырлы)/i;
+const GREET_OUT = /^(Привет|Здравствуй|Здравствуйте|Сәлем|Салем|Сәлеметсіз бе|Hi there|Hello there|Hey there|Hi|Hello|Hey|Доброе утро|Добрый день|Добрый вечер|Good morning|Good evening)(-[a-zа-яәғқңөұүһі]+)?(?=[!.,]|$)/;
+const NAME_Q = [
+  [/как меня зовут|мо[её] имя\??$|помнишь,? как меня|знаешь,? как меня/i, n => `Тебя зовут ${n}.`],
+  [/менің атым кім|менің есімім кім|атымды білесің бе|менің атым қалай/i, n => `Сенің атың ${n}.`],
+  [/what('?s| is) my name|do you (know|remember) my name/i, n => `Your name is ${n}.`],
+];
+function nameAnswer(userText, name) {
+  if (!name) return null;
+  for (const [re, f] of NAME_Q) if (re.test(userText)) return f(name);
+  return null;
+}
+function personalize(text, name, history, keep) {
+  if (!name) return text;
+  const known = new Set([...(history.join(" ").match(CAP_WORD) || []), ...keep]);
+  text = text.replace(/, ([A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{1,14})(?=[.!?,])/g, (m, w) => known.has(w) ? m : ", " + name);
+  const last = history[history.length - 1] || "";
+  if (GREET_IN.test(last) && !text.includes(name)) text = text.replace(GREET_OUT, (m) => m + ", " + name);
+  return text;
+}
+
 function contextIds(gpt, tok, history, maxNew) {
   let ids = [];
   for (const t of history) ids.push(SEP, ...tok.encode(" " + t));

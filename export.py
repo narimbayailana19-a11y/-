@@ -60,7 +60,20 @@ ft = re.findall(r"дообучение, шаг (\d+): ошибка на отве
 if ft:
     stats["ft_steps"] = int(ft[-1][0])
     stats["ft_loss"] = float(ft[-1][1])
-meta = {"stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
+# слова с большой буквы из базы знаний и диалогов Аида: их нельзя принимать за случайное имя собеседника
+import sys
+sys.path.insert(0, str(HERE))
+import persona, knowledge
+keep = set()
+txt = []
+for lg in ("ru", "kk", "en"):
+    for qs, ans in persona.INTENTS[lg] + persona.FACTS[lg]:
+        txt += ans + qs
+for e in knowledge.KB:
+    txt += list(e[4:7]) + [e[1][0], e[1][1], e[2], e[3]]
+for t in txt:
+    keep |= set(re.findall(r"[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+", t))
+meta = {"keep_words": sorted(keep), "stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
         "vocab": tokj["vocab"], "merges": tokj["merges"]}
 (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False))
 print(f"веса: {len(blob) / 1e6:.1f} МБ в {len(parts)} частях")
