@@ -12,6 +12,11 @@ class Tokenizer {
   }
   encodeWord(w) {
     if (this.cache.has(w)) return this.cache.get(w);
+    if (/^ ?[0-9]+$/.test(w)) {   // числа — по одной цифре, как в tokenizer.py
+      const sp = w[0] === " ", head = sp ? w.slice(0, 2) : w[0];
+      const ids = [this.id.get(head), ...Array.from(w.slice(sp ? 2 : 1), c => this.id.get(c))];
+      this.cache.set(w, ids); return ids;
+    }
     let s = Array.from(w);
     while (s.length > 1) {
       let best = -1, br = Infinity;
@@ -154,17 +159,23 @@ function pick(logits, generated, s) {
 
 // ======================= Ответ: несколько вариантов -> выбор самого связного =======================
 // «привет» -> «Привет.»: так выглядят реплики в обучающих диалогах
-const QUESTION = new RegExp("^[0-9]+ ?(\\+ ?|плюс |plus |қосу )[0-9]+|^(кто|что|где|как|когда|почему|зачем|сколько|какой|какая|какое|какие|куда|откуда|чей|what|who|where|when|why|how|do|does|did|are|is|can|will|would|could|should|have|has)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(кім|не|неге|неше|қай|қанша|ма|ме|ба|бе|па|пе)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(қалай|қайда|қашан|қандай|қанша|нешін|кімсің|кімнің)|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])ли(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])", "i");
-function plusWords(t) {   // «+» и «=» нет в словаре: «2+3=?» -> «2 плюс 3?»
-  if (!t.includes("+")) return t;
-  const w = /[ӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(t) ? "қосу" : /[A-Za-z]/.test(t) ? "plus" : "плюс";
-  return t.replace(/ ?\+ ?/g, ` ${w} `).replace(/ ?= ?\??/g, "?").trim();
+const QUESTION = new RegExp("^[0-9]+ ?(\\+ ?|плюс |минус |умножить на |разделить на |plus |minus |times |divided by |қосу |алу |көбейту |бөлу )[0-9]+|^(кто|что|где|как|когда|почему|зачем|сколько|какой|какая|какое|какие|куда|откуда|чей|what|who|where|when|why|how|do|does|did|are|is|can|will|would|could|should|have|has)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(кім|не|неге|неше|қай|қанша|ма|ме|ба|бе|па|пе)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(қалай|қайда|қашан|қандай|қанша|нешін|кімсің|кімнің)|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])ли(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])", "i");
+const MATH_W = { ru: { "+": "плюс", "-": "минус", "*": "умножить на", "/": "разделить на" },
+  kk: { "+": "қосу", "-": "алу", "*": "көбейту", "/": "бөлу" },
+  en: { "+": "plus", "-": "minus", "*": "times", "/": "divided by" } };
+const MATH_OP = { "+": "+", "-": "-", "−": "-", "–": "-", "*": "*", "×": "*", "x": "*", "х": "*", "·": "*", "/": "/", ":": "/", "÷": "/" };
+function mathWords(t, hint) {   // как math_words в chat.py: «23+45=» -> «23 плюс 45?»
+  if (!/[0-9] ?[-+−–*×xх·/:÷] ?[0-9]/.test(t)) return t;
+  const lang = /[ӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(t) ? "kk" : /[A-Za-wyz]/.test(t) ? "en" : /[А-Яа-яЁё]/.test(t.replace(/х/g, "")) ? "ru" : (hint || "ru");
+  let prev = null;
+  while (prev !== t) { prev = t; t = t.replace(/([0-9]) ?([-+−–*×xх·/:÷]) ?([0-9])/, (m, a, op, b) => `${a} ${MATH_W[lang][MATH_OP[op]]} ${b}`); }
+  return t.replace(/ ?= ?\??/g, "?").trim();
 }
 
-function normalize(t) {
+function normalize(t, hint) {
   t = t.trim().replace(/\s+/g, " ");
   if (!t) return t;
-  t = plusWords(t);
+  t = mathWords(t, hint);
   t = t[0].toUpperCase() + t.slice(1);
   t = t.replace(/(^|[^A-Za-z])i(?![A-Za-z])/g, "$1I");
   if (!/[.!?]$/.test(t)) t += QUESTION.test(t) ? "?" : ".";

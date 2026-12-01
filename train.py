@@ -20,14 +20,15 @@ torch.manual_seed(42)
 torch.set_num_threads(4)
 
 STEPS = int(sys.argv[1]) if len(sys.argv) > 1 else 11000
-BATCH = 64
+BATCH = int(os.environ.get("BATCH", 64))
 LR = float(os.environ.get("LR", 1.5e-3))
 WARMUP = int(os.environ.get("WARMUP", 400))
 STEP0 = int(os.environ.get("STEP0", 0))  # для лога: сколько шагов уже было
-cfg = Config(vocab_size=8192, ctx=128, d=384, n_layers=8, n_heads=6)
+INIT = os.environ.get("INIT")  # продолжить обучение с готовой модели (её размер берём из файла)
+cfg = Config(**torch.load(INIT, map_location="cpu")["cfg"]) if INIT else Config(vocab_size=8192, ctx=128, d=384, n_layers=8, n_heads=6)
 
 # три языка; доля каждого в обучающих пачках
-LANGS = {"ru": 0.4, "en": 0.3, "kk": 0.3}
+LANGS = {"ru": 0.37, "en": 0.275, "kk": 0.275, "math": 0.08}   # math: примеры из math_data.py
 train = {k: np.fromfile(f"data/{k}_train.bin", dtype=np.uint16) for k in LANGS}
 val = {k: np.fromfile(f"data/{k}_val.bin", dtype=np.uint16) for k in LANGS}
 tok = BPETokenizer.load("data/tokenizer.json")
@@ -45,7 +46,6 @@ def batch(split, lang=None):
 
 
 model = GPT(cfg)
-INIT = os.environ.get("INIT")  # продолжить обучение с готовой модели
 if INIT:
     model.load_state_dict(torch.load(INIT, map_location="cpu")["model"])
     print("продолжаем с", INIT)
@@ -115,7 +115,7 @@ for step in range(1, STEPS + 1):
         msg = f"=== шаг {STEP0 + step}: val loss {vl:.3f} (" + ", ".join(f"{k} {v:.3f}" for k, v in res.items()) + ")"
         print(msg, flush=True)
         log.write(msg + "\n")
-        for p in ["Привет! Как дела?", "Что ты делаешь вечером?", "Сәлем! Қалың қалай?", "Бүгін не істейсің?", "Hi! How are you?", "What are you doing tonight?"]:
+        for p in ["Сколько будет 23 плюс 45?", "17 қосу 8 неше болады?", "What is 7 times 8?", "Привет! Как дела?", "Что ты делаешь вечером?", "Сәлем! Қалың қалай?", "Бүгін не істейсің?", "Hi! How are you?", "What are you doing tonight?"]:
             s = f"   > {p}\n   < {sample(p)}"
             print(s, flush=True)
             log.write(s + "\n")

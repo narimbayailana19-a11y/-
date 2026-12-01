@@ -23,6 +23,7 @@ import torch
 from model import GPT, Config
 from persona import persona_pairs
 from knowledge import kb_pairs
+from math_data import math_pair
 from translate_data import load_all as load_tr, sample as sample_tr
 from tokenizer import BPETokenizer, SEP, EOD, PAD
 
@@ -30,8 +31,8 @@ torch.set_num_threads(4)
 torch.manual_seed(0)
 random.seed(0)
 tok = BPETokenizer.load("data/tokenizer.json")
-MAXLEN = 128   # длина одного примера в токенах (= окно модели)
-CTX_LIMIT = 88  # контекст обрезается так же, как в чате: ctx - MAX_NEW
+MAXLEN = 256   # длина одного примера в токенах (= окно модели)
+CTX_LIMIT = 200  # контекст обрезается так же, как в чате: ctx - MAX_NEW
 
 
 def load(path):
@@ -167,6 +168,15 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     multi = [make_example(c, a, True) for lg in ("ru", "kk", "en") for c, a in kb_pairs(rnd, lg, 15_000)]
     groups = load_tr()
     multi += [make_example(*sample_tr(rnd, groups), True) for _ in range(90_000)]
+    # математика: отдельный вопрос или посреди разговора
+    for _ in range(80_000):
+        lg = rnd.choice(["ru", "kk", "en"])
+        q, a = math_pair(rnd, lg)
+        if rnd.random() < 0.3:
+            q0, a0 = math_pair(rnd, lg)
+            multi.append(make_example([q0, a0, q], a, True))
+        else:
+            multi.append(make_example([q], a, True))
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:
@@ -206,7 +216,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     t0 = time.time()
     n_persona = batch // 5  # каждый пятый пример — про Аида (на трёх языках)
     n_kk = batch // 8       # каждый восьмой — казахский «вопрос -> отзыв»
-    n_multi = batch // 5    # каждый пятый — знания на трёх языках и перевод
+    n_multi = batch // 4    # каждый четвёртый — знания, перевод и математика
     for step in range(1, steps + 1):
         cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
         for g in opt.param_groups:

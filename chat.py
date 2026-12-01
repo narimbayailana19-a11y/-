@@ -34,26 +34,35 @@ MMI = 0.5       # насколько сильно штрафовать «уни�
 MAX_GAP = 0.6   # насколько вариант может быть менее вероятным (на токен), чем самый вероятный
 
 
-QUESTION = re.compile(r"(?i)^[0-9]+ ?(\+ ?|плюс |plus |қосу )[0-9]+|^(кто|что|где|как|когда|почему|зачем|сколько|какой|какая|какое|какие|куда|откуда|чей|what|who|where|when|why|how|do|does|did|are|is|can|will|would|could|should|have|has)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(кім|не|неге|неше|қай|қанша|ма|ме|ба|бе|па|пе)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(қалай|қайда|қашан|қандай|қанша|нешін|кімсің|кімнің)|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])ли(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])")
+QUESTION = re.compile(r"(?i)^[0-9]+ ?(\+ ?|плюс |минус |умножить на |разделить на |plus |minus |times |divided by |қосу |алу |көбейту |бөлу )[0-9]+|^(кто|что|где|как|когда|почему|зачем|сколько|какой|какая|какое|какие|куда|откуда|чей|what|who|where|when|why|how|do|does|did|are|is|can|will|would|could|should|have|has)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(кім|не|неге|неше|қай|қанша|ма|ме|ба|бе|па|пе)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(қалай|қайда|қашан|қандай|қанша|нешін|кімсің|кімнің)|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])ли(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])")
 
 
-def plus_words(t):
-    """«+» и «=» нет в словаре: «2+3=?» -> «2 плюс 3?» (қосу / plus по языку фразы)."""
-    if "+" not in t:
+MATH_W = {"ru": {"+": "плюс", "-": "минус", "*": "умножить на", "/": "разделить на"},
+          "kk": {"+": "қосу", "-": "алу", "*": "көбейту", "/": "бөлу"},
+          "en": {"+": "plus", "-": "minus", "*": "times", "/": "divided by"}}
+MATH_OP = {"+": "+", "-": "-", "−": "-", "–": "-", "*": "*", "×": "*", "x": "*", "х": "*", "·": "*", "/": "/", ":": "/", "÷": "/"}
+
+
+def math_words(t, hint=None):
+    """Знаков «+», «=» и т.п. нет в словаре: «23+45=» -> «23 плюс 45?» (на языке фразы или разговора)."""
+    if not re.search(r"[0-9] ?[-+−–*×xх·/:÷] ?[0-9]", t):
         return t
-    w = "қосу" if re.search("[ӘәҒғҚқҢңӨөҰұҮүҺһІі]", t) else "plus" if re.search("[A-Za-z]", t) else "плюс"
-    t = re.sub(r" ?\+ ?", f" {w} ", t)
-    t = re.sub(r" ?= ?\??", "?", t).strip()
-    return t
+    lang = "kk" if re.search("[ӘәҒғҚқҢңӨөҰұҮүҺһІі]", t) else "en" if re.search("[A-Za-wyz]", t) else \
+        "ru" if re.search("[А-Яа-яЁё]", t.replace("х", "")) else (hint or "ru")
+    prev = None
+    while prev != t:
+        prev = t
+        t = re.sub(r"([0-9]) ?([-+−–*×xх·/:÷]) ?([0-9])", lambda m: f"{m[1]} {MATH_W[lang][MATH_OP[m[2]]]} {m[3]}", t)
+    return re.sub(r" ?= ?\??", "?", t).strip()
 
 
-def normalize(t):
+def normalize(t, hint=None):
     """Пользователь пишет «привет», «қалайсың», «how are you». В обучающих диалогах реплики выглядят
     как «Привет.», «Қалайсың?», «How are you?». Приводим к такому виду."""
     t = re.sub(r"\s+", " ", t.strip())
     if not t:
         return t
-    t = plus_words(t)
+    t = math_words(t, hint)
     t = t[0].upper() + t[1:]
     t = re.sub(r"\bi\b", "I", t)
     if t[-1] not in ".!?":
@@ -85,7 +94,11 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     """history — список реплик по очереди (последняя — от человека).
     Придумываем несколько ответов и выбираем самый связный:
       оценка = log P(ответ | разговор) - mmi * log P(ответ без разговора)."""
-    history = [normalize(t) for t in history]
+    norm = []
+    for i, t in enumerate(history):   # «2+2» без слов — на языке, на котором шёл разговор
+        hint = next((lang_of(norm[j]) for j in range(i - 2, -1, -2) if lang_of(norm[j])), None)
+        norm.append(normalize(t, hint))
+    history = norm
     want = target_lang(history)
     ids = context_ids(history[-1:] if fresh_context(history) else history)       # отвечаем на языке собеседника (см. lang.py)
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])

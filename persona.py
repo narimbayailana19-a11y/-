@@ -370,7 +370,7 @@ for a_ in range(0, 11):
         FACTS_RU.append(([f"Сколько будет {a_} плюс {b_}?", f"{a_} плюс {b_}?", f"Сколько будет {a_} плюс {b_}"],
                          [f"{a_} плюс {b_} будет {s}."]))
         FACTS_KK.append(([f"{a_} қосу {b_} неше болады?", f"{a_} қосу {b_}?", f"{a_} қосу {b_} неше?"],
-                         [f"{a_} қосу {b_} {s} болады."]))
+                         [f"{a_} қосу {b_} тең {s}."]))
         FACTS_EN.append(([f"What is {a_} plus {b_}?", f"{a_} plus {b_}?", f"How much is {a_} plus {b_}?"],
                          [f"{a_} plus {b_} is {s}."]))
 FACTS_EN += [

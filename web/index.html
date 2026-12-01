@@ -496,7 +496,10 @@ $("form").addEventListener("submit", async e => {
   const text = q.value.trim();
   if (!text || busy || !gpt) return;
   busy = true; q.value = ""; fit(); canSend();
-  addRow("me", text); history.push(normalize(text));
+  addRow("me", text);
+  let hint = null;   // «2+2» без слов — на языке, на котором шёл разговор
+  for (let j = history.length - 2; j >= 0 && !hint; j -= 2) hint = langOf(history[j]);
+  history.push(normalize(text, hint));
   try { await answer(); } catch (err) { addNote("Ошибка: " + err.message); }
   saveChat();
   busy = false; canSend(); setStatus("on", "на связи"); refocus();

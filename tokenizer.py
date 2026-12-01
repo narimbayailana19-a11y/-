@@ -23,6 +23,7 @@ PAD, UNK, SEP, EOD, TXT = 0, 1, 2, 3, 4
 
 # разбиваем текст на «слова»: пробел прилипает к началу следующего слова
 L = "А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z"
+DIGITS = re.compile(r" ?[0-9]+")
 WORD_RE = re.compile(rf" ?[{L}]+| ?[0-9]+| ?[^\s{L}0-9]+|\s+")
 
 
@@ -104,6 +105,11 @@ class BPETokenizer:
     def _encode_word(self, w):
         if w in self.cache:
             return self.cache[w]
+        if DIGITS.fullmatch(w):
+            # числа — по одной цифре («68» -> « 6», «8»): так модели проще считать
+            ids = [self.tok2id[w[:2] if w[0] == " " else w[0]]] + [self.tok2id[c] for c in w[2 if w[0] == " " else 1:]]
+            self.cache[w] = ids
+            return ids
         sym = list(w)
         while len(sym) > 1:
             best, best_rank = None, None
