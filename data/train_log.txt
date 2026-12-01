@@ -340,3 +340,136 @@
 === дообучение, шаг 2000: ошибка на ответах 2.193
 === дообучение, шаг 2500: ошибка на ответах 2.187
 === дообучение, шаг 3000: ошибка на ответах 2.186
+=== шаг 12500: val loss 2.573 (ru 3.145, en 2.720, kk 3.566, math 0.859)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 109.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 18.
+   > What is 7 times 8?
+   < 7 times 8 is 11.
+   > Привет! Как дела?
+   < Я просто устал, А ты не хочешь прогуляться?
+   > Что ты делаешь вечером?
+   < Иди, я сказал ему.
+   > Сәлем! Қалың қалай?
+   < Менің ойымша, Қалың қалай?
+   > Бүгін не істейсің?
+   < Сәлеметсіз бе? Менің ағам бар.
+   > Hi! How are you?
+   < Hi. I'm great, thanks. Do you know who the highest paid a game in a game?
+   > What are you doing tonight?
+   < I'm good, thank you.
+=== шаг 13000: val loss 2.509 (ru 3.095, en 2.692, kk 3.444, math 0.807)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 42.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 23.
+   > What is 7 times 8?
+   < 7 times 8 is 45.
+   > Привет! Как дела?
+   < Прямо сейчас, Я уже все в порядке.
+   > Что ты делаешь вечером?
+   < Пока не знаю, что скажешь.
+   > Сәлем! Қалың қалай?
+   < Маған ұнады.
+   > Бүгін не істейсің?
+   < Нет, не хочу.
+   > Hi! How are you?
+   < Great, thanks for asking. Do you like to watch the NFL?
+   > What are you doing tonight?
+   < I am a big microwave fan of the NBA, like Keanu RB Bay who is furthering for the NFL?
+=== шаг 13500: val loss 2.468 (ru 3.076, en 2.602, kk 3.431, math 0.766)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 92.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 29.
+   > What is 7 times 8?
+   < 7 times 8 is 58.
+   > Привет! Как дела?
+   < Все хорошо.
+   > Что ты делаешь вечером?
+   < Нет, Мне не нравится больше.
+   > Сәлем! Қалың қалай?
+   < Өте керемет ойын мен бұл ойынды жақсы көремін.
+   > Бүгін не істейсің?
+   < Езжіл деп жазыпты.
+   > Hi! How are you?
+   < Hi. I'm looking to book a movie ticket for a movie tonight at home tonight.
+   > What are you doing tonight?
+   < I'm looking to go see a movie tonight.
+=== шаг 14000: val loss 2.433 (ru 3.038, en 2.576, kk 3.378, math 0.742)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 79.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 22.
+   > What is 7 times 8?
+   < 7 times 8 is 40.
+   > Привет! Как дела?
+   < Вроде ничего не знаю.
+   > Что ты делаешь вечером?
+   < Сказал, что это не имеет значения.
+   > Сәлем! Қалың қалай?
+   < Жаксы! Осындай ойындар көп болсын!
+   > Бүгін не істейсің?
+   < Нет, не собираюсь.
+   > Hi! How are you?
+   < I'm great! I have a good day. How about you?
+   > What are you doing tonight?
+   < Well, I was thinking about a cast of anti-smory so I was just thinking, I was thinking about the other one where I want to be here in a little n
+=== шаг 14500: val loss 2.408 (ru 2.999, en 2.592, kk 3.327, math 0.712)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 76.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 25.
+   > What is 7 times 8?
+   < 7 times 8 is 48.
+   > Привет! Как дела?
+   < Прекрасно, Я устала.
+   > Что ты делаешь вечером?
+   < А разве ты не можешь показать мне свое место?
+   > Сәлем! Қалың қалай?
+   < Сәлеметсіз бе? Озыным, наным бар! Өкінішті.
+   > Бүгін не істейсің?
+   < Қажет екен.
+   > Hi! How are you?
+   < I'm great! Do you like football?
+   > What are you doing tonight?
+   < I'm doing good, and you?
+=== шаг 15000: val loss 2.373 (ru 2.975, en 2.561, kk 3.246, math 0.710)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 78.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 29.
+   > What is 7 times 8?
+   < 7 times 8 is 56.
+   > Привет! Как дела?
+   < Довольно.
+   > Что ты делаешь вечером?
+   < Ищу, Вот, знаю.
+   > Сәлем! Қалың қалай?
+   < Меніңше.
+   > Бүгін не істейсің?
+   < Өте керемет екен.
+   > Hi! How are you?
+   < I am good, thanks. Do you like the NFL?
+   > What are you doing tonight?
+   < Hi, I'm looking for a restaurant that has a bar.
+=== шаг 15500: val loss 2.338 (ru 2.935, en 2.500, kk 3.232, math 0.685)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 79.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 24.
+   > What is 7 times 8?
+   < 7 times 8 is 48.
+   > Привет! Как дела?
+   < Скоро уже, на диване.
+   > Что ты делаешь вечером?
+   < Я делаю это, Ты ведь не хочешь?
+   > Сәлем! Қалың қалай?
+   < Саламатсыздарма! Неге менен 5 жұлдыз қоям.
+   > Бүгін не істейсің?
+   < Қалай қосылған.
+   > Hi! How are you?
+   < Good, I'm looking for a movie to watch at home.
+   > What are you doing tonight?
+   < I am good, but my brother was making the right to Mike. Don't you?
