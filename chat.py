@@ -1,0 +1,122 @@
+"""
+Шаг 5. Приложение для общения с нейросетью.
+
+  python chat.py          — веб-чат на http://localhost:8000 (сначала python export.py)
+  python chat.py --cli    — чат прямо в терминале
+"""
+import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import torch
+
+from model import GPT, Config
+from tokenizer import BPETokenizer, SEP, EOD, PAD, UNK, TXT
+
+HERE = Path(__file__).parent
+torch.set_num_threads(4)
+
+import os
+import re
+
+ck = torch.load(HERE / "data" / os.environ.get("MODEL", "aid.pt"), map_location="cpu")
+model = GPT(Config(**ck["cfg"]))
+model.load_state_dict(ck["model"])
+model.eval()
+tok = BPETokenizer.load(HERE / "data" / "tokenizer.json")
+MAX_NEW = 40
+N_CAND = 6      # сколько вариантов ответа придумывать
+MMI = 0.5       # насколько сильно штрафовать «универсальные» ответы, не связанные с репликой
+MAX_GAP = 0.6   # насколько вариант может быть менее вероятным (на токен), чем самый вероятный
+
+
+QUESTION = re.compile(r"(?i)^(кто|что|где|как|когда|почему|зачем|сколько|какой|какая|какое|какие|куда|откуда|чей|what|who|where|when|why|how|do|does|did|are|is|can|will|would|could|should|have|has)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(кім|не|неге|неше|қай|қанша|ма|ме|ба|бе|па|пе)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(қалай|қайда|қашан|қандай|қанша|нешін|кімсің|кімнің)|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])ли(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])")
+
+
+def normalize(t):
+    """Пользователь пишет «привет», «қалайсың», «how are you». В обучающих диалогах реплики выглядят
+    как «Привет.», «Қалайсың?», «How are you?». Приводим к такому виду."""
+    t = re.sub(r"\s+", " ", t.strip())
+    if not t:
+        return t
+    t = t[0].upper() + t[1:]
+    t = re.sub(r"\bi\b", "I", t)
+    if t[-1] not in ".!?":
+        t += "?" if QUESTION.search(t) else "."
+    return t
+
+
+def context_ids(history):
+    ids = []
+    for t in history:
+        ids += [SEP] + tok.encode(" " + t)
+    ids.append(SEP)
+    limit = model.c.ctx - MAX_NEW
+    return [EOD] + ids if len(ids) < limit else ids[-limit:]  # EOD = «начало разговора»
+
+
+@torch.no_grad()
+def logprob(prefix, reply_ids):
+    """Средний log P(ответ | prefix) на токен (вместе с завершающим <sep>)."""
+    seq = (prefix + reply_ids + [SEP])[-model.c.ctx:]
+    n = len(reply_ids) + 1
+    logits, _ = model(torch.tensor([seq]))
+    lp = torch.log_softmax(logits[0, -n - 1:-1].float(), -1)
+    return lp.gather(1, torch.tensor(seq[-n:])[:, None]).mean().item()
+
+
+def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_cand=N_CAND, mmi=MMI,
+          return_all=False):
+    """history — список реплик по очереди (последняя — от человека).
+    Придумываем несколько ответов и выбираем самый связный:
+      оценка = log P(ответ | разговор) - mmi * log P(ответ без разговора)."""
+    history = [normalize(t) for t in history]
+    ids = context_ids(history)
+    cands = {}
+    for _ in range(n_cand):
+        out = model.generate(ids, max_new=MAX_NEW, temperature=temperature, top_k=top_k, top_p=top_p,
+                             rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=(PAD, UNK, EOD, TXT))
+        if out:
+            cands[tuple(out)] = None
+    if not cands:
+        return "..."
+    scored = []
+    for c in cands:
+        cond = logprob(ids, list(c))
+        unc = logprob([EOD, SEP], list(c))
+        scored.append((cond - mmi * unc, tok.decode(c).strip(), cond, unc))
+    # 1) оборванные ответы (без точки, «!» или «?» в конце) идут в конец списка;
+    # 2) варианты, которые сама модель считает гораздо менее вероятными, чем лучший, тоже
+    #    (иначе штраф за общие фразы поощряет странные обрывки вроде «Сә.»)
+    best_cond = max(x[2] for x in scored)
+    scored.sort(key=lambda x: (x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, x[0]), reverse=True)
+    return scored if return_all else scored[0][1]
+
+
+class Handler(SimpleHTTPRequestHandler):
+    """Отдаёт папку web/: страница сама запускает нейросеть в браузере (JavaScript)."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(HERE / "web"), **kw)
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    if "--cli" in sys.argv:
+        print("Чат с Аидом. Пустая строка — новый разговор, Ctrl+C — выход.")
+        hist = []
+        while True:
+            q = input("\nВы: ").strip()
+            if not q:
+                hist = []
+                print("(новый разговор)")
+                continue
+            hist.append(q)
+            a = reply(hist)
+            hist.append(a)
+            print("Аид:", a)
+    else:
+        print("Откройте http://localhost:8000")
+        ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()

@@ -1,0 +1,242 @@
+"""
+Шаг 6. Дообучение: учим модель отвечать именно на сказанное.
+
+1) Из корпуса берём пары «реплика -> ответ».
+2) Базовая модель оценивает связность каждой пары:
+     PMI = log P(ответ | реплика) - log P(ответ)
+   Если реплика сильно повышает вероятность ответа, они связаны.
+   Если ответ одинаково вероятен и без реплики, это «случайная фраза из фильма».
+3) Оставляем самые связные пары и добавляем диалоги про личность Аида (persona.py).
+4) Дообучаем, считая ошибку только на ответе, а не на чужих репликах.
+
+  python finetune.py score     — оценить пары (около 15 минут)
+  python finetune.py train     — дообучить (около 40 минут)
+"""
+import math
+import random
+import sys
+import time
+
+import numpy as np
+import torch
+
+from model import GPT, Config
+from persona import persona_pairs
+from tokenizer import BPETokenizer, SEP, EOD, PAD
+
+torch.set_num_threads(4)
+torch.manual_seed(0)
+random.seed(0)
+tok = BPETokenizer.load("data/tokenizer.json")
+MAXLEN = 128   # длина одного примера в токенах (= окно модели)
+CTX_LIMIT = 88  # контекст обрезается так же, как в чате: ctx - MAX_NEW
+
+
+def load(path):
+    ck = torch.load(path, map_location="cpu")
+    m = GPT(Config(**ck["cfg"]))
+    m.load_state_dict(ck["model"])
+    return m, ck
+
+
+def enc(t):
+    return tok.encode(" " + t)
+
+
+def make_example(ctx, reply, start):
+    """ctx — список реплик; start=True, если ctx начинается с начала диалога.
+    Возвращает (токены, маска «считать ошибку»)."""
+    r = enc(reply) + [SEP]
+    c = []
+    for t in ctx:
+        c += [SEP] + enc(t)
+    c.append(SEP)
+    if start:
+        c = [EOD] + c
+    # Обрезаем контекст ровно как в чате. Раньше длинные примеры всегда заканчивались
+    # на одной и той же позиции, и модель выучила «на этой позиции реплика кончается».
+    c = c[-CTX_LIMIT:]
+    if len(c) + len(r) > MAXLEN:
+        return None
+    ids = c + r
+    mask = [0] * len(c) + [1] * len(r)
+    return ids, mask
+
+
+def read_pairs(limit_dialogs, path="data/corpus.txt"):
+    """Пары (контекст до 2 реплик, ответ, с начала ли диалога) из корпуса (без последних 2% — валидации)."""
+    text = open(path, encoding="utf-8").read()
+    dialogs = [d.split("\n") for d in text.split("\n\n") if d.strip()]
+    dialogs = dialogs[: int(len(dialogs) * 0.98)]
+    random.shuffle(dialogs)
+    out = []
+    for d in dialogs[:limit_dialogs]:
+        d = [t for t in d if t]
+        for i in range(1, len(d)):
+            lo = max(0, i - 2)
+            out.append((d[lo:i], d[i], lo == 0))
+    return out
+
+
+@torch.no_grad()
+def reply_logprob(model, batch):
+    """Сумма log P токенов ответа и их число, для пачки примеров."""
+    L = max(len(ids) for ids, _ in batch)
+    x = torch.full((len(batch), L), PAD)
+    m = torch.zeros((len(batch), L))
+    for i, (ids, mask) in enumerate(batch):
+        x[i, :len(ids)] = torch.tensor(ids)
+        m[i, :len(ids)] = torch.tensor(mask, dtype=torch.float)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        logits, _ = model(x)
+    lp = torch.log_softmax(logits.float()[:, :-1], -1).gather(-1, x[:, 1:, None])[..., 0]
+    mm = m[:, 1:]
+    return (lp * mm).sum(1), mm.sum(1)
+
+
+def score():
+    model, _ = load("data/model_base.pt")
+    model.eval()
+    pairs = [p + ("ru",) for p in read_pairs(90_000)] + [p + ("en",) for p in read_pairs(35_000, "data/dlg_en.txt")]
+    print(f"пар для оценки: {len(pairs):,}")
+    rows = []
+    t0 = time.time()
+    B = 128
+    for s in range(0, len(pairs), B):
+        chunk = pairs[s:s + B]
+        cond, unc, keep = [], [], []
+        for ctx, rep, start, lang in chunk:
+            a = make_example(ctx[-1:], rep, start and len(ctx) == 1)
+            b = make_example([], rep, True)
+            if a and b:
+                b = ([EOD, SEP] + b[0][2:], b[1])  # ответ без всякой реплики перед ним
+                cond.append(a)
+                unc.append((b[0][1:], b[1][1:]))
+                keep.append((ctx, rep, start, lang))
+        lc, n = reply_logprob(model, cond)
+        lu, _ = reply_logprob(model, unc)
+        for (ctx, rep, start, lang), c, u, k in zip(keep, lc.tolist(), lu.tolist(), n.tolist()):
+            rows.append((ctx, rep, start, c / k, (c - u) / k, lang))
+        if (s // B) % 200 == 0:
+            el = time.time() - t0
+            print(f"  {s:,}/{len(pairs):,}  {el / 60:.1f} мин, осталось ~{el / (s + B) * (len(pairs) - s) / 60:.0f} мин", flush=True)
+    torch.save(rows, "data/scored_pairs.pt")
+    print("сохранено", len(rows))
+
+
+def overlap(a, b):
+    wa = set(w.lower().strip(" ,.!?") for w in a.split())
+    wb = set(w.lower().strip(" ,.!?") for w in b.split())
+    return len(wa & wb) / max(1, len(wb))
+
+
+def select(rows, frac=0.35):
+    """Самые связные пары (отдельно для каждого языка): высокий PMI, ответ не бессмысленный и не повторяет реплику."""
+    out = []
+    for lang in sorted(set(r[5] for r in rows)):
+        rl = [r for r in rows if r[5] == lang]
+        th_pmi = np.quantile([r[4] for r in rl], 1 - frac)
+        th_lp = np.quantile([r[3] for r in rl], 0.15)
+        out += [r for r in rl if r[4] >= th_pmi and r[3] >= th_lp and overlap(r[0][-1], r[1]) < 0.6]
+    return out
+
+
+def kk_review_pairs(n=40_000):
+    """Казахские мини-диалоги «вопрос -> отзыв»: живые ответы на казахском."""
+    rnd = random.Random(1)
+    blocks = [b.split("\n") for b in open("data/dlg_kk.txt", encoding="utf-8").read().split("\n\n") if b.strip()]
+    blocks = blocks[: int(len(blocks) * 0.98)]
+    rnd.shuffle(blocks)
+    return [([b[0]], b[1], True) for b in blocks[:n] if len(b) >= 2]
+
+
+def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
+    model, ck = load(init)
+    rows = select(torch.load("data/scored_pairs.pt"))
+    random.shuffle(rows)
+    data = [make_example(r[0], r[1], r[2]) for r in rows]
+    persona = [make_example(c, a, True) for c, a, _ in persona_pairs()]
+    kk = [make_example(c, a, s) for c, a, s in kk_review_pairs()]
+    data = [d for d in data if d]
+    persona = [d for d in persona if d]
+    kk = [d for d in kk if d]
+    langs = {}
+    for r in rows:
+        langs[r[5]] = langs.get(r[5], 0) + 1
+    print(f"связных пар: {len(data):,} {langs}, казахских «вопрос-отзыв»: {len(kk):,}, пар личности Аида: {len(persona):,}")
+    val = data[:2000]
+    data = data[2000:]
+
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.05, betas=(0.9, 0.95))
+
+    def mk(examples):
+        L = max(len(e[0]) for e in examples)
+        x = torch.full((len(examples), L), PAD)
+        y = torch.full((len(examples), L), -1)
+        for i, (ids, mask) in enumerate(examples):
+            ids_t = torch.tensor(ids)
+            x[i, :len(ids)] = ids_t
+            tgt = ids_t[1:].clone()
+            tgt[torch.tensor(mask[1:]) == 0] = -1
+            y[i, :len(ids) - 1] = tgt
+        return x, y
+
+    @torch.no_grad()
+    def evaluate():
+        model.eval()
+        tot = 0
+        for s in range(0, len(val), 250):
+            x, y = mk(val[s:s + 250])
+            with torch.autocast("cpu", dtype=torch.bfloat16):
+                _, l = model(x, y)
+            tot += l.item()
+        model.train()
+        return tot / (len(val) / 250)
+
+    print(f"ошибка на ответах до дообучения: {evaluate():.3f}")
+    model.train()
+    t0 = time.time()
+    n_persona = batch // 5  # каждый пятый пример — про Аида (на трёх языках)
+    n_kk = batch // 8       # каждый восьмой — казахский «вопрос -> отзыв»
+    for step in range(1, steps + 1):
+        cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
+        for g in opt.param_groups:
+            g["lr"] = cur
+        ex = random.sample(data, batch - n_persona - n_kk) + random.sample(persona, n_persona) + random.sample(kk, n_kk)
+        x, y = mk(ex)
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            _, loss = model(x, y)
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        if step % 100 == 0:
+            el = time.time() - t0
+            print(f"шаг {step}/{steps} loss {loss.item():.3f} | {el / 60:.1f} мин, "
+                  f"осталось ~{el / step * (steps - step) / 60:.0f} мин", flush=True)
+        if step % 500 == 0 or step == steps:
+            vl = evaluate()
+            print(f"=== шаг {step}: ошибка на ответах {vl:.3f}", flush=True)
+            with open("data/train_log.txt", "a") as f:
+                f.write(f"=== дообучение, шаг {step}: ошибка на ответах {vl:.3f}\n")
+            torch.save({"cfg": ck["cfg"], "model": model.state_dict()}, "data/model_ft.pt")
+    print("готово")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "score":
+        score()
+    elif sys.argv[1] == "show":
+        rows = torch.load("data/scored_pairs.pt")
+        rows.sort(key=lambda r: r[4])
+        n = len(rows)
+        for name, part in [("НАИМЕНЕЕ связные", rows[:8]), ("СЕРЕДИНА", rows[n // 2:n // 2 + 8]),
+                           ("ПОРОГ 35%", rows[int(n * 0.65):int(n * 0.65) + 8]), ("САМЫЕ связные", rows[-8:])]:
+            print("---", name)
+            for r in part:
+                print(f"  {r[5]} {r[4]:+.2f} {r[3]:.2f} | {r[0][-1]}  ->  {r[1]}")
+        print("отобрано:", len(select(rows)))
+    else:
+        train(int(sys.argv[2]) if len(sys.argv) > 2 else 3000,
+              lr=float(sys.argv[4]) if len(sys.argv) > 4 else 3e-4,
+              init=sys.argv[3] if len(sys.argv) > 3 else "data/model_base.pt")

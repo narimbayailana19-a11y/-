@@ -1,0 +1,6 @@
+__pycache__/
+raw
+data/*
+!data/aid.pt
+!data/tokenizer.json
+!data/train_log.txt
