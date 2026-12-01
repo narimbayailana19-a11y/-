@@ -130,6 +130,7 @@ class GPT {
 function pick(logits, generated, s) {
   const V = logits.length, l = Float32Array.from(logits);
   l[PAD] = -Infinity; l[UNK] = -Infinity; l[EOD] = -Infinity; l[TXT] = -Infinity;
+  if (s.ban) for (const i of s.ban) l[i] = -Infinity;   // кусочки слов чужого языка
   for (const t of new Set(generated)) l[t] = l[t] > 0 ? l[t] / s.rep : l[t] * s.rep;
   for (let i = 0; i < V; i++) l[i] /= Math.max(s.temp, 1e-5);
   // вероятности до отсечения — для панели «Под капотом»
@@ -168,6 +169,58 @@ function normalize(t) {
   t = t.replace(/(^|[^A-Za-z])i(?![A-Za-z])/g, "$1I");
   if (!/[.!?]$/.test(t)) t += QUESTION.test(t) ? "?" : ".";
   return t;
+}
+
+// ---------- язык ответа (как lang.py) ----------
+// Аид отвечает на языке собеседника, если его не попросили о другом.
+const KK_LET = /[ӘәҒғҚқҢңӨөҰұҮүҺһІі]/;
+const KK_WORDS = new Set(["мен", "сен", "сенің", "менің", "салем", "салам", "рахмет", "жаксы", "калай", "калайсын",
+  "кандай", "иа", "жок", "ма", "ме", "ба", "бе", "па", "пе", "атын", "кайда", "кайырлы", "сау"]);
+const CYR_RE = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/, CYR_G = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, LAT_RE = /[A-Za-z]/, LAT_G = /[A-Za-z]/g;
+const WANT = [
+  ["kk", /по-казахски|на казахск|қазақша|қазақшаға|in kazakh|to kazakh|into kazakh/i],
+  ["en", /по-английски|на английск|ағылшынша|ағылшыншаға|in english|to english|into english/i],
+  ["ru", /по-русски|на русск|орысша|орысшаға|in russian|to russian|into russian/i],
+];
+const MEANING = /что значит|что означает|как перевести|деген не|нені білдіреді|what does|mean\b|переведи\b(?!.*на )/i;
+function langOf(text) {
+  const c = (text.match(CYR_G) || []).length, l = (text.match(LAT_G) || []).length;
+  if (!c && !l) return null;
+  if (l > c) return "en";
+  const words = text.toLowerCase().match(/[а-яёәғқңөұүһі]+/g) || [];
+  return KK_LET.test(text) || words.some(w => KK_WORDS.has(w)) ? "kk" : "ru";
+}
+function userTurns(history) { const u = []; for (let i = history.length - 1; i >= 0; i -= 2) u.push(history[i]); return u; }
+function targetLang(history) {
+  const last = history[history.length - 1] || "";
+  const asked = WANT.filter(([, r]) => r.test(last)).map(([lg]) => lg);
+  if (asked.length) return MEANING.test(last) ? null : asked[0];
+  for (const t of userTurns(history)) { const lg = langOf(t); if (lg) return lg; }
+  return null;
+}
+function switched(history) {
+  const u = userTurns(history);
+  if (u.length < 2 || WANT.some(([, r]) => r.test(u[0]))) return false;
+  const a = langOf(u[0]); let b = null;
+  for (const t of u.slice(1)) { b = langOf(t); if (b) break; }
+  return !!(a && b && a !== b);
+}
+const FOLLOWUP = /(^|[^\p{L}])(это|этот|that|it|this)([^\p{L}]|$)|мұны|осыны|соны|^а /iu;
+function freshContext(history) {   // как fresh_context в lang.py
+  const last = history[history.length - 1] || "";
+  if (WANT.some(([, r]) => r.test(last))) return (last.match(/[\p{L}\p{N}]+/gu) || []).length > 3 && !FOLLOWUP.test(last);
+  return switched(history);
+}
+function banLists(tok, exclusive) {
+  const out = { ru: new Set(), kk: new Set(), en: new Set() };
+  if (exclusive) { exclusive[0].forEach(i => out.kk.add(i)); exclusive[1].forEach(i => out.ru.add(i)); }
+  tok.vocab.forEach((piece, i) => {
+    if (i < 5) return;   // служебные токены не трогаем
+    if (LAT_RE.test(piece)) { out.ru.add(i); out.kk.add(i); }
+    if (CYR_RE.test(piece)) out.en.add(i);
+    if (KK_LET.test(piece)) out.ru.add(i);
+  });
+  return { ru: [...out.ru], kk: [...out.kk], en: [...out.en] };
 }
 
 // ---------- имя собеседника ----------
