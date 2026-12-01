@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Аид</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,6 +87,9 @@ button { font: inherit; color: inherit; }
 .box { max-width: 760px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .box:focus-within { border-color: var(--accent); }
 .box textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; line-height: 1.45; padding: 7px 0; max-height: 160px; }
+/* 16px: иначе телефон сам приближает страницу при вводе */
+.box textarea, input, select { font-size: 16px; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 .box textarea::placeholder { color: var(--muted); }
 .send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; }
 .send:disabled { opacity: 0.35; cursor: default; }
@@ -187,7 +191,7 @@ svg.curve { width: 100%; height: auto; display: block; }
         <div class="welcome" id="welcome">
           <div class="avatar lg" aria-hidden="true">А</div>
           <h2>Привет, я Аид</h2>
-          <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Поболтать со мной можно, но знаю я немного.</p>
+          <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы и перевести слово или фразу: например, «Как по-казахски спасибо?».</p>
         </div>
       </div>
     </div>
@@ -294,6 +298,9 @@ function selectTab(id) {
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => selectTab(b.id));
 
 // ---------- сообщения ----------
+// на телефоне не открываем клавиатуру сами: иначе экран прыгает и приближается
+const FINE = matchMedia("(pointer: fine)").matches;
+function refocus() { if (FINE) q.focus(); }
 function scrollDown() { const s = $("scroll"); s.scrollTop = s.scrollHeight; }
 function addRow(who, text) {
   $("welcome").hidden = true;
@@ -411,7 +418,7 @@ $("form").addEventListener("submit", async e => {
   addRow("me", text); history.push(normalize(text));
   try { await answer(); } catch (err) { addNote("Ошибка: " + err.message); }
   saveChat();
-  busy = false; canSend(); setStatus("on", "на связи"); q.focus();
+  busy = false; canSend(); setStatus("on", "на связи"); refocus();
 });
 $("reset").onclick = () => {
   if (busy) return;
@@ -420,7 +427,7 @@ $("reset").onclick = () => {
   $("welcome").hidden = false;
   $("cands").innerHTML = '<p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p>';
   $("alts").innerHTML = "";
-  q.focus();
+  refocus();
 };
 
 // ---------- модель ----------
@@ -490,7 +497,7 @@ function renderSpec() {
     }
     $("loader").hidden = true;
     setStatus("on", "на связи");
-    canSend(); q.focus();
+    canSend(); refocus();
   } catch (err) {
     $("loadtxt").textContent = "Не удалось загрузить веса: " + err.message;
   }
