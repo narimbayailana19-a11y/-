@@ -1,0 +1,498 @@
+<meta charset="utf-8">
+<title>Аид</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Макет: разговор по центру во всю высоту; справа выдвижная панель «Под капотом» с вкладками.
+   Палитра: тёмно-сливовые нейтральные тона и гранатовый акцент (гранат — плод из мифа об Аиде). */
+:root {
+  --bg: #f4f1f5; --surface: #ffffff; --raised: #faf8fb; --ink: #1e1721; --muted: #6e6375; --line: #e4dde8;
+  --accent: #a8304b; --accent-ink: #ffffff; --accent-soft: #f6e4e8;
+  --hi: #23885f; --mid: #b67a10; --lo: #c8443c;
+  --shadow: 0 1px 2px rgb(30 23 33 / 0.06), 0 8px 24px rgb(30 23 33 / 0.06);
+  --display: "Unbounded", "Manrope", system-ui, sans-serif;
+  --body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #130f15; --surface: #1c171e; --raised: #231d26; --ink: #efe9f1; --muted: #a095a6; --line: #2f2833;
+  --accent: #e0607a; --accent-ink: #1a0f13; --accent-soft: #3a1d26;
+  --hi: #45c08c; --mid: #e2a73c; --lo: #f0706a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #130f15; --surface: #1c171e; --raised: #231d26; --ink: #efe9f1; --muted: #a095a6; --line: #2f2833;
+  --accent: #e0607a; --accent-ink: #1a0f13; --accent-soft: #3a1d26;
+  --hi: #45c08c; --mid: #e2a73c; --lo: #f0706a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25); color-scheme: dark }
+
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+
+/* ---------- разговор ---------- */
+.chat { display: flex; flex-direction: column; min-width: 0; height: 100%; }
+.bar { display: flex; align-items: center; gap: 12px; padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); background: var(--surface); }
+.avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-family: var(--display); font-weight: 700; font-size: 17px; }
+.avatar.sm { width: 30px; height: 30px; font-size: 13px; }
+.avatar.lg { width: 72px; height: 72px; font-size: 30px; }
+.who { min-width: 0; flex: 1; }
+.who h1 { font-family: var(--display); font-weight: 700; font-size: 1.1rem; margin: 0; line-height: 1.2; }
+.status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.status.on i { background: var(--hi); }
+.status.busy i { background: var(--mid); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.3; } }
+.iconbtn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; }
+.iconbtn:hover { border-color: var(--accent); color: var(--accent); }
+.iconbtn[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.iconbtn svg { width: 18px; height: 18px; flex: none; }
+@media (max-width: 560px) { .iconbtn .lbl { display: none; } .iconbtn { padding: 0 10px; } }
+
+.scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+.thread { max-width: 760px; margin: 0 auto; padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+
+.welcome { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding-block: 32px; }
+.welcome h2 { font-family: var(--display); font-weight: 700; font-size: 1.5rem; margin: 6px 0 0; text-wrap: balance; }
+.welcome p { margin: 0; color: var(--muted); max-width: 46ch; text-wrap: pretty; }
+.langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.langs span { font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+
+.row { display: flex; gap: 10px; align-items: flex-end; }
+.row.me { justify-content: flex-end; }
+.bubble { max-width: min(78%, 560px); padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.row.me .bubble { background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 6px; }
+.row.bot .bubble { background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; box-shadow: var(--shadow); }
+.note { align-self: center; color: var(--muted); font-size: 13px; text-align: center; padding: 4px 12px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line); }
+.tok { border-radius: 3px; cursor: pointer; transition: background 0.15s; }
+.tok:hover, .tok.sel { background: var(--accent-soft); }
+.show-conf .tok { border-bottom: 2px solid transparent; }
+.show-conf .tok.hi { border-color: color-mix(in srgb, var(--hi) 70%, transparent); }
+.show-conf .tok.mid { border-color: color-mix(in srgb, var(--mid) 80%, transparent); }
+.show-conf .tok.lo { border-color: color-mix(in srgb, var(--lo) 80%, transparent); }
+.dots { display: inline-flex; gap: 4px; padding: 4px 0; align-items: center; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: bounce 1.2s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: 0.15s; } .dots i:nth-child(3) { animation-delay: 0.3s; }
+.dots small { margin-left: 8px; color: var(--muted); font-size: 12.5px; }
+@keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots i, .status.busy i { animation: none; } .scroll { scroll-behavior: auto; } }
+
+.composer { padding-block: 12px 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.box { max-width: 760px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.box:focus-within { border-color: var(--accent); }
+.box textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; line-height: 1.45; padding: 7px 0; max-height: 160px; }
+.box textarea::placeholder { color: var(--muted); }
+.send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; }
+.send:disabled { opacity: 0.35; cursor: default; }
+.send svg { width: 18px; height: 18px; }
+.composer .hint { max-width: 760px; margin: 6px auto 0; text-align: center; }
+@media (max-width: 560px) { .composer .hint { display: none; } }
+.hint { color: var(--muted); font-size: 12.5px; margin: 0; }
+
+/* ---------- панель «Под капотом» ---------- */
+.drawer { width: 380px; height: 100%; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); min-width: 0; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 0; }
+.drawer-head h2 { font-family: var(--display); font-weight: 500; font-size: 0.95rem; margin: 0; }
+.close { width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.close:hover { background: var(--raised); }
+.close svg { width: 18px; height: 18px; }
+.tabs { display: flex; gap: 4px; padding: 12px 12px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { border: 0; background: transparent; padding: 8px 10px; font-size: 13.5px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+.pane { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.pane h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 4px 0 0; font-weight: 700; }
+
+.cands { display: flex; flex-direction: column; gap: 6px; }
+.cand { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 12px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); font-size: 14px; }
+.cand .t { min-width: 0; overflow-wrap: anywhere; }
+.cand .sc { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cand .meter { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.cand .meter i { display: block; height: 100%; background: var(--muted); }
+.cand.best { border-color: var(--accent); background: var(--accent-soft); }
+.cand.best .sc { color: var(--accent); font-weight: 600; }
+.cand.best .meter i { background: var(--accent); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+
+.alts { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.alt { display: grid; grid-template-columns: minmax(0, 1fr) 96px 50px; align-items: center; gap: 10px; font-family: var(--mono); }
+.alt span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alt .bar2 { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.alt .bar2 i { display: block; height: 100%; background: var(--muted); }
+.alt.pick { color: var(--accent); font-weight: 600; }
+.alt.pick .bar2 i { background: var(--accent); }
+.alt span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+
+.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; }
+.field label { font-weight: 600; }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 4px 0 0; }
+.field output { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--accent); }
+.field small { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
+.ghost { height: 38px; border-radius: 10px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; }
+.ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+.spec { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; margin: 0; }
+.spec dt { color: var(--muted); }
+.spec dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+svg.curve { width: 100%; height: auto; display: block; }
+.about { font-size: 14px; color: var(--muted); margin: 0; }
+
+.backdrop { display: none; }
+@media (max-width: 1100px) {
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 20; width: min(400px, 100%); box-shadow: -12px 0 40px rgb(0 0 0 / 0.18); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .backdrop { display: block; position: fixed; inset: 0; z-index: 19; background: rgb(10 6 12 / 0.4); }
+}
+
+.loader { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); text-align: center; padding: 24px; }
+.loader strong { font-family: var(--display); font-weight: 500; font-size: 1.05rem; }
+.progress { width: min(300px, 80vw); height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+</style>
+
+<div class="loader" id="loader">
+  <div class="avatar lg" aria-hidden="true">А</div>
+  <strong>Аид просыпается…</strong>
+  <div class="progress"><i id="bar"></i></div>
+  <span class="hint" id="loadtxt">загружаю веса нейросети</span>
+</div>
+
+<div class="app">
+  <main class="chat">
+    <header class="bar">
+      <div class="avatar" aria-hidden="true">А</div>
+      <div class="who">
+        <h1>Аид</h1>
+        <div class="status" id="status"><i></i><span id="statustxt">загружается</span></div>
+      </div>
+      <button class="iconbtn" id="reset" type="button" title="Новый разговор">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span class="lbl">Новый разговор</span>
+      </button>
+      <button class="iconbtn" id="toggle" type="button" aria-pressed="false" aria-controls="drawer" title="Под капотом">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span class="lbl">Под капотом</span>
+      </button>
+    </header>
+
+    <div class="scroll" id="scroll">
+      <div class="thread" id="thread">
+        <div class="welcome" id="welcome">
+          <div class="avatar lg" aria-hidden="true">А</div>
+          <h2>Привет, я Аид</h2>
+          <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Поболтать со мной можно, но знаю я немного.</p>
+        </div>
+      </div>
+    </div>
+
+    <form class="composer" id="form">
+      <div class="box">
+        <label for="q" hidden>Сообщение</label>
+        <textarea id="q" rows="1" maxlength="300" placeholder="Напиши Аиду · Аидқа жаз · Write to Aid…" autocomplete="off"></textarea>
+        <button class="send" id="send" type="submit" title="Отправить" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+      <p class="hint">Enter: отправить · Shift+Enter: новая строка · нажми на слово в ответе, чтобы увидеть, из чего выбирал Аид</p>
+    </form>
+  </main>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-label="Под капотом">
+    <div class="drawer-head">
+      <h2>Под капотом</h2>
+      <button class="close" id="close" type="button" title="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-cands" aria-selected="true" data-pane="p-cands">Варианты</button>
+      <button role="tab" id="t-words" aria-selected="false" data-pane="p-words">Слова</button>
+      <button role="tab" id="t-set" aria-selected="false" data-pane="p-set">Настройки</button>
+      <button role="tab" id="t-model" aria-selected="false" data-pane="p-model">Модель</button>
+    </div>
+
+    <section class="pane" id="p-cands" role="tabpanel">
+      <p class="hint">На каждую реплику Аид придумывает несколько ответов и выбирает самый связный: тот, что лучше всего подходит именно к сказанному, а не к любой фразе.</p>
+      <div class="cands" id="cands"><p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p></div>
+    </section>
+
+    <section class="pane" id="p-words" role="tabpanel" hidden>
+      <p class="hint">Нажми на любое слово в ответе Аида. Здесь будут варианты, из которых нейросеть выбирала это слово, и их вероятности.</p>
+      <div class="alts" id="alts"></div>
+      <label class="toggle" for="conf">Подчёркивать уверенность <input type="checkbox" id="conf"></label>
+      <div class="legend"><span style="--c: var(--hi)">уверен (больше 50%)</span><span style="--c: var(--mid)">сомневался</span><span style="--c: var(--lo)">рискнул (меньше 15%)</span></div>
+    </section>
+
+    <section class="pane" id="p-set" role="tabpanel" hidden>
+      <div class="field"><label for="ncand">Вариантов ответа</label><output id="ncand_o"></output><input id="ncand" type="range" min="1" max="10" step="1" value="6"><small>Больше вариантов: ответ связнее, но Аид думает дольше.</small></div>
+      <div class="field"><label for="mmi">Штраф за общие фразы</label><output id="mmi_o"></output><input id="mmi" type="range" min="0" max="1" step="0.05" value="0.5"><small>Насколько отбрасывать ответы, которые подошли бы к любой реплике.</small></div>
+      <div class="field"><label for="temp">Температура</label><output id="temp_o"></output><input id="temp" type="range" min="0.1" max="1.5" step="0.05" value="0.75"><small>Ниже: предсказуемее и скучнее. Выше: смелее и бессвязнее.</small></div>
+      <div class="field"><label for="topk">Top-k</label><output id="topk_o"></output><input id="topk" type="range" min="1" max="200" step="1" value="40"><small>Из скольких самых вероятных кусочков слов выбирать.</small></div>
+      <div class="field"><label for="topp">Top-p</label><output id="topp_o"></output><input id="topp" type="range" min="0.3" max="1" step="0.01" value="0.9"><small>Отсекает хвост маловероятных вариантов.</small></div>
+      <div class="field"><label for="rep">Штраф за повторы</label><output id="rep_o"></output><input id="rep" type="range" min="1" max="2" step="0.05" value="1.15"><small>Не даёт зацикливаться на одних словах.</small></div>
+      <button class="ghost" id="defaults" type="button">Вернуть настройки по умолчанию</button>
+    </section>
+
+    <section class="pane" id="p-model" role="tabpanel" hidden>
+      <p class="about">Трансформер типа GPT, написанный с нуля: свой токенизатор, своя архитектура, своё обучение. Сначала он читал русские диалоги из книг и фильмов, английские диалоги из сериалов и бесед, казахскую Википедию и отзывы. Потом его дообучили на связных парах «реплика → ответ» и на диалогах про самого Аида на трёх языках.</p>
+      <dl class="spec" id="spec"></dl>
+      <div id="curvebox"></div>
+    </section>
+  </aside>
+</div>
+
+<script src="engine.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const MAX_NEW = 40;
+let tok, gpt, meta, history = [], busy = false;
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem("aid_" + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem("aid_" + k, JSON.stringify(v)); } catch (e) {} },
+};
+
+// ---------- настройки ----------
+const DEFAULTS = { ncand: 6, mmi: 0.5, temp: 0.75, topk: 40, topp: 0.9, rep: 1.15 };
+const saved = store.get("settings") || {};
+for (const k of Object.keys(DEFAULTS)) {
+  if (saved[k] !== undefined) $(k).value = saved[k];
+  const upd = () => { $(k + "_o").textContent = $(k).value; saveSettings(); };
+  $(k).addEventListener("input", upd);
+  $(k + "_o").textContent = $(k).value;
+}
+function settings() { const s = {}; for (const k of Object.keys(DEFAULTS)) s[k] = +$(k).value; return s; }
+function saveSettings() { store.set("settings", settings()); }
+$("defaults").onclick = () => { for (const [k, v] of Object.entries(DEFAULTS)) { $(k).value = v; $(k + "_o").textContent = v; } saveSettings(); };
+$("conf").checked = !!store.get("conf");
+const applyConf = () => { $("thread").classList.toggle("show-conf", $("conf").checked); store.set("conf", $("conf").checked); };
+$("conf").onchange = applyConf; applyConf();
+
+// ---------- панель ----------
+const wide = () => matchMedia("(min-width: 1101px)").matches;
+function setDrawer(open) {
+  $("drawer").hidden = !open;
+  $("backdrop").hidden = !open || wide();
+  $("toggle").setAttribute("aria-pressed", open);
+  store.set("drawer", open);
+}
+$("toggle").onclick = () => setDrawer($("drawer").hidden);
+$("close").onclick = () => setDrawer(false);
+$("backdrop").onclick = () => setDrawer(false);
+const savedDrawer = store.get("drawer");
+setDrawer(savedDrawer === null ? wide() : savedDrawer && wide());
+function selectTab(id) {
+  document.querySelectorAll(".tabs button").forEach(b => {
+    const on = b.id === id; b.setAttribute("aria-selected", on); $(b.dataset.pane).hidden = !on;
+  });
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => selectTab(b.id));
+
+// ---------- сообщения ----------
+function scrollDown() { const s = $("scroll"); s.scrollTop = s.scrollHeight; }
+function addRow(who, text) {
+  $("welcome").hidden = true;
+  const row = document.createElement("div"); row.className = "row " + who;
+  if (who === "bot") { const a = document.createElement("div"); a.className = "avatar sm"; a.textContent = "А"; a.setAttribute("aria-hidden", "true"); row.append(a); }
+  const b = document.createElement("div"); b.className = "bubble"; if (text) b.textContent = text;
+  row.append(b); $("thread").append(row); scrollDown();
+  return b;
+}
+function addNote(text) {
+  const n = document.createElement("div"); n.className = "note"; n.textContent = text; $("thread").append(n); scrollDown();
+}
+function setStatus(kind, text) { $("status").className = "status " + kind; $("statustxt").textContent = text; }
+function saveChat() { store.set("chat", history.slice(-40)); }
+
+function showAlts(info, el) {
+  document.querySelectorAll(".tok.sel").forEach(e => e.classList.remove("sel"));
+  el.classList.add("sel");
+  const box = $("alts"); box.innerHTML = "";
+  const head = document.createElement("p"); head.className = "hint";
+  head.textContent = `Выбрано «${tok.piece(info.choice).trim() || "␣"}» с вероятностью ${(info.prob * 100).toFixed(1)}%. Лучшие варианты:`;
+  box.append(head);
+  const max = info.top[0][1];
+  for (const [i, p] of info.top) {
+    const r = document.createElement("div"); r.className = "alt" + (i === info.choice ? " pick" : "");
+    const name = i === SEP ? "‹конец реплики›" : i === EOD ? "‹конец диалога›" : tok.piece(i).replace(/ /g, "␣");
+    const a = document.createElement("span"); a.textContent = name;
+    const bar = document.createElement("div"); bar.className = "bar2"; bar.innerHTML = `<i style="width:${(p / max * 100).toFixed(1)}%"></i>`;
+    const c = document.createElement("span"); c.textContent = (p * 100).toFixed(1) + "%";
+    r.append(a, bar, c); box.append(r);
+  }
+  if ($("drawer").hidden) setDrawer(true);
+  selectTab("t-words");
+}
+
+function renderCands(cands) {
+  const box = $("cands"); box.innerHTML = "";
+  if (!cands.length) return;
+  const lo = Math.min(...cands.map(c => c.score)), hi = Math.max(...cands.map(c => c.score));
+  cands.forEach((c, i) => {
+    const r = document.createElement("div"); r.className = "cand" + (i === 0 ? " best" : "");
+    const t = document.createElement("div"); t.className = "t";
+    if (i === 0) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "выбран"; t.append(b); }
+    t.append(document.createTextNode(c.text));
+    const sc = document.createElement("div"); sc.className = "sc"; sc.textContent = c.score.toFixed(2);
+    const m = document.createElement("div"); m.className = "meter";
+    m.innerHTML = `<i style="width:${(hi > lo ? 15 + 85 * (c.score - lo) / (hi - lo) : 100).toFixed(0)}%"></i>`;
+    r.append(t, sc, m); box.append(r);
+  });
+}
+
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+async function answer() {
+  const s = settings();
+  const ids = contextIds(gpt, tok, history, MAX_NEW);
+  const bubble = addRow("bot");
+  bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i><small></small></span>';
+  const note = bubble.querySelector("small");
+  const seen = new Map();
+  for (let k = 0; k < s.ncand; k++) {
+    note.textContent = s.ncand > 1 ? `вариант ${k + 1} из ${s.ncand}` : "";
+    setStatus("busy", "думает…");
+    await tick();
+    const g = generateOne(gpt, ids, s, MAX_NEW);
+    const key = g.out.join(",");
+    if (g.out.length && !seen.has(key)) seen.set(key, g);
+  }
+  note.textContent = "выбирает лучший";
+  await tick();
+  const cands = [];
+  for (const g of seen.values()) {
+    const cond = avgLogprob(gpt, ids, g.out), unc = avgLogprob(gpt, [EOD, SEP], g.out);
+    cands.push({ ...g, cond, score: cond - s.mmi * unc, text: g.out.map(i => tok.piece(i)).join("").trim() });
+  }
+  // оборванные ответы и варианты, которые модель считает гораздо менее вероятными, чем лучший, идут в конец
+  const bestCond = Math.max(...cands.map(c => c.cond));
+  const done = c => /[.!?"]$/.test(c.text) && c.cond >= bestCond - 0.6 ? 1 : 0;
+  cands.sort((a, b) => (done(b) - done(a)) || (b.score - a.score));
+  renderCands(cands);
+  bubble.textContent = "";
+  if (!cands.length || !cands[0].text) { bubble.textContent = "…"; history.push("..."); return; }
+  const best = cands[0];
+  let started = false;
+  for (let n = 0; n < best.out.length; n++) {
+    const info = best.infos[n];
+    let piece = tok.piece(info.choice);
+    if (!started) piece = piece.replace(/^\s+/, "");
+    if (!piece) continue;
+    started = true;
+    const sp = document.createElement("span");
+    sp.className = "tok " + (info.prob > 0.5 ? "hi" : info.prob > 0.15 ? "mid" : "lo");
+    sp.textContent = piece;
+    sp.addEventListener("click", () => showAlts(info, sp));
+    bubble.append(sp);
+    scrollDown();
+    await new Promise(r => setTimeout(r, 22));
+  }
+  history.push(best.text);
+}
+
+// ---------- ввод ----------
+const q = $("q");
+function fit() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; }
+function canSend() { $("send").disabled = busy || !gpt || !q.value.trim(); }
+q.addEventListener("input", () => { fit(); canSend(); });
+q.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
+});
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = q.value.trim();
+  if (!text || busy || !gpt) return;
+  busy = true; q.value = ""; fit(); canSend();
+  addRow("me", text); history.push(normalize(text));
+  try { await answer(); } catch (err) { addNote("Ошибка: " + err.message); }
+  saveChat();
+  busy = false; canSend(); setStatus("on", "на связи"); q.focus();
+});
+$("reset").onclick = () => {
+  if (busy) return;
+  history = []; saveChat();
+  $("thread").querySelectorAll(".row, .note").forEach(e => e.remove());
+  $("welcome").hidden = false;
+  $("cands").innerHTML = '<p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p>';
+  $("alts").innerHTML = "";
+  q.focus();
+};
+
+// ---------- модель ----------
+function renderSpec() {
+  const st = meta.stats || {}, c = meta.cfg;
+  const rows = [
+    ["Параметров", ((st.params || 0) / 1e6).toFixed(1) + " млн"],
+    ["Слоёв трансформера", c.n_layers], ["Голов внимания", c.n_heads], ["Размер вектора", c.d],
+    ["Окно памяти", c.ctx + " токенов"], ["Языки", "русский, казахский, английский"], ["Словарь", c.vocab_size + " кусочков слов"],
+    ["Прочитано при обучении", ((st.steps || 0) * 64 * 128 / 1e6).toFixed(0) + " млн токенов"],
+    ["Шагов обучения", (st.steps || 0).toLocaleString("ru-RU")],
+    ["Ошибка (val loss)", st.val_loss ? st.val_loss.toFixed(3) : "—"],
+  ];
+  const LN = { ru: "русский", kk: "казахский", en: "английский" };
+  if (st.lang_loss) for (const [k, v] of Object.entries(st.lang_loss)) rows.push(["  ошибка: " + (LN[k] || k), v.toFixed(3)]);
+  if (st.ft_steps) rows.push(["Шагов дообучения", st.ft_steps.toLocaleString("ru-RU")], ["Ошибка на ответах", st.ft_loss.toFixed(3)]);
+  for (const [k, v] of rows) { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; $("spec").append(dt, dd); }
+  const cv = st.curve || [];
+  if (cv.length > 1) {
+    const W = 340, H = 130, pl = 30, pb = 20, pt = 8, pr = 8;
+    const xs = cv.map(p => p[0]), ys = cv.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.floor(Math.min(...ys) * 2) / 2, y1 = Math.ceil(Math.max(...ys) * 2) / 2;
+    const X = v => pl + (v - x0) / (x1 - x0 || 1) * (W - pl - pr), Y = v => pt + (y1 - v) / (y1 - y0 || 1) * (H - pt - pb);
+    let g = "";
+    for (let v = y0; v <= y1 + 1e-9; v += 0.5) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl - 5}" y="${Y(v) + 3.5}" font-size="10" text-anchor="end" fill="var(--muted)">${v.toFixed(1)}</text>`;
+    const path = cv.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+    const area = path + ` L ${X(x1)} ${Y(y0)} L ${X(x0)} ${Y(y0)} Z`;
+    const last = cv[cv.length - 1];
+    $("curvebox").innerHTML = `<h3>Как падала ошибка при обучении</h3><svg class="curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Кривая обучения">${g}
+      <path d="${area}" fill="var(--accent)" fill-opacity="0.08"/>
+      <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+      <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="3.5" fill="var(--accent)"/>
+      <text x="${pl}" y="${H - 5}" font-size="10" fill="var(--muted)">шаг ${x0}</text>
+      <text x="${W - pr}" y="${H - 5}" font-size="10" text-anchor="end" fill="var(--muted)">шаг ${x1.toLocaleString("ru-RU")}</text></svg>`;
+  }
+}
+
+// ---------- загрузка ----------
+(async function boot() {
+  try {
+    meta = await (await fetch("meta.json")).json();
+    const buf = new Uint8Array(meta.size); let off = 0, got = 0;
+    const total = meta.size * 4 / 3;
+    for (const p of meta.parts) {
+      const r = await fetch(p);
+      if (!r.ok) throw new Error(`${p}: ${r.status}`);
+      const reader = r.body.getReader(), chunks = [];
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        chunks.push(value); got += value.length;
+        $("bar").style.width = Math.min(100, got / total * 100).toFixed(1) + "%";
+        $("loadtxt").textContent = `${(Math.min(got / total, 1) * meta.size / 1e6).toFixed(1)} из ${(meta.size / 1e6).toFixed(1)} МБ`;
+      }
+      const bin = atob(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).trim());
+      for (let i = 0; i < bin.length; i++) buf[off + i] = bin.charCodeAt(i);
+      off += bin.length;
+    }
+    tok = new Tokenizer(meta.vocab, meta.merges);
+    gpt = new GPT(meta, buf.buffer);
+    renderSpec();
+    // восстанавливаем прошлый разговор
+    const old = store.get("chat");
+    if (Array.isArray(old) && old.length) {
+      history = old;
+      old.forEach((t, i) => addRow(i % 2 ? "bot" : "me", t));
+      addNote("Продолжаем прошлый разговор");
+    }
+    $("loader").hidden = true;
+    setStatus("on", "на связи");
+    canSend(); q.focus();
+  } catch (err) {
+    $("loadtxt").textContent = "Не удалось загрузить веса: " + err.message;
+  }
+})();
+</script>

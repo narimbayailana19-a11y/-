@@ -1,0 +1,200 @@
+// ======================= Токенизатор BPE (повторяет tokenizer.py) =======================
+const SEP = 2, EOD = 3, PAD = 0, UNK = 1, TXT = 4, NSPEC = 5;
+const L = "А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z";
+const WORD_RE = new RegExp(` ?[${L}]+| ?[0-9]+| ?[^\\s${L}0-9]+|\\s+`, "g");
+
+class Tokenizer {
+  constructor(vocab, merges) {
+    this.vocab = vocab;
+    this.id = new Map(vocab.map((t, i) => [t, i]));
+    this.rank = new Map(merges.map((m, i) => [m[0] + "\u0000" + m[1], i]));
+    this.cache = new Map();
+  }
+  encodeWord(w) {
+    if (this.cache.has(w)) return this.cache.get(w);
+    let s = Array.from(w);
+    while (s.length > 1) {
+      let best = -1, br = Infinity;
+      for (let k = 0; k < s.length - 1; k++) {
+        const r = this.rank.get(s[k] + "\u0000" + s[k + 1]);
+        if (r !== undefined && r < br) { br = r; best = k; }
+      }
+      if (best < 0) break;
+      s = s.slice(0, best).concat([s[best] + s[best + 1]], s.slice(best + 2));
+    }
+    const ids = s.map(x => this.id.has(x) ? this.id.get(x) : UNK);
+    this.cache.set(w, ids);
+    return ids;
+  }
+  encode(text) { return (text.match(WORD_RE) || []).flatMap(w => this.encodeWord(w)); }
+  piece(i) { return i >= NSPEC ? this.vocab[i] : ""; }
+}
+
+// ======================= Трансформер (повторяет model.py) =======================
+class GPT {
+  constructor(meta, buf) {
+    this.c = meta.cfg;
+    const T = {};
+    for (const [name, t] of Object.entries(meta.tensors)) {
+      if (t.f32 !== undefined) {
+        T[name] = new Float32Array(buf, t.f32, t.shape.reduce((a, b) => a * b));
+      } else {                       // int8 + множитель на строку -> float32
+        const [rows, cols] = t.shape;
+        const sc = new Float32Array(buf, t.scale, rows);
+        const q = new Int8Array(buf, t.q, rows * cols);
+        const w = new Float32Array(rows * cols);
+        for (let r = 0; r < rows; r++) { const s = sc[r], o = r * cols; for (let j = 0; j < cols; j++) w[o + j] = q[o + j] * s; }
+        T[name] = w;
+      }
+    }
+    this.T = T;
+    const d = this.c.d, L = this.c.n_layers, ctx = this.c.ctx;
+    this.K = Array.from({ length: L }, () => new Float32Array(ctx * d));
+    this.V = Array.from({ length: L }, () => new Float32Array(ctx * d));
+    this.cached = [];      // токены, уже лежащие в KV-кэше
+    this.x = new Float32Array(d); this.h = new Float32Array(d); this.qkv = new Float32Array(3 * d);
+    this.y = new Float32Array(d); this.up = new Float32Array(4 * d); this.att = new Float32Array(ctx);
+    this.logits = new Float32Array(this.c.vocab_size);
+  }
+  // out = W · x, где W имеет форму [rows, cols]
+  static mv(W, x, out, rows, cols) {
+    for (let r = 0; r < rows; r++) {
+      let s = 0; const o = r * cols;
+      for (let j = 0; j < cols; j++) s += W[o + j] * x[j];
+      out[r] = s;
+    }
+  }
+  static rms(x, w, out) {
+    let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+    const k = 1 / Math.sqrt(s / x.length + 1e-5);
+    for (let i = 0; i < x.length; i++) out[i] = x[i] * k * w[i];
+  }
+  // один токен на позиции pos; возвращает логиты, если нужно
+  step(tok, pos, wantLogits) {
+    const { d, n_layers: L, n_heads: H, vocab_size: Vs } = this.c, hd = d / H, T = this.T;
+    const x = this.x, h = this.h, qkv = this.qkv, y = this.y, up = this.up, att = this.att;
+    const te = T["tok_emb.weight"], pe = T["pos_emb.weight"];
+    for (let i = 0; i < d; i++) x[i] = te[tok * d + i] + pe[pos * d + i];
+    const scale = 1 / Math.sqrt(hd);
+    for (let l = 0; l < L; l++) {
+      const p = `blocks.${l}.`;
+      GPT.rms(x, T[p + "n1.w"], h);
+      GPT.mv(T[p + "att.qkv.weight"], h, qkv, 3 * d, d);
+      const Kc = this.K[l], Vc = this.V[l];
+      Kc.set(qkv.subarray(d, 2 * d), pos * d);
+      Vc.set(qkv.subarray(2 * d, 3 * d), pos * d);
+      for (let hh = 0; hh < H; hh++) {
+        const o = hh * hd;
+        let mx = -Infinity;
+        for (let t = 0; t <= pos; t++) {
+          let s = 0; const ko = t * d + o;
+          for (let j = 0; j < hd; j++) s += qkv[o + j] * Kc[ko + j];
+          s *= scale; att[t] = s; if (s > mx) mx = s;
+        }
+        let sum = 0; for (let t = 0; t <= pos; t++) { att[t] = Math.exp(att[t] - mx); sum += att[t]; }
+        for (let j = 0; j < hd; j++) y[o + j] = 0;
+        for (let t = 0; t <= pos; t++) {
+          const a = att[t] / sum, vo = t * d + o;
+          for (let j = 0; j < hd; j++) y[o + j] += a * Vc[vo + j];
+        }
+      }
+      GPT.mv(T[p + "att.proj.weight"], y, h, d, d);
+      for (let i = 0; i < d; i++) x[i] += h[i];
+      GPT.rms(x, T[p + "n2.w"], h);
+      GPT.mv(T[p + "mlp.up.weight"], h, up, 4 * d, d);
+      for (let i = 0; i < 4 * d; i++) { const v = up[i]; up[i] = 0.5 * v * (1 + Math.tanh(0.7978845608 * (v + 0.044715 * v * v * v))); }
+      GPT.mv(T[p + "mlp.down.weight"], up, h, d, 4 * d);
+      for (let i = 0; i < d; i++) x[i] += h[i];
+    }
+    if (!wantLogits) return null;
+    GPT.rms(x, T["norm.w"], h);
+    GPT.mv(te, h, this.logits, Vs, d);
+    return this.logits;
+  }
+  // прогоняем контекст, переиспользуя кэш, если начало совпадает
+  prefill(ids) {
+    let k = 0;
+    while (k < this.cached.length && k < ids.length && this.cached[k] === ids[k]) k++;
+    if (k === ids.length) k--;            // последний токен нужно прогнать заново, чтобы получить логиты
+    this.cached = ids.slice(0, k);
+    let logits = null;
+    for (let p = k; p < ids.length; p++) {
+      logits = this.step(ids[p], p, p === ids.length - 1);
+      this.cached.push(ids[p]);
+    }
+    return logits;
+  }
+}
+
+// ======================= Выбор следующего токена =======================
+function pick(logits, generated, s) {
+  const V = logits.length, l = Float32Array.from(logits);
+  l[PAD] = -Infinity; l[UNK] = -Infinity; l[EOD] = -Infinity; l[TXT] = -Infinity;
+  for (const t of new Set(generated)) l[t] = l[t] > 0 ? l[t] / s.rep : l[t] * s.rep;
+  for (let i = 0; i < V; i++) l[i] /= Math.max(s.temp, 1e-5);
+  // вероятности до отсечения — для панели «Под капотом»
+  let mx = -Infinity; for (let i = 0; i < V; i++) if (l[i] > mx) mx = l[i];
+  const p = new Float32Array(V); let sum = 0;
+  for (let i = 0; i < V; i++) { p[i] = Math.exp(l[i] - mx); sum += p[i]; }
+  for (let i = 0; i < V; i++) p[i] /= sum;
+  const order = Array.from({ length: V }, (_, i) => i).sort((a, b) => p[b] - p[a]);
+  const keep = []; let cum = 0;
+  for (let r = 0; r < Math.min(s.topk, V); r++) {
+    const i = order[r];
+    if (r > 0 && cum >= s.topp) break;
+    keep.push(i); cum += p[i];
+  }
+  let z = 0; for (const i of keep) z += p[i];
+  let u = Math.random() * z, choice = keep[keep.length - 1];
+  for (const i of keep) { u -= p[i]; if (u <= 0) { choice = i; break; } }
+  return { choice, prob: p[choice], top: order.slice(0, 6).map(i => [i, p[i]]) };
+}
+
+
+// ======================= Ответ: несколько вариантов -> выбор самого связного =======================
+// «привет» -> «Привет.»: так выглядят реплики в обучающих диалогах
+const QUESTION = new RegExp("^(кто|что|где|как|когда|почему|зачем|сколько|какой|какая|какое|какие|куда|откуда|чей|what|who|where|when|why|how|do|does|did|are|is|can|will|would|could|should|have|has)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(кім|не|неге|неше|қай|қанша|ма|ме|ба|бе|па|пе)(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])(қалай|қайда|қашан|қандай|қанша|нешін|кімсің|кімнің)|(?<![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])ли(?![А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіA-Za-z])", "i");
+function normalize(t) {
+  t = t.trim().replace(/\s+/g, " ");
+  if (!t) return t;
+  t = t[0].toUpperCase() + t.slice(1);
+  t = t.replace(/(^|[^A-Za-z])i(?![A-Za-z])/g, "$1I");
+  if (!/[.!?]$/.test(t)) t += QUESTION.test(t) ? "?" : ".";
+  return t;
+}
+
+function contextIds(gpt, tok, history, maxNew) {
+  let ids = [];
+  for (const t of history) ids.push(SEP, ...tok.encode(" " + t));
+  ids.push(SEP);
+  const limit = gpt.c.ctx - maxNew;
+  return ids.length < limit ? [EOD, ...ids] : ids.slice(-limit);   // EOD = «начало разговора»
+}
+
+// средний log P(ответ | prefix) на токен, включая завершающий <sep>
+function avgLogprob(gpt, prefix, reply) {
+  let seq = prefix.concat(reply, [SEP]);
+  if (seq.length > gpt.c.ctx) seq = seq.slice(seq.length - gpt.c.ctx);
+  const n = reply.length + 1, start = seq.length - n;
+  let logits = gpt.prefill(seq.slice(0, start)), sum = 0;
+  for (let i = 0; i < n; i++) {
+    let mx = -Infinity; for (let j = 0; j < logits.length; j++) if (logits[j] > mx) mx = logits[j];
+    let z = 0; for (let j = 0; j < logits.length; j++) z += Math.exp(logits[j] - mx);
+    sum += logits[seq[start + i]] - mx - Math.log(z);
+    if (i < n - 1) logits = gpt.prefill(seq.slice(0, start + i + 1));
+  }
+  return sum / n;
+}
+
+function generateOne(gpt, ids0, s, maxNew) {
+  const ids = ids0.slice(), out = [], infos = [];
+  let logits = gpt.prefill(ids);
+  for (let n = 0; n < maxNew; n++) {
+    const info = pick(logits, out, s);
+    if (info.choice === SEP) break;
+    out.push(info.choice); infos.push(info); ids.push(info.choice);
+    if (ids.length >= gpt.c.ctx) break;
+    logits = gpt.prefill(ids);
+  }
+  return { out, infos };
+}
