@@ -360,12 +360,22 @@ FACTS_EN += [
     (["At what temperature does water boil?"], ["Water boils at one hundred degrees Celsius."]),
     (["What is a neural network?"], ["A program that learns from examples. Like me."]),
 ]
-# сложение до 10
+# сложение до 10 (символов «+» и «=» нет в словаре токенизатора, поэтому словами;
+# чат сам заменяет «2+3» на «2 плюс 3»)
 for a_ in range(0, 11):
     for b_ in range(0, 11):
-        FACTS_RU.append(([f"Сколько будет {a_}+{b_}?", f"Сколько будет {a_} плюс {b_}?", f"{a_}+{b_}=?"], [f"{a_} + {b_} = {a_ + b_}."]))
-        FACTS_KK.append(([f"{a_} қосу {b_} неше болады?", f"{a_}+{b_} неше?", f"{a_}+{b_}=?"], [f"{a_} + {b_} = {a_ + b_}."]))
-        FACTS_EN.append(([f"What is {a_}+{b_}?", f"What is {a_} plus {b_}?", f"{a_}+{b_}=?"], [f"{a_} + {b_} = {a_ + b_}."]))
+        s = a_ + b_
+        FACTS_RU.append(([f"Сколько будет {a_} плюс {b_}?", f"{a_} плюс {b_}?", f"Сколько будет {a_} плюс {b_}"],
+                         [f"{a_} плюс {b_} будет {s}.", f"Будет {s}."]))
+        FACTS_KK.append(([f"{a_} қосу {b_} неше болады?", f"{a_} қосу {b_}?", f"{a_} қосу {b_} неше?"],
+                         [f"{a_} қосу {b_} {s} болады.", f"{s} болады."]))
+        FACTS_EN.append(([f"What is {a_} plus {b_}?", f"{a_} plus {b_}?", f"How much is {a_} plus {b_}?"],
+                         [f"{a_} plus {b_} is {s}.", f"It is {s}."]))
+FACTS_EN += [
+    (["Who wrote Hamlet?", "Who is the author of Hamlet?"], ["William Shakespeare."]),
+    (["Who wrote Romeo and Juliet?"], ["William Shakespeare."]),
+]
+FACTS_RU += [(["Кто написал Гамлета?", "Кто написал Ромео и Джульетту?"], ["Уильям Шекспир."])]
 
 INTENTS = {"ru": INTENTS_RU, "kk": INTENTS_KK, "en": INTENTS_EN}
 FACTS = {"ru": FACTS_RU, "kk": FACTS_KK, "en": FACTS_EN}
