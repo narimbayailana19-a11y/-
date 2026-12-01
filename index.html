@@ -155,6 +155,18 @@ svg.curve { width: 100%; height: auto; display: block; }
   .backdrop { display: block; position: fixed; inset: 0; z-index: 19; background: rgb(10 6 12 / 0.4); }
 }
 
+.hello { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; padding: 16px; background: rgb(10 6 12 / 0.45); }
+.hello form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 20px 60px rgb(0 0 0 / 0.25); text-align: center; align-items: center; }
+.hello h2 { font-family: var(--display); font-weight: 700; font-size: 1.3rem; margin: 0; }
+.hello p { margin: 0; color: var(--muted); font-size: 14px; }
+.hello input, .namefield input { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); padding: 0 14px; font: inherit; font-size: 16px; }
+.hello input:focus, .namefield input:focus { outline: none; border-color: var(--accent); }
+.primary { height: 44px; width: 100%; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer; }
+.primary:disabled { opacity: 0.4; cursor: default; }
+.namefield { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
+.namefield .line { display: flex; gap: 8px; }
+.namefield .ghost { flex: none; padding: 0 14px; height: 46px; }
+.saved-where { font-size: 12.5px; color: var(--muted); margin: 0; }
 .loader { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); text-align: center; padding: 24px; }
 .loader strong { font-family: var(--display); font-weight: 500; font-size: 1.05rem; }
 .progress { width: min(300px, 80vw); height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
@@ -166,6 +178,18 @@ svg.curve { width: 100%; height: auto; display: block; }
   <strong>Аид просыпается…</strong>
   <div class="progress"><i id="bar"></i></div>
   <span class="hint" id="loadtxt">загружаю веса нейросети</span>
+</div>
+
+<div class="hello" id="hello" hidden>
+  <form id="helloform">
+    <div class="avatar lg" aria-hidden="true">А</div>
+    <h2>Давай познакомимся</h2>
+    <p>Как тебя называть? Можно придумать любое имя, настоящее не нужно. Аид будет обращаться к тебе так.</p>
+    <label for="helloname" hidden>Имя</label>
+    <input id="helloname" maxlength="24" autocomplete="off" placeholder="Например, Нур">
+    <button class="primary" id="hellogo" type="submit" disabled>Начать</button>
+    <p class="saved-where" id="hellowhere"></p>
+  </form>
 </div>
 
 <div class="app">
@@ -190,7 +214,7 @@ svg.curve { width: 100%; height: auto; display: block; }
       <div class="thread" id="thread">
         <div class="welcome" id="welcome">
           <div class="avatar lg" aria-hidden="true">А</div>
-          <h2>Привет, я Аид</h2>
+          <h2 id="welcomeh">Привет, я Аид</h2>
           <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы и перевести слово или фразу: например, «Как по-казахски спасибо?».</p>
         </div>
       </div>
@@ -234,6 +258,9 @@ svg.curve { width: 100%; height: auto; display: block; }
     </section>
 
     <section class="pane" id="p-set" role="tabpanel" hidden>
+      <form class="namefield" id="nameform"><label for="myname">Твоё имя</label>
+        <div class="line"><input id="myname" maxlength="24" autocomplete="off"><button class="ghost" type="submit">Сохранить</button></div>
+        <p class="saved-where" id="setwhere"></p></form>
       <div class="field"><label for="ncand">Вариантов ответа</label><output id="ncand_o"></output><input id="ncand" type="range" min="1" max="10" step="1" value="6"><small>Больше вариантов: ответ связнее, но Аид думает дольше.</small></div>
       <div class="field"><label for="mmi">Штраф за общие фразы</label><output id="mmi_o"></output><input id="mmi" type="range" min="0" max="1" step="0.05" value="0.5"><small>Насколько отбрасывать ответы, которые подошли бы к любой реплике.</small></div>
       <div class="field"><label for="temp">Температура</label><output id="temp_o"></output><input id="temp" type="range" min="0.1" max="1.5" step="0.05" value="0.75"><small>Ниже: предсказуемее и скучнее. Выше: смелее и бессвязнее.</small></div>
@@ -261,9 +288,49 @@ const store = {
   set(k, v) { try { localStorage.setItem("aid_" + k, JSON.stringify(v)); } catch (e) {} },
 };
 
+// ---------- профиль ----------
+// Имя, настройки и разговор. Если ты вошёл в Claude, они лежат в твоей личной папке аккаунта
+// (data/users/<id>, её видишь только ты) и приходят на любое устройство; копия всегда есть в браузере.
+const PROFILE_KEYS = ["name", "settings", "conf", "chat"];
+const profile = {};
+for (const k of PROFILE_KEYS) { const v = store.get(k); if (v !== null) profile[k] = v; }
+const account = { ref: null, dirty: false, saving: false, timer: null };
+async function connectAccount() {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db || !user) return;
+    const id = await user.id();
+    if (!id) return;
+    const ref = db.doc("data/users/" + id + "/profile");
+    const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))]);
+    account.ref = ref;
+    if (snap.exists) {
+      const d = snap.data() || {};
+      for (const k of PROFILE_KEYS) if (d[k] !== undefined) { profile[k] = d[k]; store.set(k, d[k]); }
+    } else if (Object.keys(profile).length) {
+      account.dirty = true; flushAccount();   // первый вход с аккаунтом: переносим то, что было в браузере
+    }
+  } catch (e) { account.ref = null; }
+}
+async function flushAccount() {
+  if (!account.ref || account.saving || !account.dirty) return;
+  account.saving = true; account.dirty = false;
+  try { await account.ref.set(JSON.parse(JSON.stringify(profile))); }
+  catch (e) { if (/not_granted|permission|denied|invalid/i.test(String(e && (e.code || e.message)))) account.ref = null; }
+  account.saving = false;
+  if (account.dirty) scheduleSave();
+}
+function scheduleSave() { clearTimeout(account.timer); account.timer = setTimeout(flushAccount, 1200); }
+function setProfile(k, v) { profile[k] = v; store.set(k, v); account.dirty = true; scheduleSave(); }
+function whereText() {
+  return account.ref ? "Сохраняется в твоём аккаунте Claude: имя, настройки и разговор будут на любом устройстве."
+                     : "Сохраняется в этом браузере.";
+}
+
 // ---------- настройки ----------
 const DEFAULTS = { ncand: 6, mmi: 0.5, temp: 0.75, topk: 40, topp: 0.9, rep: 1.15 };
-const saved = store.get("settings") || {};
+const saved = profile.settings || {};
 for (const k of Object.keys(DEFAULTS)) {
   if (saved[k] !== undefined) $(k).value = saved[k];
   const upd = () => { $(k + "_o").textContent = $(k).value; saveSettings(); };
@@ -271,11 +338,12 @@ for (const k of Object.keys(DEFAULTS)) {
   $(k + "_o").textContent = $(k).value;
 }
 function settings() { const s = {}; for (const k of Object.keys(DEFAULTS)) s[k] = +$(k).value; return s; }
-function saveSettings() { store.set("settings", settings()); }
+function saveSettings() { setProfile("settings", settings()); }
+function applySettings(v) { for (const k of Object.keys(DEFAULTS)) if (v && v[k] !== undefined) { $(k).value = v[k]; $(k + "_o").textContent = v[k]; } }
 $("defaults").onclick = () => { for (const [k, v] of Object.entries(DEFAULTS)) { $(k).value = v; $(k + "_o").textContent = v; } saveSettings(); };
-$("conf").checked = !!store.get("conf");
-const applyConf = () => { $("thread").classList.toggle("show-conf", $("conf").checked); store.set("conf", $("conf").checked); };
-$("conf").onchange = applyConf; applyConf();
+$("conf").checked = !!profile.conf;
+const applyConf = () => $("thread").classList.toggle("show-conf", $("conf").checked);
+$("conf").onchange = () => { applyConf(); setProfile("conf", $("conf").checked); }; applyConf();
 
 // ---------- панель ----------
 const wide = () => matchMedia("(min-width: 1101px)").matches;
@@ -314,7 +382,7 @@ function addNote(text) {
   const n = document.createElement("div"); n.className = "note"; n.textContent = text; $("thread").append(n); scrollDown();
 }
 function setStatus(kind, text) { $("status").className = "status " + kind; $("statustxt").textContent = text; }
-function saveChat() { store.set("chat", history.slice(-40)); }
+function saveChat() { setProfile("chat", history.slice(-40)); }
 
 function showAlts(info, el) {
   document.querySelectorAll(".tok.sel").forEach(e => e.classList.remove("sel"));
@@ -356,6 +424,10 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function answer() {
   const s = settings();
+  const direct = nameAnswer(history[history.length - 1] || "", profile.name);
+  if (direct) {   // «Как меня зовут?» — это Аид просто помнит из профиля
+    const b = addRow("bot", direct); history.push(direct); renderCands([]); return;
+  }
   const ids = contextIds(gpt, tok, history, MAX_NEW);
   const bubble = addRow("bot");
   bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i><small></small></span>';
@@ -399,11 +471,14 @@ async function answer() {
     scrollDown();
     await new Promise(r => setTimeout(r, 22));
   }
-  history.push(best.text);
+  const final = personalize(best.text, profile.name, history, KEEP);
+  if (final !== best.text) bubble.textContent = final;   // подставили имя: показываем текстом
+  history.push(final);
 }
 
 // ---------- ввод ----------
 const q = $("q");
+if (matchMedia("(max-width: 560px)").matches) q.placeholder = "Напиши Аиду…";
 function fit() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; }
 function canSend() { $("send").disabled = busy || !gpt || !q.value.trim(); }
 q.addEventListener("input", () => { fit(); canSend(); });
@@ -428,6 +503,34 @@ $("reset").onclick = () => {
   $("cands").innerHTML = '<p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p>';
   $("alts").innerHTML = "";
   refocus();
+};
+
+// ---------- знакомство ----------
+let KEEP = [];
+function showName() {
+  const n = profile.name;
+  $("welcomeh").textContent = n ? `Привет, ${n}! Я Аид` : "Привет, я Аид";
+  $("myname").value = n || "";
+  $("setwhere").textContent = whereText();
+}
+function askName() {
+  return new Promise(resolve => {
+    $("hello").hidden = false; $("hellowhere").textContent = whereText();
+    const inp = $("helloname");
+    inp.oninput = () => { $("hellogo").disabled = !inp.value.trim(); };
+    $("helloform").onsubmit = e => {
+      e.preventDefault();
+      const n = cleanName(inp.value); if (!n) return;
+      setProfile("name", n); $("hello").hidden = true; showName(); resolve();
+    };
+    if (FINE) inp.focus();
+  });
+}
+function cleanName(v) { v = v.replace(/\s+/g, " ").trim().slice(0, 24); return v ? v[0].toUpperCase() + v.slice(1) : ""; }
+$("nameform").onsubmit = e => {
+  e.preventDefault();
+  const n = cleanName($("myname").value); if (!n) return;
+  setProfile("name", n); showName(); addNote(`Теперь я буду звать тебя ${n}`);
 };
 
 // ---------- модель ----------
@@ -467,8 +570,10 @@ function renderSpec() {
 
 // ---------- загрузка ----------
 (async function boot() {
+  const accountReady = connectAccount();
   try {
     meta = await (await fetch("meta.json")).json();
+    KEEP = meta.keep_words || [];
     const buf = new Uint8Array(meta.size); let off = 0, got = 0;
     const total = meta.size * 4 / 3;
     for (const p of meta.parts) {
@@ -488,14 +593,19 @@ function renderSpec() {
     tok = new Tokenizer(meta.vocab, meta.merges);
     gpt = new GPT(meta, buf.buffer);
     renderSpec();
+    $("loadtxt").textContent = "открываю твой профиль";
+    await accountReady;
+    applySettings(profile.settings); $("conf").checked = !!profile.conf; applyConf();
+    showName();
     // восстанавливаем прошлый разговор
-    const old = store.get("chat");
+    const old = profile.chat;
     if (Array.isArray(old) && old.length) {
       history = old;
       old.forEach((t, i) => addRow(i % 2 ? "bot" : "me", t));
       addNote("Продолжаем прошлый разговор");
     }
     $("loader").hidden = true;
+    if (!profile.name) await askName();
     setStatus("on", "на связи");
     canSend(); refocus();
   } catch (err) {
