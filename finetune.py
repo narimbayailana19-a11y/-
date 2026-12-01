@@ -22,6 +22,8 @@ import torch
 
 from model import GPT, Config
 from persona import persona_pairs
+from knowledge import kb_pairs
+from translate_data import load_all as load_tr, sample as sample_tr
 from tokenizer import BPETokenizer, SEP, EOD, PAD
 
 torch.set_num_threads(4)
@@ -160,10 +162,16 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     data = [d for d in data if d]
     persona = [d for d in persona if d]
     kk = [d for d in kk if d]
+    # общие знания и перевод: одно знание на всех трёх языках
+    rnd = random.Random(7)
+    multi = [make_example(c, a, True) for lg in ("ru", "kk", "en") for c, a in kb_pairs(rnd, lg, 15_000)]
+    groups = load_tr()
+    multi += [make_example(*sample_tr(rnd, groups), True) for _ in range(90_000)]
+    multi = [d for d in multi if d]
     langs = {}
     for r in rows:
         langs[r[5]] = langs.get(r[5], 0) + 1
-    print(f"связных пар: {len(data):,} {langs}, казахских «вопрос-отзыв»: {len(kk):,}, пар личности Аида: {len(persona):,}")
+    print(f"связных пар: {len(data):,} {langs}, казахских «вопрос-отзыв»: {len(kk):,}, пар личности Аида: {len(persona):,}, знаний и переводов: {len(multi):,}")
     val = data[:2000]
     data = data[2000:]
 
@@ -198,11 +206,13 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     t0 = time.time()
     n_persona = batch // 5  # каждый пятый пример — про Аида (на трёх языках)
     n_kk = batch // 8       # каждый восьмой — казахский «вопрос -> отзыв»
+    n_multi = batch // 5    # каждый пятый — знания на трёх языках и перевод
     for step in range(1, steps + 1):
         cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
         for g in opt.param_groups:
             g["lr"] = cur
-        ex = random.sample(data, batch - n_persona - n_kk) + random.sample(persona, n_persona) + random.sample(kk, n_kk)
+        ex = (random.sample(data, batch - n_persona - n_kk - n_multi) + random.sample(persona, n_persona)
+              + random.sample(kk, n_kk) + random.sample(multi, n_multi))
         x, y = mk(ex)
         with torch.autocast("cpu", dtype=torch.bfloat16):
             _, loss = model(x, y)

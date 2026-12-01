@@ -24,7 +24,7 @@ model = GPT(Config(**ck["cfg"]))
 model.load_state_dict(ck["model"])
 model.eval()
 tok = BPETokenizer.load(HERE / "data" / "tokenizer.json")
-MAX_NEW = 40
+MAX_NEW = 56
 N_CAND = 6      # сколько вариантов ответа придумывать
 MMI = 0.5       # насколько сильно штрафовать «универсальные» ответы, не связанные с репликой
 MAX_GAP = 0.6   # насколько вариант может быть менее вероятным (на токен), чем самый вероятный
