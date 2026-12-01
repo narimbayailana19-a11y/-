@@ -13,6 +13,7 @@
   python finetune.py train     — дообучить (около 40 минут)
 """
 import math
+import os
 import random
 import sys
 import time
