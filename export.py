@@ -73,7 +73,10 @@ for e in knowledge.KB:
     txt += list(e[4:7]) + [e[1][0], e[1][1], e[2], e[3]]
 for t in txt:
     keep |= set(re.findall(r"[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+", t))
-meta = {"keep_words": sorted(keep), "stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
+from lang import exclusive_tokens
+from tokenizer import BPETokenizer
+meta_ex = exclusive_tokens(BPETokenizer.load(HERE / "data" / "tokenizer.json"))
+meta = {"lang_exclusive": [list(map(int, x)) for x in meta_ex], "keep_words": sorted(keep), "stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
         "vocab": tokj["vocab"], "merges": tokj["merges"]}
 (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False))
 print(f"веса: {len(blob) / 1e6:.1f} МБ в {len(parts)} частях")

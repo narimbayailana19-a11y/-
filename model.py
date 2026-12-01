@@ -138,8 +138,8 @@ class GPT(nn.Module):
             ctx = torch.tensor([ids[-self.c.ctx:]])
             logits, _ = self(ctx)
             logits = logits[0, -1].clone()
-            for b in ban_ids:
-                logits[b] = float("-inf")
+            if len(ban_ids):
+                logits[list(ban_ids)] = float("-inf")
             # штраф за повторы — чтобы не зацикливалась
             for t in set(out):
                 logits[t] = logits[t] / rep_penalty if logits[t] > 0 else logits[t] * rep_penalty

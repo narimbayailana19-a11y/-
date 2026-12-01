@@ -24,6 +24,10 @@ model = GPT(Config(**ck["cfg"]))
 model.load_state_dict(ck["model"])
 model.eval()
 tok = BPETokenizer.load(HERE / "data" / "tokenizer.json")
+from lang import lang_of, target_lang, ban_lists, fresh_context
+import json as _json
+_ex = _json.load(open(HERE / "web" / "meta.json", encoding="utf-8")).get("lang_exclusive")
+BANS = ban_lists(tok, _ex)
 MAX_NEW = 56
 N_CAND = 6      # сколько вариантов ответа придумывать
 MMI = 0.5       # насколько сильно штрафовать «универсальные» ответы, не связанные с репликой
@@ -82,11 +86,15 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     Придумываем несколько ответов и выбираем самый связный:
       оценка = log P(ответ | разговор) - mmi * log P(ответ без разговора)."""
     history = [normalize(t) for t in history]
-    ids = context_ids(history)
+    want = target_lang(history)
+    ids = context_ids(history[-1:] if fresh_context(history) else history)       # отвечаем на языке собеседника (см. lang.py)
+    ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])
     cands = {}
-    for _ in range(n_cand):
+    tries = 0
+    while tries < n_cand or (want and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)):
+        tries += 1
         out = model.generate(ids, max_new=MAX_NEW, temperature=temperature, top_k=top_k, top_p=top_p,
-                             rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=(PAD, UNK, EOD, TXT))
+                             rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
         if out:
             cands[tuple(out)] = None
     if not cands:
@@ -100,7 +108,8 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     # 2) варианты, которые сама модель считает гораздо менее вероятными, чем лучший, тоже
     #    (иначе штраф за общие фразы поощряет странные обрывки вроде «Сә.»)
     best_cond = max(x[2] for x in scored)
-    scored.sort(key=lambda x: (x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, x[0]), reverse=True)
+    scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
+                               x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, x[0]), reverse=True)
     return scored if return_all else scored[0][1]
 
 
