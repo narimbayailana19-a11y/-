@@ -169,7 +169,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     groups = load_tr()
     multi += [make_example(*sample_tr(rnd, groups), True) for _ in range(90_000)]
     # математика: отдельный вопрос или посреди разговора
-    for _ in range(80_000):
+    for _ in range(int(os.environ.get("MATH_N", 80_000))):
         lg = rnd.choice(["ru", "kk", "en"])
         q, a = math_pair(rnd, lg)
         if rnd.random() < 0.3:
@@ -216,7 +216,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     t0 = time.time()
     n_persona = batch // 5  # каждый пятый пример — про Аида (на трёх языках)
     n_kk = batch // 8       # каждый восьмой — казахский «вопрос -> отзыв»
-    n_multi = batch // 4    # каждый четвёртый — знания, перевод и математика
+    n_multi = batch // int(os.environ.get("MULTI_DIV", 4))    # по умолчанию каждый четвёртый — знания, перевод и математика
     for step in range(1, steps + 1):
         cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
         for g in opt.param_groups:
