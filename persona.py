@@ -291,7 +291,84 @@ INTRO_A = {
     "en": ["Nice to meet you, {n}!", "Pleased to meet you, {n}! I'm Aid.", "Hi, {n}! How are you?",
            "{n} is a nice name. Nice to meet you!"],
 }
+# ---------------- Простые знания: столицы, писатели, природа, счёт ----------------
+# (страна: им. падеж ru, род. падеж ru, род. падеж kk, en, столица ru, kk, en)
+COUNTRIES = [
+    ("Казахстан", "Казахстана", "Қазақстанның", "Kazakhstan", "Астана", "Астана", "Astana"),
+    ("Россия", "России", "Ресейдің", "Russia", "Москва", "Мәскеу", "Moscow"),
+    ("США", "США", "АҚШ-тың", "the USA", "Вашингтон", "Вашингтон", "Washington"),
+    ("Великобритания", "Великобритании", "Ұлыбританияның", "the UK", "Лондон", "Лондон", "London"),
+    ("Франция", "Франции", "Францияның", "France", "Париж", "Париж", "Paris"),
+    ("Германия", "Германии", "Германияның", "Germany", "Берлин", "Берлин", "Berlin"),
+    ("Китай", "Китая", "Қытайдың", "China", "Пекин", "Бейжің", "Beijing"),
+    ("Япония", "Японии", "Жапонияның", "Japan", "Токио", "Токио", "Tokyo"),
+    ("Турция", "Турции", "Түркияның", "Turkey", "Анкара", "Анкара", "Ankara"),
+    ("Узбекистан", "Узбекистана", "Өзбекстанның", "Uzbekistan", "Ташкент", "Ташкент", "Tashkent"),
+    ("Кыргызстан", "Кыргызстана", "Қырғызстанның", "Kyrgyzstan", "Бишкек", "Бішкек", "Bishkek"),
+    ("Италия", "Италии", "Италияның", "Italy", "Рим", "Рим", "Rome"),
+    ("Испания", "Испании", "Испанияның", "Spain", "Мадрид", "Мадрид", "Madrid"),
+    ("Египет", "Египта", "Египеттің", "Egypt", "Каир", "Каир", "Cairo"),
+    ("Украина", "Украины", "Украинаның", "Ukraine", "Киев", "Киев", "Kyiv"),
+    ("Канада", "Канады", "Канаданың", "Canada", "Оттава", "Оттава", "Ottawa"),
+]
+FACTS_RU, FACTS_KK, FACTS_EN = [], [], []
+for nom, gen, kgen, en, cru, ckk, cen in COUNTRIES:
+    FACTS_RU.append(([f"Какая столица {gen}?", f"Столица {gen}?", f"Назови столицу {gen}.", f"Какой город столица {gen}?"],
+                     [f"Столица {gen} - {cru}.", f"{cru}."]))
+    FACTS_KK.append(([f"{kgen} астанасы қай қала?", f"{kgen} астанасы қандай?", f"{kgen} астанасы?"],
+                     [f"{kgen} астанасы - {ckk}.", f"{ckk}."]))
+    FACTS_EN.append(([f"What is the capital of {en}?", f"Capital of {en}?", f"What city is the capital of {en}?"],
+                     [f"The capital of {en} is {cen}.", f"{cen}."]))
+FACTS_RU += [
+    (["Какой самый большой город Казахстана?"], ["Алматы - самый большой город Казахстана."]),
+    (["Кто такой Абай?", "Кто написал Слова назидания?"], ["Абай Кунанбаев - великий казахский поэт и мыслитель."]),
+    (["Кто такой Пушкин?", "Кто написал Евгения Онегина?"], ["Александр Пушкин - великий русский поэт. Он написал Евгения Онегина."]),
+    (["Кто написал Войну и мир?"], ["Лев Толстой."]),
+    (["Кто такой Шекспир?", "Кто написал Гамлета?"], ["Уильям Шекспир - английский драматург. Он написал Гамлета."]),
+    (["Что такое Солнце?"], ["Солнце - это звезда. Земля вращается вокруг него."]),
+    (["Земля круглая?", "Какой формы Земля?"], ["Да, Земля почти круглая, как шар."]),
+    (["Сколько дней в неделе?"], ["В неделе семь дней."]),
+    (["Сколько месяцев в году?"], ["В году двенадцать месяцев."]),
+    (["Сколько минут в часе?"], ["В часе шестьдесят минут."]),
+    (["При какой температуре кипит вода?"], ["Вода кипит при ста градусах."]),
+    (["Что такое нейросеть?"], ["Это программа, которая учится на примерах. Как я."]),
+]
+FACTS_KK += [
+    (["Қазақстанның ең үлкен қаласы қай қала?"], ["Алматы - Қазақстанның ең үлкен қаласы."]),
+    (["Абай кім?", "Абай Құнанбаев кім?"], ["Абай Құнанбаев - ұлы қазақ ақыны және ойшылы."]),
+    (["Пушкин кім?"], ["Александр Пушкин - ұлы орыс ақыны."]),
+    (["Шекспир кім?"], ["Уильям Шекспир - ағылшын драматургі. Ол Гамлетті жазған."]),
+    (["Күн деген не?"], ["Күн - жұлдыз. Жер оны айналады."]),
+    (["Жер домалақ па?"], ["Иә, Жер шар сияқты домалақ."]),
+    (["Аптада неше күн бар?"], ["Аптада жеті күн бар."]),
+    (["Жылда неше ай бар?"], ["Жылда он екі ай бар."]),
+    (["Сағатта неше минут бар?"], ["Сағатта алпыс минут бар."]),
+    (["Су қанша градуста қайнайды?"], ["Су жүз градуста қайнайды."]),
+    (["Нейрондық желі деген не?"], ["Бұл мысалдардан үйренетін бағдарлама. Мен сияқты."]),
+]
+FACTS_EN += [
+    (["What is the largest city in Kazakhstan?"], ["Almaty is the largest city in Kazakhstan."]),
+    (["Who is Abai?", "Who was Abai Kunanbayev?"], ["Abai Kunanbayev was a great Kazakh poet and thinker."]),
+    (["Who is Pushkin?"], ["Alexander Pushkin was a great Russian poet."]),
+    (["Who wrote Hamlet?", "Who is Shakespeare?"], ["William Shakespeare, the English playwright."]),
+    (["Who wrote War and Peace?"], ["Leo Tolstoy."]),
+    (["What is the Sun?"], ["The Sun is a star. The Earth goes around it."]),
+    (["Is the Earth round?"], ["Yes, the Earth is round, like a ball."]),
+    (["How many days are in a week?"], ["There are seven days in a week."]),
+    (["How many months are in a year?"], ["There are twelve months in a year."]),
+    (["How many minutes are in an hour?"], ["There are sixty minutes in an hour."]),
+    (["At what temperature does water boil?"], ["Water boils at one hundred degrees Celsius."]),
+    (["What is a neural network?"], ["A program that learns from examples. Like me."]),
+]
+# сложение до 10
+for a_ in range(0, 11):
+    for b_ in range(0, 11):
+        FACTS_RU.append(([f"Сколько будет {a_}+{b_}?", f"Сколько будет {a_} плюс {b_}?", f"{a_}+{b_}=?"], [f"{a_} + {b_} = {a_ + b_}."]))
+        FACTS_KK.append(([f"{a_} қосу {b_} неше болады?", f"{a_}+{b_} неше?", f"{a_}+{b_}=?"], [f"{a_} + {b_} = {a_ + b_}."]))
+        FACTS_EN.append(([f"What is {a_}+{b_}?", f"What is {a_} plus {b_}?", f"{a_}+{b_}=?"], [f"{a_} + {b_} = {a_ + b_}."]))
+
 INTENTS = {"ru": INTENTS_RU, "kk": INTENTS_KK, "en": INTENTS_EN}
+FACTS = {"ru": FACTS_RU, "kk": FACTS_KK, "en": FACTS_EN}
 
 LOWER_P = 0.4  # люди часто пишут с маленькой буквы и без знаков
 
@@ -320,6 +397,17 @@ def persona_pairs(n_rep=6, seed=0, langs=("ru", "kk", "en")):
                     pairs.append(([q], rnd.choice(ans), lang))
                     if rnd.random() < LOWER_P:
                         pairs.append(([q.lower().rstrip("!.?")], rnd.choice(ans), lang))
+        for _ in range(n_rep // 2):
+            for qs, ans in FACTS[lang]:
+                for q in qs:
+                    pairs.append(([low(q, rnd)], rnd.choice(ans), lang))
+        for _ in range(n_rep * 150):  # знания посреди разговора
+            ctx = []
+            for _ in range(rnd.randint(1, 2)):
+                q, a = one(rnd, lang)
+                ctx += [q, a]
+            qs, ans = rnd.choice(FACTS[lang])
+            pairs.append((ctx + [low(rnd.choice(qs), rnd)], rnd.choice(ans), lang))
         for _ in range(n_rep * 40):
             n = rnd.choice(NAMES[lang])
             pairs.append(([low(rnd.choice(INTRO_Q[lang]).format(n=n), rnd)], rnd.choice(INTRO_A[lang]).format(n=n), lang))

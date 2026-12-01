@@ -6,6 +6,7 @@
 Градиентный спуск (AdamW) понемногу подкручивает все 16 млн весов, чтобы ошибка падала.
 """
 import math
+import os
 import sys
 import time
 
@@ -20,8 +21,9 @@ torch.set_num_threads(4)
 
 STEPS = int(sys.argv[1]) if len(sys.argv) > 1 else 11000
 BATCH = 64
-LR = 1.5e-3
-WARMUP = 400
+LR = float(os.environ.get("LR", 1.5e-3))
+WARMUP = int(os.environ.get("WARMUP", 400))
+STEP0 = int(os.environ.get("STEP0", 0))  # для лога: сколько шагов уже было
 cfg = Config(vocab_size=8192, ctx=128, d=384, n_layers=8, n_heads=6)
 
 # три языка; доля каждого в обучающих пачках
@@ -43,6 +45,10 @@ def batch(split, lang=None):
 
 
 model = GPT(cfg)
+INIT = os.environ.get("INIT")  # продолжить обучение с готовой модели
+if INIT:
+    model.load_state_dict(torch.load(INIT, map_location="cpu")["model"])
+    print("продолжаем с", INIT)
 print(f"параметров: {model.n_params() / 1e6:.1f} млн, токенов: " + ", ".join(f"{k} {len(v):,}" for k, v in train.items()))
 
 decay = [p for p in model.parameters() if p.dim() >= 2]
@@ -106,7 +112,7 @@ for step in range(1, STEPS + 1):
     if step % 500 == 0 or step == STEPS:
         res = evaluate()
         vl = sum(res.values()) / len(res)
-        msg = f"=== шаг {step}: val loss {vl:.3f} (" + ", ".join(f"{k} {v:.3f}" for k, v in res.items()) + ")"
+        msg = f"=== шаг {STEP0 + step}: val loss {vl:.3f} (" + ", ".join(f"{k} {v:.3f}" for k, v in res.items()) + ")"
         print(msg, flush=True)
         log.write(msg + "\n")
         for p in ["Привет! Как дела?", "Что ты делаешь вечером?", "Сәлем! Қалың қалай?", "Бүгін не істейсің?", "Hi! How are you?", "What are you doing tonight?"]:
