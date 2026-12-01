@@ -254,7 +254,7 @@ svg.curve { width: 100%; height: auto; display: block; }
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const MAX_NEW = 40;
+const MAX_NEW = 56;
 let tok, gpt, meta, history = [], busy = false;
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem("aid_" + k)); } catch (e) { return null; } },
