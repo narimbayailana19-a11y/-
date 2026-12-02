@@ -67,7 +67,7 @@ def numbers(rnd, op):
                 if rnd.random() < 0.5:
                     a, b = b, a
             else:
-                a = rnd.randint(1, 99)
+                a = rnd.choice([x for x in range(1, 100) if x % 10])   # круглое число перенос не даёт
                 b = rnd.randint(max(0, 10 - a % 10), 9) + 10 * rnd.randint(0, (100 - a) // 10)
         return a, b, a + b
     if op == "sub":

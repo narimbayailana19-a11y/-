@@ -82,6 +82,20 @@ def math_words(t, hint=None):
     return re.sub(r" ?= ?\??", "?", t).strip()
 
 
+OP_WORD = {"плюс": "+", "қосу": "+", "plus": "+", "минус": "-", "алу": "-", "minus": "-",
+           "умножить на": "*", "көбейту": "*", "times": "*", "разделить на": "/", "бөлу": "/", "divided by": "/"}
+ASK = {"ru": "Сколько будет {a} {op} {b}?", "kk": "{a} {op} {b} неше болады?", "en": "What is {a} {op} {b}?"}
+
+
+def retarget_math(t, lang):
+    """Язык ответа выбран вручную, а пример задан на другом: «Сколько будет 9 минус 7?» при казахском
+    превращаем в «9 алу 7 неше болады?» — так модель отвечает на нужном языке, а не переводит на ходу."""
+    m = re.search(r"([0-9]+) (" + "|".join(OP_WORD) + r") ([0-9]+)", math_words(t, lang), re.I)
+    if not m or lang_of(t) == lang:
+        return t
+    return ASK[lang].format(a=m[1], op=MATH_W[lang][OP_WORD[m[2].lower()]], b=m[3])
+
+
 def normalize(t, hint=None):
     """Пользователь пишет «привет», «қалайсың», «how are you». В обучающих диалогах реплики выглядят
     как «Привет.», «Қалайсың?», «How are you?». Приводим к такому виду."""
@@ -138,16 +152,19 @@ def is_math(t):
 
 
 def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_cand=N_CAND, mmi=MMI,
-          return_all=False):
+          return_all=False, lang=None):
     """history — список реплик по очереди (последняя — от человека).
     Придумываем несколько ответов и выбираем самый связный:
-      оценка = log P(ответ | разговор) - mmi * log P(ответ без разговора)."""
+      оценка = log P(ответ | разговор) - mmi * log P(ответ без разговора).
+    lang — 'ru', 'kk' или 'en': отвечать только на этом языке (None — на языке собеседника)."""
     norm = []
     for i, t in enumerate(history):   # «2+2» без слов — на языке, на котором шёл разговор
         hint = next((lang_of(norm[j]) for j in range(i - 2, -1, -2) if lang_of(norm[j])), None)
-        norm.append(normalize(t, hint))
+        norm.append(normalize(t, lang or hint))
     history = norm
-    want = target_lang(history)
+    if lang:   # язык ответа выбран вручную: всегда отвечаем на нём
+        history[-1] = retarget_math(history[-1], lang)
+    want = lang or target_lang(history)
     math = is_math(history[-1])
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
         temperature, rep_penalty, mmi, n_cand = 0.6, 1.0, 0.0, MATH_VOTES
