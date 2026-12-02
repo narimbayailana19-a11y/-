@@ -3,13 +3,14 @@
 (по одному множителю на строку матрицы) и сохраняются в web/.
 """
 import json
+import os
 from pathlib import Path
 
 import numpy as np
 import torch
 
 HERE = Path(__file__).parent
-ck = torch.load(HERE / "data" / "model.pt", map_location="cpu")
+ck = torch.load(HERE / "data" / os.environ.get("MODEL", "model.pt"), map_location="cpu")
 tokj = json.load(open(HERE / "data" / "tokenizer.json", encoding="utf-8"))
 out = HERE / "web"
 out.mkdir(exist_ok=True)

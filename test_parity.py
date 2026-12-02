@@ -2,6 +2,7 @@
 Проверка: браузерная версия (JavaScript, int8-веса) считает то же, что и PyTorch.
 Запускает web/ в headless-браузере и сравнивает вероятности следующего токена.
 """
+import os
 import subprocess
 import sys
 import time
@@ -12,7 +13,7 @@ import json
 from model import GPT, Config
 from tokenizer import BPETokenizer, SEP
 
-ck = torch.load("data/model.pt", map_location="cpu")
+ck = torch.load("data/" + os.environ.get("MODEL", "model.pt"), map_location="cpu")
 model = GPT(Config(**ck["cfg"]))
 model.load_state_dict(ck["model"])
 model.eval()
