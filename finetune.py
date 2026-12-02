@@ -158,6 +158,9 @@ def kk_review_pairs(n=40_000):
     return [([b[0]], b[1], True) for b in blocks[:n] if len(b) >= 2]
 
 
+ACCUM = int(os.environ.get("ACCUM", 1))
+
+
 def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     global MAXLEN, CTX_LIMIT
     model, ck = load(init)
@@ -236,11 +239,16 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
             g["lr"] = cur
         ex = (random.sample(data, batch - n_persona - n_kk - n_multi) + random.sample(persona, n_persona)
               + random.sample(kk, n_kk) + random.sample(multi, n_multi))
-        x, y = mk(ex)
-        with torch.autocast("cpu", dtype=torch.bfloat16):
-            _, loss = model(x, y)
+        # порция делится на части (ACCUM), чтобы длинные примеры с окном 512 помещались в память
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        ex.sort(key=lambda e: len(e[0]))
+        k = -(-len(ex) // ACCUM)
+        parts = [ex[i:i + k] for i in range(0, len(ex), k)]   # похожие по длине вместе: меньше пустых токенов
+        for part in parts:
+            x, y = mk(part)
+            with torch.autocast("cpu", dtype=torch.bfloat16):
+                _, loss = model(x, y)
+            (loss / ACCUM).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         if step % 100 == 0:
