@@ -10,6 +10,8 @@ from pathlib import Path
 
 import torch
 
+from crossling import tagged
+
 from model import GPT, Config
 from tokenizer import BPETokenizer, SEP, EOD, PAD, UNK, TXT
 
@@ -172,7 +174,11 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     fresh = math or fresh_context(history) or knowledge_q(history[-1]) or (max_new == MAX_NEW_LONG and new_topic(history[-1]))
     # «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
     more = max_new == MAX_NEW_LONG and not fresh
-    ids = context_ids(history[-1:] if fresh else history[-3:] if more else history, max_new)       # отвечаем на языке собеседника (см. lang.py)
+    ctx = history[-1:] if fresh else history[-3:] if more else history
+    if lang and not math and lang_of(history[-1]) not in (lang, None):
+        # человек пишет на другом языке: метка «(in English)» подсказывает модели язык ответа (см. crossling.py)
+        ctx = ctx[:-1] + [tagged(ctx[-1], lang)]
+    ids = context_ids(ctx, max_new)
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])
     cands = {}
     tries = 0

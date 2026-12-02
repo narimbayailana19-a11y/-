@@ -27,6 +27,7 @@ from knowledge import kb_pairs
 from math_data import math_pair
 from memory_data import memory_pair
 from knowledge_long import long_pairs
+from crossling import cross_pair
 from translate_data import load_all as load_tr, sample as sample_tr
 from tokenizer import BPETokenizer, SEP, EOD, PAD
 
@@ -193,6 +194,8 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     # длинные ответы: «расскажи подробно», «почему?», «расскажи подробнее»
     for lg in ("ru", "kk", "en"):
         multi += [make_example(c, a, True) for c, a in long_pairs(rnd, lg, int(os.environ.get("LONG_N", 0)) // 3)]
+    # вопрос на одном языке, ответ на выбранном в чате (метка языка в конце реплики)
+    multi += [make_example(*cross_pair(rnd), True) for _ in range(int(os.environ.get("CROSS_N", 0)))]
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:

@@ -451,7 +451,10 @@ async function answer() {
   if (long) s.ncand = Math.min(s.ncand, 3);
   const fresh = math || freshContext(history) || knowledgeQ(history[history.length - 1] || "") || (long && newTopic(history[history.length - 1] || ""));
   // «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
-  const ids = contextIds(gpt, tok, fresh ? history.slice(-1) : long ? history.slice(-3) : history, maxNew);
+  let ctx = fresh ? history.slice(-1) : long ? history.slice(-3) : history;
+  const lastLang = langOf(history[history.length - 1] || "");
+  if (replyLang && !math && lastLang && lastLang !== replyLang) ctx = [...ctx.slice(0, -1), tagged(ctx[ctx.length - 1], replyLang)];
+  const ids = contextIds(gpt, tok, ctx, maxNew);
   const gs = { ...s, ban: want ? BANS[want] : null };
   const count = new Map();
   const bubble = addRow("bot");
