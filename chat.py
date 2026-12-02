@@ -28,7 +28,14 @@ from lang import lang_of, target_lang, ban_lists, fresh_context
 import json as _json
 _ex = _json.load(open(HERE / "web" / "meta.json", encoding="utf-8")).get("lang_exclusive")
 BANS = ban_lists(tok, _ex)
-MAX_NEW = 56
+MAX_NEW = 56        # обычный ответ: 1-2 предложения
+MAX_NEW_LONG = 160  # «расскажи подробно», «почему?»: до 4-5 предложений
+LONG_Q = re.compile(r"подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\bwhy\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще", re.I)
+
+
+def wants_long(t):
+    """Просят рассказать подробно или объяснить — ответ может быть длинным."""
+    return bool(LONG_Q.search(t))
 N_CAND = 6      # сколько вариантов ответа придумывать
 MMI = 0.5       # насколько сильно штрафовать «универсальные» ответы, не связанные с репликой
 MAX_GAP = 0.6   # насколько вариант может быть менее вероятным (на токен), чем самый вероятный
@@ -70,12 +77,12 @@ def normalize(t, hint=None):
     return t
 
 
-def context_ids(history):
+def context_ids(history, max_new=MAX_NEW):
     ids = []
     for t in history:
         ids += [SEP] + tok.encode(" " + t)
     ids.append(SEP)
-    limit = model.c.ctx - MAX_NEW
+    limit = model.c.ctx - max_new
     return [EOD] + ids if len(ids) < limit else ids[-limit:]  # EOD = «начало разговора»
 
 
@@ -114,13 +121,14 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     math = is_math(history[-1])
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
         temperature, rep_penalty, mmi, n_cand = 0.6, 1.0, 0.0, MATH_VOTES
-    ids = context_ids(history[-1:] if math or fresh_context(history) else history)       # отвечаем на языке собеседника (см. lang.py)
+    max_new = MAX_NEW_LONG if wants_long(history[-1]) and not math else MAX_NEW
+    ids = context_ids(history[-1:] if math or fresh_context(history) else history, max_new)       # отвечаем на языке собеседника (см. lang.py)
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])
     cands = {}
     tries = 0
     while tries < n_cand or (want and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)):
         tries += 1
-        out = model.generate(ids, max_new=MAX_NEW, temperature=temperature, top_k=top_k, top_p=top_p,
+        out = model.generate(ids, max_new=max_new, temperature=temperature, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
         if out:
             cands[tuple(out)] = cands.get(tuple(out), 0) + 1

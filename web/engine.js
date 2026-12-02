@@ -221,6 +221,9 @@ const FOLLOWUP = /(^|[^\p{L}])(это|этот|that|it|this)([^\p{L}]|$)|мұн�
 const MATH_RE = /[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[0-9]+|[0-9]+\D{0,20}(кейін|после|after)/i;
 const MATH_VOTES = 9;
 function isMath(t) { return MATH_RE.test(t); }
+// просят рассказать подробно или объяснить — как wants_long в chat.py
+const LONG_RE = new RegExp("подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\\bwhy\\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще", "i");
+function wantsLong(t) { return LONG_RE.test(t); }
 
 function freshContext(history) {   // как fresh_context в lang.py
   const last = history[history.length - 1] || "";
