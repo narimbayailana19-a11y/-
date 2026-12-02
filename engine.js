@@ -172,6 +172,16 @@ function mathWords(t, hint) {   // как math_words в chat.py: «23+45=» -> �
   return t.replace(/ ?= ?\??/g, "?").trim();
 }
 
+// язык ответа выбран вручную, а пример задан на другом (как retarget_math в chat.py):
+// «Сколько будет 9 минус 7?» при казахском -> «9 алу 7 неше болады?»
+const OP_WORD = { "плюс": "+", "қосу": "+", "plus": "+", "минус": "-", "алу": "-", "minus": "-",
+  "умножить на": "*", "көбейту": "*", "times": "*", "разделить на": "/", "бөлу": "/", "divided by": "/" };
+const ASK = { ru: (a, op, b) => `Сколько будет ${a} ${op} ${b}?`, kk: (a, op, b) => `${a} ${op} ${b} неше болады?`, en: (a, op, b) => `What is ${a} ${op} ${b}?` };
+function retargetMath(t, lang) {
+  const m = mathWords(t, lang).match(new RegExp("([0-9]+) (" + Object.keys(OP_WORD).join("|") + ") ([0-9]+)", "i"));
+  if (!m || langOf(t) === lang) return t;
+  return ASK[lang](m[1], MATH_W[lang][OP_WORD[m[2].toLowerCase()]], m[3]);
+}
 function normalize(t, hint) {
   t = t.trim().replace(/\s+/g, " ");
   if (!t) return t;
@@ -259,9 +269,10 @@ const NAME_Q = [
   [/менің атым кім|менің есімім кім|атымды білесің бе|менің атым қалай/i, n => `Сенің атың ${n}.`],
   [/what('?s| is) my name|do you (know|remember) my name/i, n => `Your name is ${n}.`],
 ];
-function nameAnswer(userText, name) {
+function nameAnswer(userText, name, lang) {
   if (!name) return null;
-  for (const [re, f] of NAME_Q) if (re.test(userText)) return f(name);
+  const order = { ru: 0, kk: 1, en: 2 };   // язык выбран вручную — отвечаем на нём
+  for (const [re, f] of NAME_Q) if (re.test(userText)) return lang ? NAME_Q[order[lang]][1](name) : f(name);
   return null;
 }
 function personalize(text, name, history, keep) {

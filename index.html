@@ -95,6 +95,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .send:disabled { opacity: 0.35; cursor: default; }
 .send svg { width: 18px; height: 18px; }
 .composer .hint { max-width: 760px; margin: 6px auto 0; text-align: center; }
+.langpick { max-width: 760px; margin: 0 auto 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.langpick .lbl2 { color: var(--muted); font-size: 13px; margin-right: 2px; }
+.langpick button { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.langpick button:hover { border-color: var(--accent); color: var(--accent); }
+.langpick button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.langpick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 560px) { .composer .hint { display: none; } }
 .hint { color: var(--muted); font-size: 12.5px; margin: 0; }
 
@@ -221,6 +227,13 @@ svg.curve { width: 100%; height: auto; display: block; }
     </div>
 
     <form class="composer" id="form">
+      <div class="langpick" id="langpick" role="radiogroup" aria-label="Язык ответа">
+        <span class="lbl2">Отвечать:</span>
+        <button type="button" role="radio" data-lang="" aria-checked="true" title="На том языке, на котором пишешь ты">Авто</button>
+        <button type="button" role="radio" data-lang="ru" aria-checked="false" title="Всегда по-русски">Русский</button>
+        <button type="button" role="radio" data-lang="kk" aria-checked="false" title="Әрқашан қазақша">Қазақша</button>
+        <button type="button" role="radio" data-lang="en" aria-checked="false" title="Always in English">English</button>
+      </div>
       <div class="box">
         <label for="q" hidden>Сообщение</label>
         <textarea id="q" rows="1" maxlength="300" placeholder="Напиши Аиду · Аидқа жаз · Write to Aid…" autocomplete="off"></textarea>
@@ -424,11 +437,11 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function answer() {
   const s = settings();
-  const direct = nameAnswer(history[history.length - 1] || "", profile.name);
+  const direct = nameAnswer(history[history.length - 1] || "", profile.name, replyLang);
   if (direct) {   // «Как меня зовут?» — это Аид просто помнит из профиля
     const b = addRow("bot", direct); history.push(direct); renderCands([]); return;
   }
-  const want = targetLang(history);
+  const want = replyLang || targetLang(history);   // язык выбран вручную — отвечаем только на нём
   // пример с числами: решаем его несколько раз аккуратно и берём ответ, который получался чаще всего
   const math = isMath(history[history.length - 1] || "");
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
@@ -513,6 +526,22 @@ q.addEventListener("input", () => { fit(); canSend(); });
 q.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
 });
+// ---------- язык ответа: «Авто» или всегда один язык ----------
+let replyLang = null;
+function setReplyLang(lg) {
+  replyLang = ["ru", "kk", "en"].includes(lg) ? lg : null;
+  for (const b of $("langpick").querySelectorAll("button")) b.setAttribute("aria-checked", String((b.dataset.lang || null) === replyLang));
+  store.set("reply_lang", replyLang);
+}
+setReplyLang(store.get("reply_lang"));
+$("langpick").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { setReplyLang(b.dataset.lang); refocus(); } });
+$("langpick").addEventListener("keydown", e => {   // стрелки двигают выбор, как в обычной группе переключателей
+  const bs = [...$("langpick").querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+  if (i < 0 || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const n = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length];
+  n.focus(); setReplyLang(n.dataset.lang); e.preventDefault();
+});
+
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
   const text = q.value.trim();
@@ -521,7 +550,9 @@ $("form").addEventListener("submit", async e => {
   addRow("me", text);
   let hint = null;   // «2+2» без слов — на языке, на котором шёл разговор
   for (let j = history.length - 2; j >= 0 && !hint; j -= 2) hint = langOf(history[j]);
-  history.push(normalize(text, hint));
+  let t = normalize(text, replyLang || hint);
+  if (replyLang) t = retargetMath(t, replyLang);   // пример на другом языке задаём заново на выбранном
+  history.push(t);
   try { await answer(); } catch (err) { addNote("Ошибка: " + err.message); }
   saveChat();
   busy = false; canSend(); setStatus("on", "на связи"); refocus();
