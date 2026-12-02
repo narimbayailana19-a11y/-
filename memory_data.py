@@ -36,7 +36,9 @@ HOBBIES = [  # ru (люблю ...), kk (...ды жақсы көремін), en (
     ("играть в футбол", "футбол ойнауды", "playing football"), ("плавать", "жүзуді", "swimming"),
     ("петь", "ән айтуды", "singing"), ("играть на домбре", "домбыра тартуды", "playing the dombra"),
     ("играть в шахматы", "шахмат ойнауды", "playing chess"), ("готовить", "тамақ пісіруді", "cooking")]
-PETS = ["Барсик", "Шарик", "Мурка", "Тайсон", "Бобик", "Акбас", "Max", "Luna", "Рекс", "Снежок"]
+PETS = {"ru": ["Барсик", "Шарик", "Мурка", "Тайсон", "Бобик", "Рекс", "Снежок", "Пушок"],
+        "kk": ["Ақтабан", "Ақбас", "Барсик", "Мырза", "Тайсон", "Сары", "Қаракөз", "Мұрка"],
+        "en": ["Max", "Luna", "Bella", "Charlie", "Rocky", "Daisy", "Buddy", "Milo"]}
 AGES = [12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40]
 
 # слот -> язык -> (сказать о себе, спросить, ответ Аида); {v} — значение на этом языке
@@ -99,7 +101,7 @@ def value(rnd, slot, lang):
     if slot in ("color", "food", "hobby"):
         return rnd.choice({"color": COLORS, "food": FOODS, "hobby": HOBBIES}[slot])[LI[lang]]
     if slot in ("dog", "cat"):
-        return rnd.choice(PETS)
+        return rnd.choice(PETS[lang])
     return rnd.choice(NAMES[lang])
 
 
