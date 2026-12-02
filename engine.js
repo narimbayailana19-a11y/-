@@ -177,6 +177,9 @@ function mathWords(t, hint) {   // как math_words в chat.py: «23+45=» -> �
 const OP_WORD = { "плюс": "+", "қосу": "+", "plus": "+", "минус": "-", "алу": "-", "minus": "-",
   "умножить на": "*", "көбейту": "*", "times": "*", "разделить на": "/", "бөлу": "/", "divided by": "/" };
 const ASK = { ru: (a, op, b) => `Сколько будет ${a} ${op} ${b}?`, kk: (a, op, b) => `${a} ${op} ${b} неше болады?`, en: (a, op, b) => `What is ${a} ${op} ${b}?` };
+// человек пишет на другом языке, чем выбран для ответа: метка в конце реплики (как crossling.py)
+const TAG = { ru: "(по-русски)", kk: "(қазақша)", en: "(in English)" };
+function tagged(t, lang) { return t.trimEnd() + " " + TAG[lang]; }
 function retargetMath(t, lang) {
   const m = mathWords(t, lang).match(new RegExp("([0-9]+) (" + Object.keys(OP_WORD).join("|") + ") ([0-9]+)", "i"));
   if (!m || langOf(t) === lang) return t;
