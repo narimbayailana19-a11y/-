@@ -25,6 +25,7 @@ from model import GPT, Config
 from persona import persona_pairs
 from knowledge import kb_pairs
 from math_data import math_pair
+from memory_data import memory_pair
 from translate_data import load_all as load_tr, sample as sample_tr
 from tokenizer import BPETokenizer, SEP, EOD, PAD
 
@@ -47,7 +48,7 @@ def enc(t):
     return tok.encode(" " + t)
 
 
-def make_example(ctx, reply, start):
+def make_example(ctx, reply, start, whole=False):
     """ctx — список реплик; start=True, если ctx начинается с начала диалога.
     Возвращает (токены, маска «считать ошибку»)."""
     r = enc(reply) + [SEP]
@@ -59,6 +60,8 @@ def make_example(ctx, reply, start):
         c = [EOD] + c
     # Обрезаем контекст ровно как в чате. Раньше длинные примеры всегда заканчивались
     # на одной и той же позиции, и модель выучила «на этой позиции реплика кончается».
+    if whole and len(c) > CTX_LIMIT:   # пример на память: начало разговора обрезать нельзя
+        return None
     c = c[-CTX_LIMIT:]
     if len(c) + len(r) > MAXLEN:
         return None
@@ -178,6 +181,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
             multi.append(make_example([q0, a0, q], a, True))
         else:
             multi.append(make_example([q], a, True))
+    # память: факты о собеседнике в начале разговора и вопрос о них в конце
+    for _ in range(int(os.environ.get("MEMORY_N", 0))):
+        multi.append(make_example(*memory_pair(rnd, rnd.choice(["ru", "kk", "en"])), True, whole=True))
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:
