@@ -65,6 +65,13 @@ def numbers(rnd, op):
     if op == "sub":
         a = rnd.randint(0, 100) if rnd.random() > 0.3 else rnd.randint(0, 20)
         b = rnd.randint(0, a)
+        if rnd.random() < BORROW:   # с заёмом через десяток: единицы вычитаемого больше единиц уменьшаемого
+            a = rnd.randint(10, 100)
+            b = rnd.randint(0, a)
+            for _ in range(20):
+                if b % 10 > a % 10:
+                    break
+                b = rnd.randint(0, a)
         return a, b, a - b
     if op == "mul":
         a, b = rnd.randint(0, 10), rnd.randint(0, 10)
@@ -80,6 +87,11 @@ def numbers(rnd, op):
         return a, None, a + 1
 
 
+import os
+BORROW = float(os.environ.get("MATH_BORROW", 0))         # доля вычитаний с заёмом (0 — как получится)
+OP_W = [float(x) for x in os.environ.get("MATH_OPS", "0.33,0.28,0.17,0.1,0.06,0.06").split(",")]
+
+
 def math_pair(rnd, lang):
     """(вопрос, ответ) на языке lang."""
     if rnd.random() < 0.15:
@@ -91,7 +103,7 @@ def math_pair(rnd, lang):
                 x, y = y, x
             c = x + y if op == "add" else x - y
         return q.format(a=x, b=y), a.format(a=x, b=y, c=c)
-    op = rnd.choices(list(OPS), [0.33, 0.28, 0.17, 0.1, 0.06, 0.06])[0]
+    op = rnd.choices(list(OPS), OP_W)[0]
     a, b, c = numbers(rnd, op)
     q = rnd.choice(OPS[op][lang]).format(a=a, b=b)
     if rnd.random() < 0.3:
