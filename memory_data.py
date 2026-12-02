@@ -130,7 +130,7 @@ def memory_pair(rnd, lang):
         ctx += [low(rnd.choice(SLOTS[s][lang][0]).format(v=vals[s]), rnd), rnd.choice(ACK[lang])]
         for _ in range(rnd.choice([0, 0, 1, 2])):   # между фактами тоже бывает болтовня
             ctx += filler(rnd, lang)
-    for _ in range(rnd.randint(0, 4)):              # посторонний разговор перед вопросом
+    for _ in range(rnd.randint(0, 8)):              # посторонний разговор перед вопросом (бывает длинный)
         if rnd.random() < 0.2:
             e = rnd.choice(KB)
             ctx += [ask(rnd, lang, e), desc(e, lang)]
