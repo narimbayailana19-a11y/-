@@ -436,7 +436,9 @@ async function answer() {
   const long = !math && wantsLong(history[history.length - 1] || "");
   const maxNew = long ? MAX_NEW_LONG : MAX_NEW;
   if (long) s.ncand = Math.min(s.ncand, 3);
-  const ids = contextIds(gpt, tok, math || freshContext(history) ? history.slice(-1) : history, maxNew);
+  const fresh = math || freshContext(history) || knowledgeQ(history[history.length - 1] || "") || (long && newTopic(history[history.length - 1] || ""));
+  // «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
+  const ids = contextIds(gpt, tok, fresh ? history.slice(-1) : long ? history.slice(-3) : history, maxNew);
   const gs = { ...s, ban: want ? BANS[want] : null };
   const count = new Map();
   const bubble = addRow("bot");
@@ -467,6 +469,10 @@ async function answer() {
   const done = c => /[.!?"]$/.test(c.text) && c.cond >= bestCond - 0.6 ? 1 : 0;
   const okLang = c => !want || [want, null].includes(langOf(c.text)) ? 1 : 0;
   cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (b.score - a.score));
+  if (long) {   // просили подробно: из законченных вариантов берём тот, где больше предложений
+    const sents = c => Math.min((c.text.match(/[.!?]/g) || []).length, 4);
+    cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (sents(b) - sents(a)) || (b.score - a.score));
+  }
   if (math) {   // голосование по последнему числу в ответе
     const lastNum = c => (c.text.match(/[0-9]+/g) || []).pop();
     const votes = new Map();

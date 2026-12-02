@@ -33,6 +33,25 @@ MAX_NEW_LONG = 160  # «расскажи подробно», «почему?»: 
 LONG_Q = re.compile(r"подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\bwhy\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще", re.I)
 
 
+FOLLOW_WORDS = set("подробнее подробно побольше расскажи объясни мне ещё еще про него нём ней неё них этом этого это об о пожалуйста tell me more about explain in detail go on it him her this that them please толығырақ кеңірек айтып бер түсіндір туралы айт тағы оны ол сол бұл почему зачем why неге а and ну так да".split())
+
+
+def new_topic(t):
+    """«Расскажи подробно про Казахстан» — новая тема: прошлые реплики только путают модель.
+    «Расскажи подробнее» или «Tell me more about him» — продолжение, тут нужен весь разговор."""
+    return any(w.lower() not in FOLLOW_WORDS for w in re.findall(r"\w+", t))
+
+
+KNOW_Q = re.compile(r"^\s*(а\s+)?(кто так|кто был|кто написал|что такое|что значит|какая столица|где находится|who (is|was|wrote)\b|what (is|are|was)\b|where is\b|[\w-]+ (кім|деген не|дегеніміз не)\b)", re.I)
+ME_W = re.compile(r"(^|[^\w])(я|мой|моя|моё|мое|мои|меня|мне|ты|тебя|тебе|твой|твоя|i|my|me|you|your|мен|менің|маған|мені|сен|сенің|саған)([^\w]|$)", re.I)
+
+
+def knowledge_q(t):
+    """«Кто такой Гагарин?», «Что такое солнце?» — вопрос о мире, а не о собеседнике.
+    Отвечаем на него без старого разговора: длинная переписка только сбивает модель."""
+    return bool(KNOW_Q.search(t)) and not ME_W.search(t)
+
+
 def wants_long(t):
     """Просят рассказать подробно или объяснить — ответ может быть длинным."""
     return bool(LONG_Q.search(t))
@@ -77,9 +96,20 @@ def normalize(t, hint=None):
     return t
 
 
+def shorten(t):
+    """Длинный прошлый ответ в контексте оставляем первым предложением:
+    модель училась помнить разговор из коротких реплик, длинные её сбивают."""
+    if len(t) <= 120:
+        return t
+    m = re.match(r".+?[.!?](?=\s|$)", t)
+    return m.group(0) if m else t
+
+
 def context_ids(history, max_new=MAX_NEW):
     ids = []
-    for t in history:
+    for i, t in enumerate(history):
+        if i < len(history) - 2:
+            t = shorten(t)
         ids += [SEP] + tok.encode(" " + t)
     ids.append(SEP)
     limit = model.c.ctx - max_new
@@ -122,7 +152,10 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
         temperature, rep_penalty, mmi, n_cand = 0.6, 1.0, 0.0, MATH_VOTES
     max_new = MAX_NEW_LONG if wants_long(history[-1]) and not math else MAX_NEW
-    ids = context_ids(history[-1:] if math or fresh_context(history) else history, max_new)       # отвечаем на языке собеседника (см. lang.py)
+    fresh = math or fresh_context(history) or knowledge_q(history[-1]) or (max_new == MAX_NEW_LONG and new_topic(history[-1]))
+    # «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
+    more = max_new == MAX_NEW_LONG and not fresh
+    ids = context_ids(history[-1:] if fresh else history[-3:] if more else history, max_new)       # отвечаем на языке собеседника (см. lang.py)
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])
     cands = {}
     tries = 0
@@ -145,6 +178,11 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     best_cond = max(x[2] for x in scored)
     scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
                                x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, x[0]), reverse=True)
+    long = max_new == MAX_NEW_LONG
+    if long:   # просили подробно: из законченных вариантов берём тот, где больше предложений
+        sents = lambda t: min(len(re.findall(r"[.!?]", t)), 4)
+        scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
+                                   x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, sents(x[1]), x[0]), reverse=True)
     if math:   # голосование: несколько попыток решить пример, берём ответ, который получался чаще всего
         votes = {}
         for c, n in cands.items():

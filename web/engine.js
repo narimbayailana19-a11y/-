@@ -223,7 +223,13 @@ const MATH_VOTES = 9;
 function isMath(t) { return MATH_RE.test(t); }
 // просят рассказать подробно или объяснить — как wants_long в chat.py
 const LONG_RE = new RegExp("подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\\bwhy\\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще", "i");
+// «Кто такой Гагарин?» — вопрос о мире, на него отвечаем без старого разговора (как knowledge_q в chat.py)
+const KNOW_RE = /^\s*(а\s+)?(кто так|кто был|кто написал|что такое|что значит|какая столица|где находится|who (is|was|wrote)(?![\p{L}\p{N}_])|what (is|are|was)(?![\p{L}\p{N}_])|where is(?![\p{L}\p{N}_])|[\p{L}\p{N}_-]+ (кім|деген не|дегеніміз не)(?![\p{L}\p{N}_]))/iu, ME_RE = /(^|[^\p{L}\p{N}_])(я|мой|моя|моё|мое|мои|меня|мне|ты|тебя|тебе|твой|твоя|i|my|me|you|your|мен|менің|маған|мені|сен|сенің|саған)([^\p{L}\p{N}_]|$)/iu;
+function knowledgeQ(t) { return KNOW_RE.test(t) && !ME_RE.test(t); }
 function wantsLong(t) { return LONG_RE.test(t); }
+// «Расскажи подробно про Казахстан» — новая тема (как new_topic в chat.py), «Расскажи подробнее» — продолжение
+const FOLLOW_WORDS = new Set("подробнее подробно побольше расскажи объясни мне ещё еще про него нём ней неё них этом этого это об о пожалуйста tell me more about explain in detail go on it him her this that them please толығырақ кеңірек айтып бер түсіндір туралы айт тағы оны ол сол бұл почему зачем why неге а and ну так да".split(" "));
+function newTopic(t) { return (t.match(/[\p{L}\p{N}_]+/gu) || []).some(w => !FOLLOW_WORDS.has(w.toLowerCase())); }
 
 function freshContext(history) {   // как fresh_context в lang.py
   const last = history[history.length - 1] || "";
@@ -263,7 +269,7 @@ function personalize(text, name, history, keep) {
   const known = new Set([...(history.join(" ").match(CAP_WORD) || []), ...keep]);
   text = text.replace(/, ([A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]{1,14})(?=[.!?,])/g, (m, w) => known.has(w) ? m : ", " + name);
   const last = history[history.length - 1] || "";
-  if (GREET_IN.test(last) && !text.includes(name)) text = text.replace(GREET_OUT, (m) => m + ", " + name);
+  if (GREET_IN.test(last) && !text.includes(name) && !/^[^,.!?]+, [A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]/u.test(text)) text = text.replace(GREET_OUT, (m) => m + ", " + name);
   // «Привет, Нур, Что нового?» -> «Привет, Нур! Что нового?» (но «Нур, Абай был поэтом» не трогаем)
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(new RegExp(esc + ", ([A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]*)", "g"),
@@ -272,7 +278,9 @@ function personalize(text, name, history, keep) {
 
 function contextIds(gpt, tok, history, maxNew) {
   let ids = [];
-  for (const t of history) ids.push(SEP, ...tok.encode(" " + t));
+  // длинный прошлый ответ оставляем первым предложением (как shorten в chat.py)
+  const shorten = t => t.length <= 120 ? t : ((t.match(/^.+?[.!?](?=\s|$)/) || [t])[0]);
+  history.forEach((t, i) => ids.push(SEP, ...tok.encode(" " + (i < history.length - 2 ? shorten(t) : t))));
   ids.push(SEP);
   const limit = gpt.c.ctx - maxNew;
   return ids.length < limit ? [EOD, ...ids] : ids.slice(-limit);   // EOD = «начало разговора»
