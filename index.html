@@ -34,10 +34,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--b
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }   /* строка сетки не растёт под переписку */
 
 /* ---------- разговор ---------- */
-.chat { display: flex; flex-direction: column; min-width: 0; height: 100%; }
+.chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
 .bar { display: flex; align-items: center; gap: 12px; padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); background: var(--surface); }
 .avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-family: var(--display); font-weight: 700; font-size: 17px; }
 .avatar.sm { width: 30px; height: 30px; font-size: 13px; }
@@ -55,7 +55,7 @@ button { font: inherit; color: inherit; }
 .iconbtn svg { width: 18px; height: 18px; flex: none; }
 @media (max-width: 560px) { .iconbtn .lbl { display: none; } .iconbtn { padding: 0 10px; } }
 
-.scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; overscroll-behavior: contain; }
 .thread { max-width: 760px; margin: 0 auto; padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
 
 .welcome { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding-block: 32px; }
