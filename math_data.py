@@ -61,10 +61,21 @@ def numbers(rnd, op):
         a, b = rnd.randint(0, 100), rnd.randint(0, 100)
         if rnd.random() < 0.3:
             a, b = rnd.randint(0, 20), rnd.randint(0, 20)
+        if rnd.random() < CARRY:   # трудные случаи: перенос через десяток или одно число однозначное
+            if rnd.random() < 0.4:
+                a, b = rnd.randint(0, 9), rnd.randint(10, 99)
+                if rnd.random() < 0.5:
+                    a, b = b, a
+            else:
+                a = rnd.randint(1, 99)
+                b = rnd.randint(max(0, 10 - a % 10), 9) + 10 * rnd.randint(0, (100 - a) // 10)
         return a, b, a + b
     if op == "sub":
         a = rnd.randint(0, 100) if rnd.random() > 0.3 else rnd.randint(0, 20)
         b = rnd.randint(0, a)
+        if rnd.random() < 0.15:   # вычитаем однозначное или круглые десятки
+            a = rnd.randint(10, 100)
+            b = rnd.randint(0, 9) if rnd.random() < 0.5 else 10 * rnd.randint(0, a // 10)
         if rnd.random() < BORROW:   # с заёмом через десяток: единицы вычитаемого больше единиц уменьшаемого
             a = rnd.randint(10, 100)
             b = rnd.randint(0, a)
@@ -88,7 +99,8 @@ def numbers(rnd, op):
 
 
 import os
-BORROW = float(os.environ.get("MATH_BORROW", 0))         # доля вычитаний с заёмом (0 — как получится)
+BORROW = float(os.environ.get("MATH_BORROW", 0))       # доля вычитаний с заёмом (0 — как получится)
+CARRY = float(os.environ.get("MATH_CARRY", 0))         # доля трудных сложений: перенос через десяток, однозначное + двузначное
 OP_W = [float(x) for x in os.environ.get("MATH_OPS", "0.33,0.28,0.17,0.1,0.06,0.06").split(",")]
 
 
