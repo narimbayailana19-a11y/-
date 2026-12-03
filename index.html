@@ -92,6 +92,13 @@ button { font: inherit; color: inherit; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
 .box textarea::placeholder { color: var(--muted); }
 .send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; }
+.attach { flex: none; width: 40px; height: 40px; margin-left: -8px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.attach:hover { color: var(--accent); background: var(--line); }
+.attach:disabled { opacity: 0.35; cursor: default; }
+.attach svg { width: 22px; height: 22px; }
+.bubble img { display: block; max-width: 100%; max-height: 260px; border-radius: 12px; }
+.bubble img + span { display: block; margin-top: 6px; }
+.box.drop { border-color: var(--accent); border-style: dashed; }
 .send:disabled { opacity: 0.35; cursor: default; }
 .send svg { width: 18px; height: 18px; }
 .composer .hint { max-width: 760px; margin: 6px auto 0; text-align: center; }
@@ -234,13 +241,17 @@ svg.curve { width: 100%; height: auto; display: block; }
         <div class="welcome" id="welcome">
           <div class="avatar lg" aria-hidden="true">А</div>
           <h2 id="welcomeh">Привет, я Аид</h2>
-          <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы и перевести слово или фразу: например, «Как по-казахски спасибо?».</p>
+          <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы перевести слово или фразу (например, «Как по-казахски спасибо?») и посмотреть на картинку: нажми на фотоаппарат или перетащи фото сюда.</p>
         </div>
       </div>
     </div>
 
     <form class="composer" id="form">
       <div class="box">
+        <button class="attach" id="attach" type="button" title="Показать Аиду картинку" aria-label="Показать Аиду картинку">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <input id="pic" type="file" accept="image/*" hidden>
         <label for="q" hidden>Сообщение</label>
         <textarea id="q" rows="1" maxlength="300" placeholder="Напиши Аиду · Аидқа жаз · Write to Aid…" autocomplete="off"></textarea>
         <button class="send" id="send" type="submit" title="Отправить" disabled>
@@ -306,6 +317,7 @@ svg.curve { width: 100%; height: auto; display: block; }
 </div>
 
 <script src="engine.js"></script>
+<script src="vision.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const MAX_NEW = 56, MAX_NEW_LONG = 160;   // обычный ответ и «расскажи подробно»
@@ -540,7 +552,7 @@ async function answer() {
 const q = $("q");
 if (matchMedia("(max-width: 560px)").matches) q.placeholder = "Напиши Аиду…";
 function fit() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; }
-function canSend() { $("send").disabled = busy || !gpt || !q.value.trim(); }
+function canSend() { $("send").disabled = busy || !gpt || !q.value.trim(); $("attach").disabled = busy || !gpt; }
 q.addEventListener("input", () => { fit(); canSend(); });
 q.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
@@ -580,6 +592,43 @@ $("form").addEventListener("submit", async e => {
   saveChat();
   busy = false; canSend(); setStatus("on", "на связи"); refocus();
 });
+// ---------- зрение ----------
+let vision = null, visionLoading = null;
+function loadVision() {   // сеть зрения маленькая (2 МБ): качаем в фоне после загрузки Аида
+  return visionLoading ||= fetch("vision.json").then(r => { if (!r.ok) throw new Error("vision.json: " + r.status); return r.json(); })
+    .then(j => (vision = new Vision(j))).catch(e => { visionLoading = null; throw e; });
+}
+const PIC_Q = { ru: "Что на этой картинке?", kk: "Бұл суретте не бар?", en: "What is in this picture?" };
+async function sendImage(file) {
+  if (!file || !file.type.startsWith("image/") || busy || !gpt) return;
+  busy = true; canSend();
+  const caption = q.value.trim(); q.value = ""; fit();
+  const url = URL.createObjectURL(file);
+  const b = addRow("me", "");
+  const im = new Image(); im.alt = "картинка"; im.src = url; b.append(im);
+  if (caption) { const c = document.createElement("span"); c.textContent = caption; b.append(c); }
+  let hint = null; for (let j = history.length - 2; j >= 0 && !hint; j -= 2) hint = langOf(history[j]);
+  const lang = replyLang || (caption && langOf(caption)) || hint || "ru";
+  try {
+    await im.decode(); scrollDown();
+    setStatus("busy", "смотрю на картинку");
+    const bot = addRow("bot", "…");
+    await loadVision();
+    const res = await lookAt(vision, im), text = describeSeen(res, lang);
+    bot.textContent = text;
+    history.push(caption ? normalize(caption, lang) : PIC_Q[lang], text);
+    renderCands(res.top.map(([i, p]) => ({ text: SEEN[i][VLI[lang]], score: p })));
+  } catch (err) { addNote("Не получилось посмотреть на картинку: " + err.message); }
+  saveChat();
+  busy = false; canSend(); setStatus("on", "на связи"); refocus();
+}
+$("attach").onclick = () => $("pic").click();
+$("pic").onchange = e => { sendImage(e.target.files[0]); e.target.value = ""; };
+q.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); sendImage(f); } });
+for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, e => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); document.querySelector(".box").classList.add("drop"); } });
+for (const ev of ["dragleave", "drop"]) document.addEventListener(ev, e => { if (ev === "dragleave" && e.relatedTarget) return; document.querySelector(".box").classList.remove("drop"); });
+document.addEventListener("drop", e => { const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); sendImage(f); } });
+
 $("reset").onclick = () => {
   if (busy) return;
   history = []; saveChat();
@@ -746,6 +795,7 @@ async function downloadWeights(meta) {
     if (!profile.name) await askName();
     setStatus("on", "на связи");
     canSend(); refocus();
+    setTimeout(() => loadVision().catch(() => {}), 1500);   // зрение подгружаем, пока человек пишет
   } catch (err) {
     $("loadtxt").textContent = "Не удалось загрузить веса: " + err.message;
   }
