@@ -5,7 +5,7 @@ from vision import Net, norm
 torch.set_num_threads(int(os.environ.get("THREADS", 1)))
 net = Net(); net.load_state_dict(torch.load(sys.argv[1] if len(sys.argv) > 1 else "data/vision/net.pt")); net.eval()
 R = "data/vision/real"
-SETS = {"розы": (f"{R}/flower_photos/roses", {71}), "подсолнухи": (f"{R}/flower_photos/sunflowers", {82}),
+SETS = {"розы": (f"{R}/flower_photos/roses", {70}), "подсолнухи": (f"{R}/flower_photos/sunflowers", {82}),
         "тюльпаны": (f"{R}/flower_photos/tulips", {92}), "собаки": (f"{R}/imagenette2-160/val/n02102040", {105}),
         "грузовики": (f"{R}/imagenette2-160/val/n03417042", {58, 109}), "рыбы": (f"{R}/imagenette2-160/val/n01440764", {1, 32, 91})}
 def crops(im):

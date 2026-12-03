@@ -710,3 +710,4 @@
    > What are you doing tonight?
    < Well, I'm looking to get some pizza.
 === дообучение, шаг 500: ошибка на ответах 2.160
+=== дообучение, шаг 1000: ошибка на ответах 2.216
