@@ -671,3 +671,22 @@
    < Hey, well thank you for the chat! I'm looking to go to the movies.
    > What are you doing tonight?
    < Hi. I'm looking to get a flight out from Seattle, Washington to Seattle.
+=== шаг 20500: val loss 2.251 (ru 2.864, en 2.408, kk 3.125, math 0.607)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 68.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 24.
+   > What is 7 times 8?
+   < 7 times 8 is 56.
+   > Привет! Как дела?
+   < Очень хорошо, спасибо.
+   > Что ты делаешь вечером?
+   < У меня есть что-то для тебя.
+   > Сәлем! Қалың қалай?
+   < Тамаша! Сөз жоқ, енді қазақ тілі жоқ!
+   > Бүгін не істейсің?
+   < Бүгінгі таң намазын оқығанмын.
+   > Hi! How are you?
+   < I am good. How are you?
+   > What are you doing tonight?
+   < I am well.
