@@ -38,6 +38,7 @@ for name, t in ck["model"].items():
 
 # делим на части по 4 МБ и пишем как base64-текст (так файлы можно выложить где угодно)
 import base64
+import hashlib
 for old in out.glob("weights*"):
     old.unlink()
 CH = 4 * 1024 * 1024
@@ -78,6 +79,7 @@ from lang import exclusive_tokens
 from tokenizer import BPETokenizer
 meta_ex = exclusive_tokens(BPETokenizer.load(HERE / "data" / "tokenizer.json"))
 meta = {"lang_exclusive": [list(map(int, x)) for x in meta_ex], "keep_words": sorted(keep), "stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
+        "ver": hashlib.sha1(bytes(blob)).hexdigest()[:12],   # браузер кэширует веса и узнаёт по нему, что они сменились
         "vocab": tokj["vocab"], "merges": tokj["merges"]}
 (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False))
 print(f"веса: {len(blob) / 1e6:.1f} МБ в {len(parts)} частях")

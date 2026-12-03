@@ -8,6 +8,8 @@ import random
 from knowledge import KB, ask, desc
 from knowledge_long import EXPLAIN
 from persona import INTENTS, low
+from memory_data import SLOTS, ACK, NOT_TOLD, CITIES, COLORS, FOODS, HOBBIES, PETS, AGES, LI
+from memory_data import NAMES as M_NAMES
 
 LANGS = ("ru", "kk", "en")
 TAG = {"ru": "(по-русски)", "kk": "(қазақша)", "en": "(in English)"}
@@ -19,10 +21,49 @@ def tagged(text, lang):
     return text.rstrip() + " " + TAG[lang]
 
 
+def _value(rnd, slot, src):
+    """Значение факта сразу на трёх языках (город склоняется по-разному, кличка и имя — как сказал человек)."""
+    if slot == "city":
+        return dict(zip(LANGS, rnd.choice(CITIES)))
+    if slot == "age":
+        v = str(rnd.choice(AGES))
+        return {lg: v for lg in LANGS}
+    if slot in ("color", "food", "hobby"):
+        return dict(zip(LANGS, rnd.choice({"color": COLORS, "food": FOODS, "hobby": HOBBIES}[slot])))
+    v = rnd.choice(PETS[src] if slot in ("dog", "cat") else M_NAMES[src])
+    return {lg: v for lg in LANGS}
+
+
+def _chat(rnd, src, tgt):
+    """Посторонняя реплика человека на его языке и ответ Аида на выбранном."""
+    i = rnd.randrange(ALIGNED)
+    return [low(rnd.choice(INTENTS[src][i][0]), rnd), rnd.choice(INTENTS[tgt][i][1])]
+
+
+def cross_memory(rnd, src, tgt):
+    """Человек рассказывает о себе на своём языке, Аид отвечает на выбранном и помнит сказанное."""
+    slots = rnd.sample(list(SLOTS), rnd.randint(1, 2))
+    vals = {s: _value(rnd, s, src) for s in slots}
+    ctx = []
+    for s in slots:
+        ctx += [low(rnd.choice(SLOTS[s][src][0]).format(v=vals[s][src]), rnd), rnd.choice(ACK[tgt])]
+    for _ in range(rnd.randint(0, 4)):
+        ctx += _chat(rnd, src, tgt)
+    if rnd.random() < 0.15:
+        rest = [s for s in SLOTS if s not in slots and s != "name"]
+        q, a = rnd.choice(SLOTS[rnd.choice(rest)][src][1]), rnd.choice(NOT_TOLD[tgt])
+    else:
+        s = rnd.choice(slots)
+        q, a = rnd.choice(SLOTS[s][src][1]), SLOTS[s][tgt][2].format(v=vals[s][tgt])
+    return ctx + [tagged(low(q, rnd), tgt)], a
+
+
 def cross_pair(rnd):
     """(контекст, ответ): вопрос на одном языке, ответ на другом (иногда на том же)."""
     src = rnd.choice(LANGS)
     tgt = rnd.choice([x for x in LANGS if x != src]) if rnd.random() < 0.85 else src
+    if rnd.random() < 0.2:
+        return cross_memory(rnd, src, tgt)
     r = rnd.random()
     if r < 0.4:
         e = rnd.choice(KB)
