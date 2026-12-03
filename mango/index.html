@@ -160,7 +160,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 /* ================= основы ================= */
 const TURBO=location.hash==='#turbo';
 const SPEED=TURBO?2016:1;                 // турбо: неделя = 5 минут
-const HOUR=3600000,DAY=24*HOUR,GROW=7*DAY,REGROW=DAY,WET=8*HOUR,THIRST=8*HOUR,FOOD=36*HOUR,HUNGER=12*HOUR,EARLY=12*HOUR,COMPOST=12*HOUR;
+const HOUR=3600000,DAY=24*HOUR,GROW=7*DAY,REGROW=DAY,WET=8*HOUR,THIRST=8*HOUR,FOOD=36*HOUR,HUNGER=12*HOUR,EARLY=12*HOUR;
 const KEY=TURBO?'mango-island-turbo-v1':'mango-island-v1';
 const KINDS=['mango','coconut','orange','mandarin'];
 const INFO={
@@ -180,7 +180,7 @@ const gTime={value:0};
 
 /* ================= сохранение ================= */
 function fresh(){const z=()=>({mango:0,coconut:0,orange:0,mandarin:0});const t=Date.now();
- return{v:1,clock:{g:t,r:t},born:t,seeds:{...z(),mango:1},basket:z(),eaten:z(),got:z(),cracked:0,fert:3,cmp:t,open:{mango:true,coconut:false,orange:false,mandarin:false},plots:Array(PLOTS).fill(null),sound:true,started:false}}
+ return{v:1,clock:{g:t,r:t},born:t,seeds:{...z(),mango:1},basket:z(),eaten:z(),got:z(),cracked:0,fert:0,booth:5,open:{mango:true,coconut:false,orange:false,mandarin:false},plots:Array(PLOTS).fill(null),sound:true,started:false}}
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==1)S=fresh();
 const now=()=>S.clock.g+(Date.now()-S.clock.r)*SPEED;
@@ -193,7 +193,7 @@ function grownAt(pl,T){let g=pl.g,x=pl.t;if(T<=x)return g;const bp=[pl.wet+THIRS
 function commit(pl){pl.g=grownAt(pl,now());pl.t=now()}
 const prog=pl=>clamp(grownAt(pl,now())/GROW);
 const thirsty=pl=>now()>pl.wet,hungry=pl=>now()>pl.food;
-S.fert??=3;S.cmp??=now();
+S.fert??=0;S.booth??=5;delete S.cmp;
 S.plots.forEach(pl=>{if(pl&&pl.g==null){pl.g=Math.min(GROW,Math.max(0,now()-pl.at));pl.t=now();pl.food=now()+FOOD;pl.sl=pl.sl.map(x=>x<=pl.at+GROW+1?null:x)}});
 function slotsOf(pl){const b=INFO[pl.k].slots,n=b+Math.min(2,Math.floor(pl.love/3));while(pl.sl.length<n)pl.sl.push(pl.sl.length<b||prog(pl)<1?null:now()+REGROW);return n}
 function ripe(pl,i){const ra=pl.sl[i];return ra==null?(prog(pl)-.8)/.2:1-(ra-now())/REGROW}
@@ -202,18 +202,19 @@ function fmt(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),d=Math.floor(s/86
  return d?`${d} д ${h} ч ${m} мин`:h?`${h} ч ${m} мин ${c} с`:m?`${m} мин ${c} с`:`${c} с`}
 
 /* ================= звук ================= */
-let AC=null,master=null,nbuf=null;
+let AC=null,master=null,nbuf=null,wbus=null;
 function audio(){
  if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=S.sound?.8:0;master.connect(AC.destination);
+  wbus=AC.createGain();wbus.gain.value=1;const dl=AC.createDelay(1);dl.delayTime.value=.085;const fb=AC.createGain();fb.gain.value=.34;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;wbus.connect(master);wbus.connect(dl);dl.connect(lp).connect(fb).connect(dl);lp.connect(master);
   nbuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;ambience()}catch(e){AC=null}}
  if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
 }
-function nz({t=0,dur=.2,f=1000,f2,q=1,type='bandpass',g=.4}={}){if(!AC)return;const T=AC.currentTime+t,s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;
+function nz({t=0,dur=.2,f=1000,f2,q=1,type='bandpass',g=.4,out}={}){if(!AC)return;const T=AC.currentTime+t,s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;
  const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,T);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,T+dur);fl.Q.value=q;
  const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+.008);a.gain.exponentialRampToValueAtTime(.001,T+dur);
- s.connect(fl).connect(a).connect(master);s.start(T,Math.random());s.stop(T+dur+.05)}
-function tone({t=0,f=440,f2,dur=.2,type='sine',g=.25}={}){if(!AC)return;const T=AC.currentTime+t,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,T);if(f2)o.frequency.exponentialRampToValueAtTime(f2,T+dur);
- const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+.01);a.gain.exponentialRampToValueAtTime(.001,T+dur);o.connect(a).connect(master);o.start(T);o.stop(T+dur+.05)}
+ s.connect(fl).connect(a).connect(out||master);s.start(T,Math.random());s.stop(T+dur+.05)}
+function tone({t=0,f=440,f2,dur=.2,type='sine',g=.25,out}={}){if(!AC)return;const T=AC.currentTime+t,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,T);if(f2)o.frequency.exponentialRampToValueAtTime(f2,T+dur);
+ const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+.01);a.gain.exponentialRampToValueAtTime(.001,T+dur);o.connect(a).connect(out||master);o.start(T);o.stop(T+dur+.05)}
 const sfx={
  pop(){tone({f:420,f2:1100,dur:.14,type:'triangle',g:.3});tone({t:.06,f:900,f2:1600,dur:.1,g:.12})},
  bite(){nz({dur:.07,f:2600,q:.7,g:.55});nz({t:.03,dur:.16,f:900,f2:400,q:1.5,g:.35,type:'lowpass'});tone({f:150,f2:60,dur:.1,g:.25})},
@@ -227,8 +228,12 @@ const sfx={
  plant(){tone({f:260,f2:120,dur:.25,g:.25});nz({dur:.3,f:500,q:1,g:.3,type:'lowpass'})},
  chime(){[0,4,7,12,16,19].forEach((s,i)=>tone({t:i*.08,f:523.25*2**(s/12),dur:.9,type:'triangle',g:.13}))},
  tick(){tone({f:1800,f2:2400,dur:.05,g:.06})},
- splash(k=1){const p=.8+Math.random()*.5;nz({dur:.4,f:2600*p,f2:400,q:.7,g:.32*k,type:'lowpass'});nz({dur:.15,f:5000,q:.5,g:.08*k,type:'highpass'});tone({f:260*p,f2:880*p,dur:.13,g:.2*k});
-  for(let i=0;i<5;i++)tone({t:.07+i*.07+Math.random()*.05,f:(650+Math.random()*900)*p,f2:(1300+Math.random()*1000)*p,dur:.06,g:.05*k})},
+ bub(t,f,g){tone({t,f,f2:f*(1.8+Math.random()*.8),dur:.05+Math.random()*.04,g,out:wbus})},
+ splash(k=1){if(!AC)return;const p=.85+Math.random()*.35;
+  tone({f:110*p,f2:45,dur:.22,g:.32*k});nz({dur:.12,f:900*p,q:.6,g:.25*k,type:'lowpass',out:wbus});nz({t:.01,dur:.5*Math.min(1.4,k+.3),f:3200*p,f2:300,q:.6,g:.3*k,type:'lowpass',out:wbus});
+  nz({dur:.12,f:6000,q:.5,g:.06*k,type:'highpass'});tone({t:.03,f:240*p+Math.random()*160,f2:(700+Math.random()*500)*p,dur:.14,g:.26*k,out:wbus});
+  const n=3+Math.floor(Math.random()*5*k);for(let i=0;i<n;i++)sfx.bub(.1+i*.055+Math.random()*.08,(500+Math.random()*1100)*p,.07*k*Math.random()+.02)},
+ plink(s=1){if(!AC)return;const f=(700+Math.random()*900)*(1.4-Math.min(.8,s*.1));sfx.bub(0,f,.03+Math.min(.06,s*.012))},
  feed(){for(let i=0;i<16;i++)nz({t:.35+i*.045+Math.random()*.03,dur:.04,f:4000+Math.random()*3000,q:3,g:.09,type:'bandpass'});nz({dur:.3,f:600,q:1,g:.15,type:'lowpass'})}
 };
 function ambience(){
@@ -281,8 +286,8 @@ class FX{
    fragmentShader:`uniform float uB;varying vec3 vC;varying float vA;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(vC*uB,smoothstep(.5,.2,r)*vA);}`});
   const p=new THREE.Points(g,this.m);p.frustumCulled=false;p.renderOrder=5;sc.add(p);this.resize()}
  resize(){this.m.uniforms.uPx.value=renderer.domElement.height/(2*Math.tan(this.cam.fov*Math.PI/360))}
- emit(p,v,c,s,life,gr=-9.8,drag=0){if(this.L.length>=this.max)this.L.shift();this.L.push({p:p.clone(),v:v.clone(),c:new THREE.Color(c),s,life,age:0,gr,drag})}
- update(dt){const L=this.L;let w=0;for(let i=0;i<L.length;i++){const q=L[i];q.age+=dt;if(q.age>=q.life)continue;q.v.y+=q.gr*dt;if(q.drag)q.v.multiplyScalar(Math.exp(-q.drag*dt));q.p.addScaledVector(q.v,dt);
+ emit(p,v,c,s,life,gr=-9.8,drag=0,cb){if(this.L.length>=this.max)this.L.shift();this.L.push({p:p.clone(),v:v.clone(),c:new THREE.Color(c),s,life,age:0,gr,drag,cb})}
+ update(dt){const L=this.L;let w=0;for(let i=0;i<L.length;i++){const q=L[i];q.age+=dt;if(q.age>=q.life)continue;q.v.y+=q.gr*dt;if(q.drag)q.v.multiplyScalar(Math.exp(-q.drag*dt));q.p.addScaledVector(q.v,dt);if(q.cb&&q.v.y<0&&q.p.y<-.3){q.cb(q.p,q.s*-q.v.y);continue}
   this.P.set([q.p.x,q.p.y,q.p.z],w*3);this.C.set([q.c.r,q.c.g,q.c.b],w*3);const k=q.age/q.life;this.Z[w]=q.s;this.A[w]=Math.min(1,q.age*14)*(1-k*k);L[w++]=q}
   L.length=w;this.g.setDrawRange(0,w);for(const a in this.g.attributes)this.g.attributes[a].needsUpdate=true}
 }
@@ -327,17 +332,35 @@ function updateSky(){
  clockText=`${hh}:${mm} · ${part} · день ${1+Math.floor((now()-S.born)/DAY)} на острове`;
 }
 let clockText='';
-const waterU={uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDay:{value:1},uRip:{value:[...Array(12)].map(()=>new THREE.Vector4(0,0,-99,0))}};
+/* ================= физика воды: волновое уравнение на сетке вокруг острова ================= */
+const WN=224,WD=.42,WS=WN*WD;
+let wA=new Float32Array(WN*WN),wB=new Float32Array(WN*WN);const wDamp=new Float32Array(WN*WN),wHalf=new Uint16Array(WN*WN);
+for(let j=0;j<WN;j++)for(let i=0;i<WN;i++){const x=(i+.5)*WD-WS/2,z=(j+.5)*WD-WS/2,r=Math.hypot(x,z),e=Math.min(i,j,WN-1-i,WN-1-j);
+ let d=r<14.5?0:r<15.6?.965:.9975;if(e<18)d*=.82+.18*e/18;wDamp[j*WN+i]=e<1?0:d}
+const wTex=new THREE.DataTexture(wHalf,WN,WN,THREE.RedFormat,THREE.HalfFloatType);wTex.magFilter=wTex.minFilter=THREE.LinearFilter;wTex.needsUpdate=true;
+let wAcc=0,wLive=-1e9;
+function wStep(){const N=WN,K=.07;for(let j=1;j<N-1;j++){const o=j*N;for(let i=1;i<N-1;i++){const k=o+i,d=wDamp[k];if(!d){wB[k]=0;continue}const h=wA[k];
+ wB[k]=(2*h-wB[k]+K*(wA[k-1]+wA[k+1]+wA[k-N]+wA[k+N]-4*h))*d}}const t=wA;wA=wB;wB=t}
+function wDrop(x,z,str,rad=1){const ci=(x+WS/2)/WD-.5,cj=(z+WS/2)/WD-.5,R=Math.ceil(rad*2/WD);if(ci<3||cj<3||ci>WN-4||cj>WN-4)return false;
+ for(let j=Math.max(1,Math.floor(cj-R));j<=Math.min(WN-2,Math.ceil(cj+R));j++)for(let i=Math.max(1,Math.floor(ci-R));i<=Math.min(WN-2,Math.ceil(ci+R));i++){
+  const dx=(i-ci)*WD,dz=(j-cj)*WD,d2=(dx*dx+dz*dz)/(rad*rad);if(d2<4){const k=j*WN+i;if(wDamp[k]){const v=-str*Math.exp(-d2*2);wA[k]+=v;wB[k]+=v*.92}}}
+ wLive=performance.now();return true}
+function wUpdate(dt){if(performance.now()-wLive>30000)return;wAcc+=dt;let n=0;while(wAcc>=1/60&&n<3){wStep();wAcc-=1/60;n++}if(n>=3)wAcc=0;
+ const H=THREE.DataUtils.toHalfFloat;for(let k=0;k<wA.length;k++)wHalf[k]=H(wA[k]);wTex.needsUpdate=true}
+const waterU={uH:{value:wTex},uWS:{value:WS},uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDay:{value:1},uRip:{value:[...Array(12)].map(()=>new THREE.Vector4(0,0,-99,0))}};
 const water=new THREE.Mesh(new THREE.PlaneGeometry(320,320,220,220).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:waterU,
- vertexShader:`uniform float uTime;varying vec3 vW;varying vec3 vN;
+ vertexShader:`uniform float uTime,uWS;uniform sampler2D uH;varying vec3 vW;varying vec3 vN;
  float wv(vec2 p){return sin(p.x*.23+uTime*.9)*.2+sin(p.y*.29+uTime*1.1)*.15+sin((p.x+p.y)*.6+uTime*1.8)*.06+sin((p.x-p.y)*1.1+uTime*2.3)*.03;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);float r=length(w.xz);float amp=mix(.3,1.,smoothstep(15.,34.,r));float h=wv(w.xz);float e=.15;
- vN=normalize(vec3(-(wv(w.xz+vec2(e,0.))-h)/e*amp,1.,-(wv(w.xz+vec2(0.,e))-h)/e*amp));w.y+=h*amp;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
- fragmentShader:`uniform vec3 uSun,uSunCol,uHor,uTop;uniform float uTime,uDay;uniform vec4 uRip[12];varying vec3 vW;varying vec3 vN;
+ vN=normalize(vec3(-(wv(w.xz+vec2(e,0.))-h)/e*amp,1.,-(wv(w.xz+vec2(0.,e))-h)/e*amp));vec2 su=(w.xz+uWS*.5)/uWS;if(su.x>0.&&su.y>0.&&su.x<1.&&su.y<1.)w.y+=texture2D(uH,su).r*.45;w.y+=h*amp;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform vec3 uSun,uSunCol,uHor,uTop;uniform float uTime,uDay,uWS;uniform sampler2D uH;uniform vec4 uRip[12];varying vec3 vW;varying vec3 vN;
  void main(){vec3 n=normalize(vN+vec3(sin(vW.x*2.1+uTime*2.)*.05+sin(vW.z*3.7-uTime*1.3)*.03,0.,cos(vW.z*2.3+uTime*1.7)*.05));
  vec2 rg=vec2(0.);float rf=0.;
  for(int i=0;i<12;i++){vec4 r=uRip[i];float age=uTime-r.z;if(age<0.||age>5.)continue;vec2 dv=vW.xz-r.xy;float d=length(dv)+1e-3;float x=d-age*2.6;
   float env=exp(-x*x*(x>0.?2.5:.35))*exp(-age*.75)*r.w*smoothstep(0.,.15,age);float ph=x*6.5;rg+=dv/d*cos(ph)*env*.9;rf+=max(0.,sin(ph))*env;}
+ vec2 su=(vW.xz+uWS*.5)/uWS;float hh=0.;if(su.x>.004&&su.y>.004&&su.x<.996&&su.y<.996){float e=1./224.;
+  vec2 gd=vec2(texture2D(uH,su+vec2(e,0.)).r-texture2D(uH,su-vec2(e,0.)).r,texture2D(uH,su+vec2(0.,e)).r-texture2D(uH,su-vec2(0.,e)).r)/(2.*uWS*e);
+  hh=texture2D(uH,su).r;gd=clamp(gd*2.4,-1.6,1.6);rg-=gd;rf+=max(0.,length(gd)-.15)*.8;}
  n=normalize(n+vec3(rg.x,0.,rg.y));
  vec3 v=normalize(cameraPosition-vW);float r=length(vW.xz);
  vec3 shal=vec3(.05,.62,.58),deep=vec3(.005,.09,.22);vec3 base=mix(shal,deep,smoothstep(15.,40.,r));
@@ -347,7 +370,7 @@ const water=new THREE.Mesh(new THREE.PlaneGeometry(320,320,220,220).rotateX(-Mat
  float a=atan(vW.z,vW.x);float band=1.-smoothstep(14.6,18.,r+sin(a*9.+uTime*.7)*.35);
  float f=smoothstep(.55,1.,sin(r*3.4-uTime*1.6+sin(a*7.)*.8)*.5+.5)*band+(1.-smoothstep(14.4,15.,r));
  c=mix(c,vec3(.95,.98,1.)*clamp(lum*1.3+.15,.2,1.),clamp(f,0.,1.)*.85);
- c+=vec3(.85,.95,1.)*clamp(rf,0.,1.2)*clamp(lum*1.3+.25,.3,1.)*.42;c=mix(c,uHor*.9,smoothstep(50.,190.,length(cameraPosition-vW)));gl_FragColor=vec4(c,1.);}`}));
+ c*=1.+clamp(hh,-.35,.35)*.5;c+=vec3(.85,.95,1.)*clamp(rf,0.,1.2)*clamp(lum*1.3+.25,.3,1.)*.42;c=mix(c,uHor*.9,smoothstep(50.,190.,length(cameraPosition-vW)));gl_FragColor=vec4(c,1.);}`}));
 water.position.y=-.32;scene.add(water);
 
 /* ================= остров ================= */
@@ -373,7 +396,7 @@ const grassU={uTime:gTime,uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PL
   fragmentShader:`uniform vec3 uLight;varying float vH;varying float vS;varying float vR;
   void main(){vec3 c=mix(vec3(.06,.18,.03),vec3(.32,.55,.1)+vR*vec3(.12,.08,0.),vH);c*=uLight*(1.-vS*.55)*1.15;gl_FragColor=vec4(c,1.);}`});
  const im=new THREE.InstancedMesh(bg,gm,N);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
- for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9||Math.hypot(P.x-3.6,P.z-2.4)<1.05)continue;
+ for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9||Math.hypot(P.x-3.6,P.z-2.4)<1.6)continue;
   Q.setFromAxisAngle(UP,ISL()*TAU);const s=.6+ISL()*.9;Sv.set(1,s,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
  im.count=k;im.frustumCulled=false;scene.add(im)}
 // цветы
@@ -587,37 +610,73 @@ const ICON={water:iconTex(x=>{x.fillStyle='#2a9fd6';x.beginPath();x.moveTo(64,16
   x.fillStyle='rgba(255,255,255,.75)';x.beginPath();x.ellipse(51,82,6,12,.35,0,TAU);x.fill()}),food:iconTex(x=>sackIcon(x,false)),bag:iconTex(x=>sackIcon(x,true))};
 const bubble=()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ICON.water,depthTest:false,transparent:true,color:0xe6e6e6}));s.renderOrder=10;s.visible=false;return s};
 plots.forEach((o,i)=>{o.bub=bubble();o.bub.userData={bubble:true,plot:i};o.g.add(o.bub)});
-const CMP_POS=new V3(3.6,0,2.4);
-const compost=new THREE.Group();compost.position.copy(CMP_POS);compost.rotation.y=.5;{const wd=new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.9}),wd2=new THREE.MeshStandardMaterial({color:0x6e4628,roughness:.95});
- for(let s=0;s<4;s++){const side=new THREE.Group();for(let j=0;j<3;j++){const b=new THREE.Mesh(new THREE.BoxGeometry(1.3,.16,.08),j%2?wd:wd2);b.position.y=.14+j*.21;b.castShadow=b.receiveShadow=true;side.add(b)}
-  side.rotation.y=s*Math.PI/2;side.position.set(Math.sin(s*Math.PI/2)*.62,0,Math.cos(s*Math.PI/2)*.62);compost.add(side)}
- for(const[x,z]of[[.62,.62],[-.62,.62],[.62,-.62],[-.62,-.62]]){const p=new THREE.Mesh(new THREE.BoxGeometry(.1,.8,.1),wd2);p.position.set(x,.4,z);p.castShadow=true;compost.add(p)}
- const heap=new THREE.Mesh(new THREE.SphereGeometry(.62,24,12,0,TAU,0,Math.PI/2).scale(1,.55,1),new THREE.MeshStandardMaterial({color:0x3a2616,roughness:1,bumpMap:soilBump,bumpScale:3}));heap.position.y=.45;heap.receiveShadow=true;compost.add(heap);
- for(let k=0;k<10;k++){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.06+hash(k)*.04,0),new THREE.MeshStandardMaterial({color:[0xff9a1f,0x4f8f2e,0xffc93a,0x6e4524,0xf4efe4][k%5],roughness:.7}));const a=k*2.3,r=hash(k+5)*.42;m.position.set(Math.cos(a)*r,.76-r*.4,Math.sin(a)*r);compost.add(m)}
- const proxy=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,1.3,8).translate(0,.65,0),new THREE.MeshBasicMaterial());proxy.visible=false;proxy.userData.compost=true;compost.add(proxy);compost.userData.proxy=proxy;
- const bub=bubble();bub.material.map=ICON.bag;bub.userData={compost:true};compost.add(bub);compost.userData.bub=bub;scene.add(compost)}
-const compostAvail=()=>Math.min(3,Math.floor((now()-S.cmp)/COMPOST));
-function collectCompost(){const n=compostAvail();if(!n){toast(`Компост ещё перепревает: следующий мешок через ${fmt(S.cmp+COMPOST-now())}`);return}
- S.fert+=n;S.cmp=n>=3?now():S.cmp+n*COMPOST;save();renderBar(true,'fert');panelSig='';sfx.pop();
- for(let k=0;k<24;k++)fxa.emit(CMP_POS.clone().add(new V3(0,1,0)),rv(3),0xb8ff8a,.12,.9,0,2);toast(`+${n} ${n>1?'мешка':'мешок'} удобрения · всего ${S.fert}`)}
 function makeSack(){const g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:0xb07a44,roughness:.95,bumpMap:texDimple,bumpScale:1});
  const b=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12).scale(1,1.2,.85),m),n=new THREE.Mesh(new THREE.CylinderGeometry(.1,.16,.16,10),m);n.position.y=.38;const mouth=new THREE.Object3D();mouth.position.y=.48;
  g.add(b,n,mouth);g.traverse(x=>x.castShadow=true);g.userData.mouth=mouth;return g}
+const BOOTH_POS=new V3(3.6,0,2.4);
+const plural=n=>n%10===1&&n%100!==11?'мешок':[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?'мешка':'мешков';
+const booth=new THREE.Group();booth.position.copy(BOOTH_POS);booth.rotation.y=Math.atan2(BOOTH_POS.x,BOOTH_POS.z);{
+ const wd=new THREE.MeshStandardMaterial({color:0x9a6a3e,roughness:.85}),wd2=new THREE.MeshStandardMaterial({color:0x6e4628,roughness:.95}),box=(w,h,d,m,x,y,z)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;booth.add(b);return b};
+ box(1.7,.85,.6,wd,0,.43,.2);box(1.8,.06,.7,wd2,0,.88,.22);box(1.7,1.9,.08,wd2,0,.95,-.32);for(const x of[-.82,.82]){box(.09,1.85,.09,wd2,x,.93,.5)}
+ for(let i=0;i<7;i++){const st=box(1.9/7,.04,.95,new THREE.MeshStandardMaterial({color:i%2?0xfff4e0:0xe2483d,roughness:.8}),-.95+(i+.5)*1.9/7,1.95,.12);st.rotation.x=.32}
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.34),new THREE.MeshStandardMaterial({roughness:.7,map:ctex(512,116,(x,w,h)=>{x.fillStyle='#fff3da';x.fillRect(0,0,w,h);x.strokeStyle='#6e4628';x.lineWidth=10;x.strokeRect(0,0,w,h);
+  x.fillStyle='#3d6b23';x.font='800 50px Rubik,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Удобрения даром',w/2,h/2+3)})}));sign.position.set(0,2.32,.42);sign.rotation.x=-.1;booth.add(sign);
+ const sk=[];for(let k=0;k<5;k++){const m=makeSack();m.scale.setScalar(.48);m.position.set(-.6+k*.3,.91+(k%2)*.02,.25+(k%2)*.06);m.rotation.set(0,(k-2)*.3,(k%2-.5)*.2);booth.add(m);sk.push(m)}
+ const proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,2.4,8).translate(0,1.2,0),new THREE.MeshBasicMaterial());proxy.visible=false;proxy.userData.booth=true;booth.add(proxy);
+ const bub=bubble();bub.material.map=ICON.bag;bub.userData={booth:true};booth.add(bub);booth.userData={proxy,bub,sk};scene.add(booth)}
+function openBooth(){if(S.booth>0)modal({ico:'fert',title:'Будка с удобрениями',text:`Здесь ${S.booth} ${plural(S.booth)} удобрения — как раз хватит, чтобы вырастить первое манго. Бери бесплатно! Дальше за каждый съеденный фрукт ты сразу получишь 3 мешка.`,
+  btns:[{label:`Взять все (${S.booth})`,fn:()=>takeFert(S.booth)},{label:'Взять 1',cls:'ghost',fn:()=>takeFert(1)},{label:'Позже',cls:'ghost'}]});
+ else modal({ico:'fert',title:'Будка пуста',text:`Бесплатные мешки разобраны. Теперь удобрение даёт урожай: за каждый съеденный фрукт — 3 мешка. Сейчас у тебя ${S.fert} ${plural(S.fert)}.`,btns:[{label:'Понятно'}]})}
+function takeFert(n){n=Math.min(n,S.booth);if(!n)return;const vis=booth.userData.sk.filter((m,k)=>k<S.booth).slice(-n);S.booth-=n;S.fert+=n;save();sfx.pop();
+ vis.forEach((m,k)=>setTimeout(()=>flyObj(m),k*130));setTimeout(()=>{renderBar(true,'fert');panelSig=''},650);toast(`+${n} ${plural(n)} удобрения · всего ${S.fert}`)}
+function flyObj(src){const m=src.clone();src.getWorldPosition(m.position);src.getWorldQuaternion(m.quaternion);src.getWorldScale(m.scale);scene.add(m);const from=m.position.clone(),s0=m.scale.x;let t=0;sfx.tick();
+ gAnims.push(dt=>{t+=dt/.7;const e=ease(t),goal=camera.position.clone().add(new V3(0,-1.8,-4).applyQuaternion(camera.quaternion));m.position.lerpVectors(from,goal,e);m.position.y+=Math.sin(Math.PI*e)*1.4;m.rotation.y+=dt*7;m.scale.setScalar(s0*(1-e*.6));
+  if(Math.random()<.5)fxa.emit(m.position,rv(.4),0xd8ffa0,.1,.5,0);if(t>=1){m.removeFromParent();return false}return true})}
 function feedPlot(i,quiet){const pl=S.plots[i],o=plots[i];if(!pl)return false;
  if(now()<pl.food-EARLY){if(!quiet)toast(`Пока рано: удобрения хватит ещё ${fmt(pl.food-now())}. Лишнее обожжёт корни`);return false}
- if(S.fert<=0){if(!quiet)toast('Удобрения нет. Мешки копятся в компостной куче у колодца');return false}
+ if(S.fert<=0){if(!quiet)toast(S.booth>0?'Мешков нет — возьми бесплатные в будке с удобрениями у колодца':'Мешков нет. Съешь фрукт — за каждый дают 3 мешка удобрения');return false}
  commit(pl);const was=hungry(pl);S.fert--;pl.food=now()+FOOD;if(was)pl.love++;
  o.feedT=2.2;if(!o.sack){o.sack=makeSack();scene.add(o.sack)}sfx.feed();save();renderBar();panelSig='';
  if(!quiet)toast(was?`Подкормлено! Забота +1 · мешков осталось ${S.fert}`:`Подкормлено · мешков осталось ${S.fert}`);return true}
 
 /* ================= вода, которую можно потрогать ================= */
-let ripI=0;
-function touchWater(e){const h=castAt(e,camera,[ground,beach,water]);if(!h||h.object!==water)return false;const p=h.point;
- const r=waterU.uRip.value[ripI++%12];r.set(p.x,p.z,gTime.value,1);sfx.splash();
- for(let k=0;k<26;k++)fx.emit(p.clone().setY(-.2),new V3((Math.random()-.5)*2.2,2+Math.random()*3,(Math.random()-.5)*2.2),[0xd8f4ff,0xffffff,0x9fe0ef][k%3],.06+Math.random()*.07,1.1,-9.8);
- for(let k=0;k<10;k++)fxa.emit(p.clone().setY(-.15).add(rv(.6)),new V3(0,.4,0),0xe8fbff,.1,.6,0,1);
- // вторая волна-отголосок
- setTimeout(()=>{const q=waterU.uRip.value[ripI++%12];q.set(p.x,p.z,gTime.value,.45)},260);return true}
+let ripI=0,lastPl=0;
+const land=(p,s)=>{wDrop(p.x,p.z,.05+s*.6,.45);const t=performance.now();if(t-lastPl>40){lastPl=t;sfx.plink(s*8)}};
+function splashAt(p,k=1){if(!wDrop(p.x,p.z,.6*k,.95)){const r=waterU.uRip.value[ripI++%12];r.set(p.x,p.z,gTime.value,k)}sfx.splash(k);
+ const b=p.clone().setY(-.24);
+ for(let i=0;i<30*k;i++){const a=Math.random()*TAU,sp=(1.3+Math.random()*1.9)*k;fx.emit(b,new V3(Math.cos(a)*sp,(2+Math.random()*2.4)*k,Math.sin(a)*sp),[0xe0f6ff,0xffffff,0xa8e6f0][i%3],.05+Math.random()*.06,3,-9.8,0,land)}
+ setTimeout(()=>{for(let i=0;i<8*k;i++)fx.emit(b,new V3((Math.random()-.5)*.35,(4+Math.random()*2.4)*k,(Math.random()-.5)*.35),0xf2fbff,.09+Math.random()*.07,3,-9.8,0,land)},150);
+ for(let i=0;i<16*k;i++)fxa.emit(b.clone().add(new V3((Math.random()-.5)*1.4,.03,(Math.random()-.5)*1.4)),new V3((Math.random()-.5)*.4,0,(Math.random()-.5)*.4),0xd8f2ff,.07,1.4+Math.random()*1.2,0,.6)}
+function touchWater(e){const h=castAt(e,camera,[ground,beach,water]);if(!h||h.object!==water)return false;splashAt(h.point,1);
+ if(Math.random()<.22)setTimeout(()=>fishJump(h.point),350+Math.random()*450);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}return true}
+// водить пальцем по воде
+let wdrag=null;
+function dragSnd(){if(!AC)return null;const s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=600;f.Q.value=.9;const g=AC.createGain();g.gain.value=0;s.connect(f).connect(g).connect(wbus);s.start();return{s,f,g}}
+function dragEnd(){if(!wdrag)return;if(wdrag.snd){const T=AC.currentTime;wdrag.snd.g.gain.setTargetAtTime(0,T,.06);wdrag.snd.s.stop(T+.4)}wdrag=null;controls.enabled=mode==='garden'}
+let wpend=null;
+canvas.addEventListener('pointerdown',e=>{clearTimeout(wpend?.id);wpend=null;if(wdrag){dragEnd();return}if(mode!=='garden'||!e.isPrimary||gardenHit(e))return;const h=castAt(e,camera,[ground,beach,water]);
+ if(h&&h.object===water)wpend={x:e.clientX,y:e.clientY,id:setTimeout(()=>{wpend=null;controls.enabled=false;wdrag={p:h.point.clone(),t:performance.now(),snd:dragSnd()};wDrop(h.point.x,h.point.z,.12,.5);sfx.plink(1.2);
+  for(let i=0;i<6;i++)fxa.emit(h.point.clone().setY(-.2),new V3((Math.random()-.5),.3,(Math.random()-.5)),0xe8fbff,.09,.8,0,1)},260)}});
+canvas.addEventListener('pointermove',e=>{if(wpend&&Math.hypot(e.clientX-wpend.x,e.clientY-wpend.y)>7){clearTimeout(wpend.id);wpend=null}});
+canvas.addEventListener('pointermove',e=>{if(!wdrag||!e.isPrimary)return;const h=castAt(e,camera,[water]);if(!h)return;const p=h.point,d=p.distanceTo(wdrag.p);if(d<.12)return;
+ const tn=performance.now(),v=d/Math.max(.008,(tn-wdrag.t)/1000),n=Math.ceil(d/.3);
+ for(let i=1;i<=n;i++){const q=wdrag.p.clone().lerp(p,i/n);wDrop(q.x,q.z,.07+Math.min(.08,v*.006),.55)}
+ if(Math.random()<Math.min(.8,v*.05))fx.emit(p.clone().setY(-.25),new V3((Math.random()-.5)*1.2,1+Math.random()*1.5,(Math.random()-.5)*1.2),0xe8f8ff,.05,2,-9.8,0,land);
+ if(wdrag.snd){const T=AC.currentTime;wdrag.snd.g.gain.setTargetAtTime(Math.min(.3,v*.025),T,.05);wdrag.snd.f.frequency.setTargetAtTime(400+Math.min(1600,v*70),T,.05);if(Math.random()<Math.min(.5,v*.03))sfx.plink(.4+Math.random())}
+ wdrag.p.copy(p);wdrag.t=tn});
+addEventListener('pointerup',()=>{clearTimeout(wpend?.id);wpend=null;dragEnd()});addEventListener('pointercancel',()=>{clearTimeout(wpend?.id);wpend=null;dragEnd()});
+// рыбка, которая иногда выпрыгивает
+const fish=(()=>{const g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:0xff8a3a,roughness:.3,metalness:.25});
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.17,16,10).scale(.8,1,2.3),m),t=new THREE.Mesh(new THREE.ConeGeometry(.2,.32,4).rotateX(-Math.PI/2).scale(.25,1,1),m),fin=new THREE.Mesh(new THREE.ConeGeometry(.08,.22,3).scale(.2,1,1),m);
+ t.position.z=-.5;fin.position.set(0,.18,0);fin.rotation.x=-.5;b.castShadow=true;g.add(b,t,fin);g.visible=false;g.userData={t,m};scene.add(g);return g})();
+let fishT=-1,fishA=new V3(),fishB=new V3();
+function fishJump(near){if(fishT>=0)return;const a=Math.random()*TAU;let c;if(near)c=near.clone().add(new V3(Math.cos(a)*1.6,0,Math.sin(a)*1.6));else{const r=17+Math.random()*16,q=Math.random()*TAU;c=new V3(Math.cos(q)*r,0,Math.sin(q)*r)}
+ if(Math.hypot(c.x,c.z)<16.5)return;const d=new V3(Math.cos(a+1.7),0,Math.sin(a+1.7));fishA.copy(c).addScaledVector(d,-1.4).setY(-.4);fishB.copy(c).addScaledVector(d,1.4).setY(-.4);
+ fish.userData.m.color.set([0xff8a3a,0xffd23a,0x9fd0ff,0xff5a7a][Math.floor(Math.random()*4)]);fishT=0;fish.visible=true;splashAt(fishA,.4)}
+function updateFish(dt){if(fishT<0){if(Math.random()<dt/28)fishJump(null);return}fishT+=dt/1.05;const e=Math.min(1,fishT),p=fishA.clone().lerp(fishB,e);p.y=-.4+Math.sin(Math.PI*e)*1.7;fish.position.copy(p);
+ const dir=fishB.clone().sub(fishA).normalize().multiplyScalar(2.8);dir.y=Math.cos(Math.PI*e)*Math.PI*1.7;fish.lookAt(p.clone().add(dir));fish.userData.t.rotation.y=Math.sin(gTime.value*28)*.45;
+ if(fishT>=1){fishT=-1;fish.visible=false;splashAt(fishB,.5)}}
+
 
 /* ================= логика сада ================= */
 let mode='garden',sel=-1,hover=-1,lastInteract=0,focusGoal=null;
@@ -671,7 +730,8 @@ function updateGarden(dt){const t=gTime.value;
   const need=pl&&o.plantT>=1?(thirsty(pl)?'water':hungry(pl)?'food':null):null;o.bub.visible=!!need;
   if(need){o.bub.material.map=ICON[need];o.bub.userData.need=need;o.bub.position.set(0,o.proxy.scale.y+.8+Math.sin(t*2.4+i)*.12,0);o.bub.scale.setScalar(.95*(1+.08*Math.sin(t*5+i))*camK())}
  });
- {const b=compost.userData.bub,n=compostAvail();b.visible=n>0;b.position.set(0,1.75+Math.sin(t*2)*.1,0);b.scale.setScalar(.85*camK());if(Math.random()<dt*.8)fx.emit(CMP_POS.clone().add(new V3((Math.random()-.5)*.6,.8,(Math.random()-.5)*.6)),new V3(0,.35,0),0xd8d0c8,.22,2.5,0,.2)}
+ {const b=booth.userData.bub;b.visible=S.booth>0;b.position.set(0,2.75+Math.sin(t*2)*.1,.3);b.scale.setScalar(.85*camK());booth.userData.sk.forEach((m,k)=>m.visible=k<S.booth)}
+ updateFish(dt);
  // бабочки
  for(const b of flies){const s=t*.22*(1+b.i*.12)+b.i*2.1,f=q=>new V3(Math.cos(q)*(5+3*Math.sin(q*.7+b.i))+Math.sin(q*2.3)*1.2,1.3+Math.sin(q*3)*.5+b.i*.18,Math.sin(q*1.3)*(6+2*Math.cos(q*.5)));
   const p=f(s);b.g.position.copy(p);b.g.lookAt(f(s+.02));const fl=Math.sin(t*20+b.i)*.9;b.l.rotation.z=fl;b.r.rotation.z=-fl;b.g.scale.setScalar(.4+dayK*.8);b.g.visible=dayK>.15}
@@ -705,7 +765,7 @@ function startEat(k){if(S.basket[k]<=0)return;S.basket[k]--;save();audio();mode=
 function exitEat(){if(eater){eater.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});eater.root.removeFromParent();eater=null}eAnims.length=0;
  mode='garden';$('eat').classList.add('hide');['top','bar'].forEach(id=>$(id).classList.remove('hide'));controls.enabled=true;eatCtl.enabled=false;bloom.strength=.5;bloom.threshold=.88;rpass.scene=scene;rpass.camera=camera;renderAll()}
 function started(){if(!eater.started){eater.started=true;eatHUD(null,null,null,eater.acts())}}
-function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;S.fert++;text+=' Очистки ушли в компост: +1 мешок удобрения.';save();sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
+function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;S.fert+=3;text+=' За съеденный фрукт — +3 мешка удобрения.';save();sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
  const btns=[];if(S.seeds[kind]>0)btns.push({label:'Посадить',fn:()=>{exitEat();openPlantSpot(kind)}});
  if(S.basket[kind]>0)btns.push({label:`Ещё ${INFO[kind].acc} (${S.basket[kind]})`,cls:'ghost',fn:()=>{exitEat();startEat(kind)}});
  btns.push({label:'В сад',cls:btns.length?'ghost':'',fn:exitEat});modal({ico:kind,title,text,btns})}
@@ -840,8 +900,8 @@ function showModal(){const o=mq[0];if(!o){$('modal').classList.remove('on');retu
  $('modal').classList.add('on');$('mbox').querySelector('button')?.focus()}
 $('mbox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();const o=mq.shift();showModal();o.btns[+b.dataset.i].fn?.()});
 function lockText(k){return k==='coconut'?`собери 5 манго · ${Math.min(5,S.got.mango)}/5`:`собери 5 кокосов · ${Math.min(5,S.got.coconut)}/5`}
-function renderBar(bumpIt,bk){const ca=compostAvail();$('bar').innerHTML=`<div class="slot${bumpIt&&bk==='fert'?' bump':''}" data-fert="1"><span class="ico fert"></span><div><b>Удобрение</b><small>мешков ${S.fert}${ca?` · в компосте ${ca}`:''}</small></div></div>`+KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
-$('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat);return}if(e.target.closest('[data-fert]')){audio();collectCompost()}});
+function renderBar(bumpIt,bk){$('bar').innerHTML=`<div class="slot${bumpIt&&bk==='fert'?' bump':''}" data-fert="1"><span class="ico fert"></span><div><b>Удобрение</b><small>мешков ${S.fert}${S.booth?` · в будке ${S.booth}`:''}</small></div></div>`+KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
+$('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat);return}if(e.target.closest('[data-fert]')){audio();openBooth()}});
 const dots=n=>`<div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
 function renderQuest(){let h;if(!S.open.coconut)h=`<b>Цель: собери 5 манго</b><div class="sub">Тогда откроется кокосовая пальма</div>${dots(Math.min(5,S.got.mango))}`;
  else if(!S.open.orange)h=`<b>Цель: собери 5 кокосов</b><div class="sub">Тогда откроются апельсин и мандарин</div>${dots(Math.min(5,S.got.coconut))}`;
@@ -920,25 +980,25 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
 $('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
-$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Удобрение копится в компостной куче (мешок раз в 12 часов) и после каждого съеденного фрукта.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','Нажми на океан — по воде побегут круги и брызги.'],btns:[{label:'Понятно'}]});
+$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
 $('bSound').textContent=S.sound?'Звук':'Без звука';
 
 /* ================= ввод ================= */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function castAt(e,cam,list){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(list,false)[0]}
 function gardenHit(e){
- const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(compost.userData.bub.visible)bs.push(compost.userData.bub);
- const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.compost?{compost:true}:{bubble:hb.object.userData};
+ const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(booth.userData.bub.visible)bs.push(booth.userData.bub);
+ const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.booth?{booth:true}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
  const hf=castAt(e,camera,fr);fr.forEach(p=>p.visible=false);if(hf)return{fruit:hf.object.userData};
- const h=castAt(e,camera,[...plots.map(o=>o.proxy),well.userData.proxy,compost.userData.proxy]);if(!h)return null;if(h.object.userData.well)return{well:true};if(h.object.userData.compost)return{compost:true};return{plot:h.object.userData.plot}}
+ const h=castAt(e,camera,[...plots.map(o=>o.proxy),well.userData.proxy,booth.userData.proxy]);if(!h)return null;if(h.object.userData.well)return{well:true};if(h.object.userData.booth)return{booth:true};return{plot:h.object.userData.plot}}
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};lastInteract=performance.now();audio()});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(moved>8||dt>700)return;
  if(mode==='eat'){if(!eater)return;const h=castAt(e,eatCam,eater.targets);if(h)eater.hit(h);return}
  const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){$('bWaterAll').click();return}
- if(h.compost){collectCompost();return}
+ if(h.booth){openBooth();return}
  if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
 canvas.addEventListener('pointermove',e=>{if(mode!=='garden'||e.pointerType!=='mouse'||down)return;const h=gardenHit(e);hover=h&&h.plot!=null?h.plot:-1;canvas.style.cursor=h?'pointer':'grab'});
@@ -957,7 +1017,7 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
   if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,.06);camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,.05));camera.position.copy(controls.target).add(off);
    if(controls.target.distanceTo(focusGoal.t)<.01&&Math.abs(L-focusGoal.d)<.05)focusGoal=null}
   controls.autoRotate=sel<0&&performance.now()-lastInteract>9000;controls.update();
-  for(let i=gAnims.length-1;i>=0;i--)if(!gAnims[i](dt))gAnims.splice(i,1);fx.update(dt);fxa.update(dt)}
+  for(let i=gAnims.length-1;i>=0;i--)if(!gAnims[i](dt))gAnims.splice(i,1);wUpdate(dt);fx.update(dt);fxa.update(dt)}
  else{renderer.toneMappingExposure=.9;if(eater)eater.update(dt);for(let i=eAnims.length-1;i>=0;i--)if(!eAnims[i](dt))eAnims.splice(i,1);eatCtl.update();efx.update(dt);efxa.update(dt)}
  composer.render();
  hudT+=dt;if(hudT>.25){hudT=0;if(mode==='garden'){$('clock').textContent=clockText;renderPanel()}}}
@@ -973,7 +1033,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
