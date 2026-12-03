@@ -85,7 +85,7 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 @keyframes tin{from{opacity:0;transform:translateY(10px) scale(.9)}}
 #modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,20,.35);z-index:20;padding:16px}
 #modal.on{display:flex}
-#mbox{max-width:420px;width:100%;padding:24px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+#mbox{max-width:420px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:24px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
 #mbox h2{margin:0 0 8px;font-size:28px;line-height:1.1;text-wrap:balance}
 #mbox p{margin:0 0 6px;color:var(--mut);font-size:16px;line-height:1.45}
 #mbox ul{text-align:left;margin:8px 0;padding-left:20px;color:var(--mut);font-size:15px}
@@ -122,7 +122,7 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 <div id="top" class="hide">
   <div id="brand" class="card">
     <div><h1>Манговый остров</h1><div id="clock">—</div></div>
-    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bHelp">?</button></div>
+    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
   </div>
   <div id="quest" class="card"></div>
 </div>
@@ -653,7 +653,7 @@ function splashAt(p,k=1){if(!wDrop(p.x,p.z,.6*k,.95)){const r=waterU.uRip.value[
  for(let i=0;i<30*k;i++){const a=Math.random()*TAU,sp=(1.3+Math.random()*1.9)*k;fx.emit(b,new V3(Math.cos(a)*sp,(2+Math.random()*2.4)*k,Math.sin(a)*sp),[0xe0f6ff,0xffffff,0xa8e6f0][i%3],.05+Math.random()*.06,3,-9.8,0,land)}
  setTimeout(()=>{for(let i=0;i<8*k;i++)fx.emit(b,new V3((Math.random()-.5)*.35,(4+Math.random()*2.4)*k,(Math.random()-.5)*.35),0xf2fbff,.09+Math.random()*.07,3,-9.8,0,land)},150);
  for(let i=0;i<16*k;i++)fxa.emit(b.clone().add(new V3((Math.random()-.5)*1.4,.03,(Math.random()-.5)*1.4)),new V3((Math.random()-.5)*.4,0,(Math.random()-.5)*.4),0xd8f2ff,.07,1.4+Math.random()*1.2,0,.6)}
-function touchWater(e){const h=castAt(e,camera,[ground,beach,water]);if(!h||h.object!==water)return false;splashAt(h.point,1);
+function touchWater(e){const h=castAt(e,camera,[ground,beach,water]);if(!h||h.object!==water)return false;splashAt(h.point,1);S.col.spl++;if(S.col.spl%10===0)checkAch();
  if(Math.random()<.22)setTimeout(()=>fishJump(h.point),350+Math.random()*450);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}return true}
 // водить пальцем по воде
 let wdrag=null;
@@ -678,16 +678,70 @@ const fish=(()=>{const g=new THREE.Group(),m=new THREE.MeshStandardMaterial({col
 let fishT=-1,fishA=new V3(),fishB=new V3();
 function fishJump(near){if(fishT>=0)return;const a=Math.random()*TAU;let c;if(near)c=near.clone().add(new V3(Math.cos(a)*1.6,0,Math.sin(a)*1.6));else{const r=17+Math.random()*16,q=Math.random()*TAU;c=new V3(Math.cos(q)*r,0,Math.sin(q)*r)}
  if(Math.hypot(c.x,c.z)<16.5)return;const d=new V3(Math.cos(a+1.7),0,Math.sin(a+1.7));fishA.copy(c).addScaledVector(d,-1.4).setY(-.4);fishB.copy(c).addScaledVector(d,1.4).setY(-.4);
- fish.userData.m.color.set([0xff8a3a,0xffd23a,0x9fd0ff,0xff5a7a][Math.floor(Math.random()*4)]);fishT=0;fish.visible=true;splashAt(fishA,.4)}
-function updateFish(dt){if(fishT<0){if(Math.random()<dt/28)fishJump(null);return}fishT+=dt/1.05;const e=Math.min(1,fishT),p=fishA.clone().lerp(fishB,e);p.y=-.4+Math.sin(Math.PI*e)*1.7;fish.position.copy(p);
+ {const sp=pickW(FISH),f=FISH[sp];fish.userData.sp=sp;fish.userData.m.color.set(f.c);fish.userData.m.emissive.set(f.gold?0x8a5a00:0);fish.userData.m.metalness=f.gold?.8:.25}fishT=0;fish.visible=true;splashAt(fishA,.4)}
+function updateFish(dt){if(fishT<0){if(Math.random()<dt/14)fishJump(null);return}fishT+=dt/1.05;const e=Math.min(1,fishT),p=fishA.clone().lerp(fishB,e);p.y=-.4+Math.sin(Math.PI*e)*1.7;fish.position.copy(p);
  const dir=fishB.clone().sub(fishA).normalize().multiplyScalar(2.8);dir.y=Math.cos(Math.PI*e)*Math.PI*1.7;fish.lookAt(p.clone().add(dir));fish.userData.t.rotation.y=Math.sin(gTime.value*28)*.45;
  if(fishT>=1){fishT=-1;fish.visible=false;splashAt(fishB,.5)}}
+/* ================= коллекции: ракушки, рыбки, бутылки, достижения ================= */
+const SHELLS=[{n:'Гребешок',w:30},{n:'Каури',w:25},{n:'Витая раковина',w:20},{n:'Морская звезда',w:14},{n:'Наутилус',w:8},{n:'Жемчужина',w:3}];
+const FISH=[{n:'Рыба-клоун',c:0xff7a2a,w:30},{n:'Жёлтый хирург',c:0xffd23a,w:26},{n:'Голубой танг',c:0x3f8cff,w:22},{n:'Розовый губан',c:0xff5a9a,w:16},{n:'Золотая рыбка',c:0xffc400,w:6,gold:1}];
+const pickW=L=>{let r=Math.random()*L.reduce((s,x)=>s+x.w,0);for(let i=0;i<L.length;i++){r-=L[i].w;if(r<=0)return i}return 0};
+S.col??={shell:[0,0,0,0,0,0],fish:[0,0,0,0,0],bottle:0,spl:0};S.ach??={};S.shells??=[0,1,2].map(()=>({a:Math.random()*TAU,r:13.3+Math.random()*1.1,k:pickW(SHELLS)}));S.shT??=Date.now()+8*60000;S.btT??=Date.now()+45000;
+function shellMesh(k){const g=new THREE.Group(),M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.35,metalness:.05,...o});let m;
+ if(k===0){m=new THREE.Mesh(new THREE.SphereGeometry(.2,14,6,0,Math.PI).scale(1,1,.3).rotateX(-Math.PI/2),M(0xff9f8a));for(let i=0;i<7;i++){const r=new THREE.Mesh(new THREE.BoxGeometry(.016,.02,.2),M(0xe8604f));r.position.set(0,.05,0);r.rotation.y=(i-3)*.33;r.translateZ(.09);g.add(r)}}
+ else if(k===1)m=new THREE.Mesh(new THREE.SphereGeometry(.12,16,10).scale(1,.62,1.45),M(0x9a5a2e,{roughness:.12}));
+ else if(k===2){m=new THREE.Mesh(new THREE.ConeGeometry(.1,.34,12,6).rotateZ(Math.PI/2),M(0xf2dcb4));m.geometry.translate(0,.07,0)}
+ else if(k===3){const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i/10*TAU,r=i%2?.07:.2;s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}m=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.04,bevelEnabled:true,bevelSize:.02,bevelThickness:.02}).rotateX(-Math.PI/2),M(0xff7a2e,{roughness:.8}))}
+ else if(k===4){m=new THREE.Mesh(new THREE.TorusGeometry(.11,.08,10,20,Math.PI*1.7).scale(1,1,.6).rotateX(Math.PI/2),M(0xfff4e6));m.position.y=.07;const st=new THREE.Mesh(new THREE.TorusGeometry(.11,.083,6,20,Math.PI*.9).scale(1,1,.62).rotateX(Math.PI/2),M(0xc0562e));st.position.y=.07;g.add(st)}
+ else{m=new THREE.Mesh(new THREE.SphereGeometry(.2,14,6,0,TAU,0,Math.PI/2).scale(1,.25,1.1),M(0x8d8a94,{roughness:.6}));const p=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),M(0xfffaf2,{roughness:.08,metalness:.4,emissive:0x443c40}));p.position.y=.08;g.add(p)}
+ g.add(m);g.traverse(x=>{if(x.isMesh)x.castShadow=true});const px=new THREE.Mesh(new THREE.SphereGeometry(.55,8,6),new THREE.MeshBasicMaterial());px.visible=false;g.add(px);g.userData.px=px;return g}
+const beachY=r=>r<13.9?lerp(.06,-.04,(r-12.9)):lerp(-.04,-.38,(r-13.9)/1.1);
+let shellObjs=[];
+function placeShells(){shellObjs.forEach(o=>o.removeFromParent());shellObjs=S.shells.map((s,i)=>{const g=shellMesh(s.k);g.position.set(Math.cos(s.a)*s.r,beachY(s.r)+.02,Math.sin(s.a)*s.r);g.rotation.y=s.a*7;g.userData.px.userData.shell=i;scene.add(g);return g})}
+placeShells();
+function takeShell(i){const s=S.shells[i];if(!s)return;const first=!S.col.shell[s.k];S.col.shell[s.k]++;S.shells.splice(i,1);const g=shellObjs[i];flyObj(g);placeShells();
+ for(let k=0;k<14;k++)fxa.emit(g.position.clone().setY(.2),rv(2.4).setY(1+Math.random()*1.5),0xfff0c8,.09,.7,-3);sfx.pop();if(first)sfx.chime();
+ toast(`${first?'Новая ракушка! ':''}${SHELLS[s.k].n} · в коллекции ${S.col.shell.filter(Boolean).length}/6`);save();checkAch()}
+// рыбки: тип выбирается при прыжке, поймать — нажать на рыбку в воздухе
+const fishPx=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial());fishPx.visible=false;fishPx.userData.fish=true;fish.add(fishPx);
+function catchFish(){if(fishT<0)return;const sp=fish.userData.sp,f=FISH[sp],first=!S.col.fish[sp];S.col.fish[sp]++;const p=fish.position.clone();fishT=-1;fish.visible=false;
+ for(let k=0;k<26;k++)fxa.emit(p,rv(4),f.gold?0xffe070:0xe8fbff,.12,.9,-2);splashAt(p.clone().setY(0),.6);sfx.chime();
+ toast(`${first?'Новая рыбка! ':''}${f.n} поймана и отпущена · видов ${S.col.fish.filter(Boolean).length}/5`);save();checkAch()}
+// бутылка с письмом
+const LETTERS=['Манго родом из Индии и Мьянмы: его выращивают больше 4000 лет.','Кокос может проплыть по океану тысячи километров и всё равно прорасти на новом берегу.','Мандарины назвали по цвету одежды китайских чиновников — мандаринов.','Апельсин — гибрид помело и мандарина, его в природе не было.','Одно манговое дерево может жить и плодоносить больше 300 лет.','Кокосовая пальма даёт до 75 орехов в год.','Цветки цитрусов пахнут так сильно, что из них делают духи — нероли.','Манго, кешью и фисташка — родственники из одного семейства.','Кокосовая вода стерильна, пока орех не вскрыт.','Листья у молодого манго бывают красными и даже фиолетовыми, а потом зеленеют.'];
+const bottle=(()=>{const g=new THREE.Group(),gl=new THREE.MeshStandardMaterial({color:0x8fe0b8,roughness:.05,metalness:.1,transparent:true,opacity:.55});
+ const b=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.6,14),gl),n=new THREE.Mesh(new THREE.CylinderGeometry(.07,.15,.22,12),gl),c=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.1,8),new THREE.MeshStandardMaterial({color:0xa0703e}));
+ const pa=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.42,10),new THREE.MeshStandardMaterial({color:0xfff1cf,roughness:.9}));n.position.y=.41;c.position.y=.55;g.add(b,n,c,pa);g.rotation.z=Math.PI/2;
+ const px=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,6),new THREE.MeshBasicMaterial());px.visible=false;px.userData.bottle=true;g.add(px);const w=new THREE.Group();w.add(g);w.visible=false;w.userData.px=px;scene.add(w);return w})();
+let btl=null;
+function updateBeach(dt){const T=Date.now(),t=gTime.value;
+ if(T>S.shT){S.shT=T+(10+Math.random()*8)*60000;if(S.shells.length<5){S.shells.push({a:Math.random()*TAU,r:13.3+Math.random()*1.1,k:pickW(SHELLS)});placeShells();save()}}
+ shellObjs.forEach((g,i)=>{if(Math.random()<dt*.25)fxa.emit(g.position.clone().add(new V3(0,.18,0)),new V3(0,.2,0),0xffffff,.16,.5,0)});
+ if(!btl&&T>S.btT){const a=Math.random()*TAU;btl={a,r:20+Math.random()*5,life:150};bottle.visible=true;S.btT=T+(8+Math.random()*8)*60000;save()}
+ if(btl){btl.life-=dt;btl.a+=dt*.012;const x=Math.cos(btl.a)*btl.r,z=Math.sin(btl.a)*btl.r;bottle.position.set(x,-.25+Math.sin(t*1.3)*.08,z);bottle.rotation.set(Math.sin(t*1.1)*.15,btl.a*3,Math.sin(t*.9)*.1);
+  if(Math.random()<dt*.6)fxa.emit(bottle.position.clone().add(new V3(0,.4,0)),new V3(0,.3,0),0xfff6d0,.18,.7,0);
+  if(btl.life<0){btl=null;bottle.visible=false}}}
+function openBottle(){if(!btl)return;const p=bottle.position.clone();btl=null;bottle.visible=false;splashAt(p.clone().setY(0),.5);S.col.bottle++;sfx.peel();
+ const op=KINDS.filter(k=>S.open[k]),seed=Math.random()<.35,k=op[Math.floor(Math.random()*op.length)];let gift;if(seed){S.seeds[k]++;gift=`В бутылке нашлось семечко: ${INFO[k].name.toLowerCase()} +1.`}else{S.fert+=2;gift='К письму привязаны 2 мешка удобрения.'}
+ save();renderBar(true,seed?k:'fert');panelSig='';modal({ico:seed?k:'fert',title:'Письмо в бутылке',text:`«${LETTERS[S.col.bottle%LETTERS.length]}» ${gift}`,btns:[{label:'Здорово!'}]});checkAch()}
+// достижения
+const ACH=[{id:'sh1',n:'Первая ракушка',v:()=>S.col.shell.reduce((a,b)=>a+b,0),g:1,r:1},{id:'sh6',n:'Все виды ракушек',v:()=>S.col.shell.filter(Boolean).length,g:6,r:5},
+ {id:'f3',n:'Рыбак: поймай 3 рыбки',v:()=>S.col.fish.reduce((a,b)=>a+b,0),g:3,r:2},{id:'f5',n:'Все виды рыбок',v:()=>S.col.fish.filter(Boolean).length,g:5,r:5},
+ {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},
+ {id:'p3',n:'Сад из 3 деревьев',v:()=>S.plots.filter(Boolean).length,g:3,r:2},{id:'p7',n:'Все 7 грядок заняты',v:()=>S.plots.filter(Boolean).length,g:7,r:4},
+ {id:'e5',n:'Гурман: съешь 5 фруктов',v:()=>KINDS.reduce((a,k)=>a+S.eaten[k],0),g:5,r:3},{id:'e4',n:'Попробуй все 4 фрукта',v:()=>KINDS.filter(k=>S.eaten[k]).length,g:4,r:5}];
+function checkAch(){for(const a of ACH)if(!S.ach[a.id]&&a.v()>=a.g){S.ach[a.id]=1;S.fert+=a.r;save();sfx.chime();renderBar(true,'fert');panelSig='';toast(`Достижение: ${a.n} · +${a.r} ${plural(a.r)} удобрения`)}}
+setTimeout(()=>{if(S.started)checkAch()},5000);
+function openCollection(){const sh=S.col.shell,fi=S.col.fish;
+ modal({title:'Коллекция',text:`Ракушки ${sh.filter(Boolean).length}/6 · рыбки ${fi.filter(Boolean).length}/5 · бутылок ${S.col.bottle} · достижений ${ACH.filter(a=>S.ach[a.id]).length}/${ACH.length}`,
+  list:[...SHELLS.map((s,i)=>sh[i]?`🐚 ${s.n} ×${sh[i]}`:'🐚 ??? — ищи на пляже'),...FISH.map((f,i)=>fi[i]?`🐟 ${f.n} ×${fi[i]}`:'🐟 ??? — лови в прыжке'),
+   ...ACH.map(a=>S.ach[a.id]?`✅ ${a.n}`:`⬜ ${a.n} · ${Math.min(a.g,a.v())}/${a.g} · +${a.r}`)],btns:[{label:'Закрыть'}]})}
 
 
 /* ================= логика сада ================= */
 let mode='garden',sel=-1,hover=-1,lastInteract=0,focusGoal=null;
 const gAnims=[];
-function plant(i,k){if(S.seeds[k]<=0||S.plots[i])return;S.seeds[k]--;S.plots[i]={k,at:now(),g:0,t:now(),wet:now()+WET,food:now()+FOOD,love:0,sl:[],seed:(Math.random()*1e9)|0};syncPlot(i);plots[i].plantT=0;
+function plant(i,k){if(S.seeds[k]<=0||S.plots[i])return;S.seeds[k]--;setTimeout(checkAch,900);S.plots[i]={k,at:now(),g:0,t:now(),wet:now()+WET,food:now()+FOOD,love:0,sl:[],seed:(Math.random()*1e9)|0};syncPlot(i);plots[i].plantT=0;
  sfx.plant();save();renderAll();toast(`${INFO[k].name}: посажено. Первый урожай — через 7 дней`)}
 function waterPlot(i,quiet){const pl=S.plots[i];if(!pl)return;const o=plots[i];o.waterT=2.2;if(!o.can){o.can=makeCan();scene.add(o.can)}
  commit(pl);const dry=now()>pl.wet;pl.wet=now()+WET;panelSig='';if(dry){pl.love++;if(!quiet)toast(`Забота +1 · всего ${pl.love}`)}else if(!quiet)toast('Земля уже влажная — дереву хорошо');save()}
@@ -737,7 +791,7 @@ function updateGarden(dt){const t=gTime.value;
   if(need){o.bub.material.map=ICON[need];o.bub.userData.need=need;o.bub.position.set(0,o.proxy.scale.y+.8+Math.sin(t*2.4+i)*.12,0);o.bub.scale.setScalar(.95*(1+.08*Math.sin(t*5+i))*camK())}
  });
  {const b=booth.userData.bub;b.visible=S.booth>0;b.position.set(0,2.75+Math.sin(t*2)*.1,.3);b.scale.setScalar(.85*camK());booth.userData.sk.forEach((m,k)=>m.visible=k<S.booth)}
- updateFish(dt);
+ updateFish(dt);updateBeach(dt);
  // бабочки
  for(const b of flies){const s=t*.22*(1+b.i*.12)+b.i*2.1,f=q=>new V3(Math.cos(q)*(5+3*Math.sin(q*.7+b.i))+Math.sin(q*2.3)*1.2,1.3+Math.sin(q*3)*.5+b.i*.18,Math.sin(q*1.3)*(6+2*Math.cos(q*.5)));
   const p=f(s);b.g.position.copy(p);b.g.lookAt(f(s+.02));const fl=Math.sin(t*20+b.i)*.9;b.l.rotation.z=fl;b.r.rotation.z=-fl;b.g.scale.setScalar(.4+dayK*.8);b.g.visible=dayK>.15}
@@ -771,7 +825,7 @@ function startEat(k){if(S.basket[k]<=0)return;S.basket[k]--;save();audio();mode=
 function exitEat(){if(eater){eater.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});eater.root.removeFromParent();eater=null}eAnims.length=0;
  mode='garden';$('eat').classList.add('hide');['top','bar'].forEach(id=>$(id).classList.remove('hide'));controls.enabled=true;eatCtl.enabled=false;bloom.strength=.5;bloom.threshold=.88;rpass.scene=scene;rpass.camera=camera;renderAll()}
 function started(){if(!eater.started){eater.started=true;eatHUD(null,null,null,eater.acts())}}
-function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;S.fert+=3;text+=' За съеденный фрукт — +3 мешка удобрения.';save();sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
+function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;S.fert+=3;text+=' За съеденный фрукт — +3 мешка удобрения.';save();setTimeout(checkAch,1800);sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
  const btns=[];if(S.seeds[kind]>0)btns.push({label:'Посадить',fn:()=>{exitEat();openPlantSpot(kind)}});
  if(S.basket[kind]>0)btns.push({label:`Ещё ${INFO[kind].acc} (${S.basket[kind]})`,cls:'ghost',fn:()=>{exitEat();startEat(kind)}});
  btns.push({label:'В сад',cls:btns.length?'ghost':'',fn:exitEat});modal({ico:kind,title,text,btns})}
@@ -986,13 +1040,15 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
 $('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
-$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
+$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
 $('bSound').textContent=S.sound?'Звук':'Без звука';
+$('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').textContent='🐚';
 
 /* ================= ввод ================= */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function castAt(e,cam,list){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(list,false)[0]}
 function gardenHit(e){
+ {const L=shellObjs.map(g=>g.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};return{shell:u.shell}}}
  const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(booth.userData.bub.visible)bs.push(booth.userData.bub);
  const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.booth?{booth:true}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
@@ -1004,7 +1060,7 @@ canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e
  const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){$('bWaterAll').click();return}
- if(h.booth){openBooth();return}
+ if(h.booth){openBooth();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
  if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
 canvas.addEventListener('pointermove',e=>{if(mode!=='garden'||e.pointerType!=='mouse'||down)return;const h=gardenHit(e);hover=h&&h.plot!=null?h.plot:-1;canvas.style.cursor=h?'pointer':'grab'});
@@ -1039,7 +1095,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
