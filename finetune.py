@@ -31,7 +31,7 @@ from crossling import cross_pair
 from translate_data import load_all as load_tr, sample as sample_tr
 from tokenizer import BPETokenizer, SEP, EOD, PAD
 
-torch.set_num_threads(4)
+torch.set_num_threads(int(os.environ.get("THREADS", 4)))
 torch.manual_seed(0)
 random.seed(0)
 tok = BPETokenizer.load("data/tokenizer.json")

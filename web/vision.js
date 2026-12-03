@@ -1,0 +1,208 @@
+// ======================= Зрение Аида (повторяет vision.py) =======================
+// Маленькая свёрточная сеть, обученная с нуля на 70 тысячах картинок 32×32 (CIFAR-100 + CIFAR-10).
+// Веса int8, BatchNorm и нормировка входа уже влиты в свёртки (см. export_vision.py).
+
+// названия 110 категорий в порядке классов: [русский, қазақша, English]
+const SEEN = [
+  ["яблоко", "алма", "an apple"], ["аквариумная рыбка", "аквариум балығы", "an aquarium fish"], ["малыш", "нәресте", "a baby"],
+  ["медведь", "аю", "a bear"], ["бобр", "құндыз", "a beaver"], ["кровать", "төсек", "a bed"], ["пчела", "ара", "a bee"],
+  ["жук", "қоңыз", "a beetle"], ["велосипед", "велосипед", "a bicycle"], ["бутылка", "бөтелке", "a bottle"],
+  ["миска", "тостаған", "a bowl"], ["мальчик", "ұл бала", "a boy"], ["мост", "көпір", "a bridge"], ["автобус", "автобус", "a bus"],
+  ["бабочка", "көбелек", "a butterfly"], ["верблюд", "түйе", "a camel"], ["банка", "банка", "a can"], ["замок", "қамал", "a castle"],
+  ["гусеница", "жұлдызқұрт", "a caterpillar"], ["корова", "сиыр", "a cow"], ["стул", "орындық", "a chair"],
+  ["шимпанзе", "шимпанзе", "a chimpanzee"], ["часы", "сағат", "a clock"], ["облака", "бұлт", "clouds"],
+  ["таракан", "тарақан", "a cockroach"], ["диван", "диван", "a couch"], ["краб", "краб", "a crab"],
+  ["крокодил", "қолтырауын", "a crocodile"], ["чашка", "кесе", "a cup"], ["динозавр", "динозавр", "a dinosaur"],
+  ["дельфин", "дельфин", "a dolphin"], ["слон", "піл", "an elephant"], ["камбала", "камбала", "a flatfish"], ["лес", "орман", "a forest"],
+  ["лиса", "түлкі", "a fox"], ["девочка", "қыз бала", "a girl"], ["хомяк", "атжалман", "a hamster"], ["дом", "үй", "a house"],
+  ["кенгуру", "кенгуру", "a kangaroo"], ["клавиатура", "пернетақта", "a keyboard"], ["лампа", "шам", "a lamp"],
+  ["газонокосилка", "шөп шапқыш", "a lawn mower"], ["леопард", "леопард", "a leopard"], ["лев", "арыстан", "a lion"],
+  ["ящерица", "кесіртке", "a lizard"], ["омар", "омар", "a lobster"], ["мужчина", "ер адам", "a man"], ["клён", "үйеңкі", "a maple tree"],
+  ["мотоцикл", "мотоцикл", "a motorcycle"], ["гора", "тау", "a mountain"], ["мышь", "тышқан", "a mouse"],
+  ["гриб", "саңырауқұлақ", "a mushroom"], ["дуб", "емен", "an oak tree"], ["апельсин", "апельсин", "an orange"],
+  ["орхидея", "орхидея", "an orchid"], ["выдра", "кәмшат", "an otter"], ["пальма", "пальма", "a palm tree"], ["груша", "алмұрт", "a pear"],
+  ["пикап", "пикап", "a pickup truck"], ["сосна", "қарағай", "a pine tree"], ["равнина", "жазық дала", "a plain"],
+  ["тарелка", "тәрелке", "a plate"], ["мак", "көкнәр", "a poppy"], ["дикобраз", "жайра", "a porcupine"], ["опоссум", "опоссум", "a possum"],
+  ["кролик", "қоян", "a rabbit"], ["енот", "енот", "a raccoon"], ["скат", "скат", "a ray"], ["дорога", "жол", "a road"],
+  ["ракета", "зымыран", "a rocket"], ["роза", "раушан", "a rose"], ["море", "теңіз", "the sea"], ["тюлень", "итбалық", "a seal"],
+  ["акула", "акула", "a shark"], ["землеройка", "жертесер", "a shrew"], ["скунс", "скунс", "a skunk"],
+  ["небоскрёб", "зәулім ғимарат", "a skyscraper"], ["улитка", "ұлу", "a snail"], ["змея", "жылан", "a snake"], ["паук", "өрмекші", "a spider"],
+  ["белка", "тиін", "a squirrel"], ["трамвай", "трамвай", "a tram"], ["подсолнух", "күнбағыс", "a sunflower"],
+  ["сладкий перец", "тәтті бұрыш", "a sweet pepper"], ["стол", "үстел", "a table"], ["танк", "танк", "a tank"],
+  ["телефон", "телефон", "a telephone"], ["телевизор", "теледидар", "a TV"], ["тигр", "жолбарыс", "a tiger"],
+  ["трактор", "трактор", "a tractor"], ["поезд", "пойыз", "a train"], ["форель", "форель", "a trout"], ["тюльпан", "қызғалдақ", "a tulip"],
+  ["черепаха", "тасбақа", "a turtle"], ["шкаф", "шкаф", "a wardrobe"], ["кит", "кит", "a whale"], ["ива", "тал", "a willow tree"],
+  ["волк", "қасқыр", "a wolf"], ["женщина", "әйел", "a woman"], ["червяк", "құрт", "a worm"],
+  ["самолёт", "ұшақ", "an airplane"], ["машина", "көлік", "a car"], ["птица", "құс", "a bird"], ["кошка", "мысық", "a cat"],
+  ["олень", "бұғы", "a deer"], ["собака", "ит", "a dog"], ["лягушка", "бақа", "a frog"], ["лошадь", "жылқы", "a horse"],
+  ["корабль", "кеме", "a ship"], ["грузовик", "жүк көлігі", "a truck"],
+];
+const VLI = { ru: 0, kk: 1, en: 2 };
+
+class Vision {
+  constructor(j) {
+    this.ops = j.ops; this.scales = j.scales; this.biases = j.biases;
+    const raw = Uint8Array.fromBase64 ? Uint8Array.fromBase64(j.w) : Uint8Array.from(atob(j.w), c => c.charCodeAt(0));
+    const q = new Int8Array(raw.buffer); this.W = []; let off = 0;
+    // веса каждого слоя сразу переводим во float32: сеть маленькая (2 млн чисел), так быстрее считать
+    for (let l = 0; l < j.scales.length; l++) {
+      const s = j.scales[l], co = s.length, per = this.sizeOf(l) / co, w = new Float32Array(co * per);
+      for (let o = 0; o < co; o++) for (let i = 0; i < per; i++) w[o * per + i] = q[off + o * per + i] * s[o];
+      off += co * per; this.W.push(w);
+    }
+  }
+  sizeOf(l) {
+    for (const op of this.ops) {
+      if (op[0] === "conv" && op[1] === l) return op[2] * op[3] * 9;
+      if (op[0] === "res" && (op[1] === l || op[2] === l)) return op[3] * op[3] * 9;
+      if (op[0] === "fc" && op[1] === l) return op[2] * op[3];
+    }
+  }
+  // свёртка 3×3 с отступом 1 + ReLU; x: [cin][h][w]
+  conv(x, cin, h, w, l, cout) {
+    const W = this.W[l], B = this.biases[l], y = new Float32Array(cout * h * w), hw = h * w;
+    for (let o = 0; o < cout; o++) {
+      const yo = y.subarray(o * hw, (o + 1) * hw); yo.fill(B[o]);
+      for (let c = 0; c < cin; c++) {
+        const xc = x.subarray(c * hw, (c + 1) * hw), k = (o * cin + c) * 9;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const wv = W[k + (dy + 1) * 3 + dx + 1]; if (wv === 0) continue;
+          const y0 = Math.max(0, -dy), y1 = Math.min(h, h - dy), x0 = Math.max(0, -dx), x1 = Math.min(w, w - dx);
+          for (let i = y0; i < y1; i++) {
+            const yr = i * w, xr = (i + dy) * w + dx;
+            for (let j2 = x0; j2 < x1; j2++) yo[yr + j2] += wv * xc[xr + j2];
+          }
+        }
+      }
+      for (let i = 0; i < hw; i++) if (yo[i] < 0) yo[i] = 0;
+    }
+    return y;
+  }
+  pool(x, c, h, w) {
+    const h2 = h >> 1, w2 = w >> 1, y = new Float32Array(c * h2 * w2);
+    for (let k = 0; k < c; k++) for (let i = 0; i < h2; i++) for (let j = 0; j < w2; j++) {
+      const a = k * h * w + 2 * i * w + 2 * j;
+      y[k * h2 * w2 + i * w2 + j] = Math.max(x[a], x[a + 1], x[a + w], x[a + w + 1]);
+    }
+    return y;
+  }
+  // rgb: Float32Array [3][32][32] со значениями 0..255 → логиты 110 категорий
+  forward(rgb) {
+    let x = rgb, c = 3, h = 32, w = 32;
+    for (const op of this.ops) {
+      if (op[0] === "conv") { x = this.conv(x, c, h, w, op[1], op[3]); c = op[3]; }
+      else if (op[0] === "res") { const a = this.conv(x, c, h, w, op[1], c), b = this.conv(a, c, h, w, op[2], c); for (let i = 0; i < x.length; i++) b[i] += x[i]; x = b; }
+      else if (op[0] === "pool") { x = this.pool(x, c, h, w); h >>= 1; w >>= 1; }
+      else if (op[0] === "gmax") { const y = new Float32Array(c); for (let k = 0; k < c; k++) { let m = -Infinity; for (let i = 0; i < h * w; i++) m = Math.max(m, x[k * h * w + i]); y[k] = m; } x = y; }
+      else if (op[0] === "fc") {
+        const W = this.W[op[1]], B = this.biases[op[1]], y = new Float32Array(op[3]);
+        for (let o = 0; o < op[3]; o++) { let s = B[o]; for (let i = 0; i < op[2]; i++) s += W[o * op[2] + i] * x[i]; y[o] = s; }
+        x = y;
+      }
+    }
+    return x;
+  }
+}
+
+// картинка → несколько вырезов 32×32 (весь кадр, центр, отражения): ответ по ним усредняем
+function visionCrops(img) {
+  const S = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+  const out = [];
+  for (const frac of [1, 0.8, 0.6]) {
+    const s = S * frac, sx = (W0 - s) / 2, sy = (H0 - s) / 2;
+    // уменьшаем ступенями по 2 раза: так мелкие детали не превращаются в шум
+    let src = img, sw = s, sxx = sx, syy = sy, size = s;
+    while (size / 2 > 32) {
+      const cv = document.createElement("canvas"); size = Math.round(size / 2); cv.width = cv.height = size;
+      const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sxx, syy, sw, sw, 0, 0, size, size);
+      src = cv; sxx = syy = 0; sw = size;
+    }
+    const cv = document.createElement("canvas"); cv.width = cv.height = 32;
+    const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sxx, syy, sw, sw, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data;
+    for (const flip of [false, true]) {
+      const x = new Float32Array(3 * 1024);
+      for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) {
+        const p = (i * 32 + (flip ? 31 - j : j)) * 4;
+        for (let c = 0; c < 3; c++) x[c * 1024 + i * 32 + j] = d[p + c];
+      }
+      out.push({ x, w: frac === 1 ? 1.5 : frac === 0.8 ? 1 : 0.7 });
+    }
+  }
+  return out;
+}
+
+// ---------- цвета (без обучения: просто считаем пиксели) ----------
+const COLORS = {
+  black: ["чёрный", "қара", "black"], white: ["белый", "ақ", "white"], grey: ["серый", "сұр", "grey"], red: ["красный", "қызыл", "red"],
+  orange: ["оранжевый", "қызғылт сары", "orange"], yellow: ["жёлтый", "сары", "yellow"], green: ["зелёный", "жасыл", "green"],
+  lightblue: ["голубой", "көгілдір", "light blue"], blue: ["синий", "көк", "blue"], purple: ["фиолетовый", "күлгін", "purple"],
+  pink: ["розовый", "қызғылт", "pink"], brown: ["коричневый", "қоңыр", "brown"],
+};
+function colorName(r, g, b) {
+  const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255, v = mx, s = mx ? (mx - mn) / mx : 0;
+  if (v < 0.18) return "black";
+  if (s < 0.16) return v > 0.82 ? "white" : v < 0.3 ? "black" : "grey";
+  let hdeg;
+  const d = (mx - mn) * 255;
+  if (mx * 255 === r) hdeg = 60 * (((g - b) / d) % 6); else if (mx * 255 === g) hdeg = 60 * ((b - r) / d + 2); else hdeg = 60 * ((r - g) / d + 4);
+  if (hdeg < 0) hdeg += 360;
+  if (hdeg >= 12 && hdeg < 45 && v < 0.62) return "brown";
+  if (hdeg < 12 || hdeg >= 345) return s < 0.45 && v > 0.7 ? "pink" : "red";
+  if (hdeg < 42) return "orange";
+  if (hdeg < 68) return v < 0.5 ? "brown" : "yellow";
+  if (hdeg < 165) return "green";
+  if (hdeg < 200) return "lightblue";
+  if (hdeg < 255) return "blue";
+  if (hdeg < 295) return "purple";
+  return "pink";
+}
+function mainColors(img) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 48;
+  const g = cv.getContext("2d"); g.drawImage(img, 0, 0, 48, 48);
+  const d = g.getImageData(0, 0, 48, 48).data, cnt = {};
+  for (let p = 0; p < d.length; p += 4) { const k = colorName(d[p], d[p + 1], d[p + 2]); cnt[k] = (cnt[k] || 0) + 1; }
+  const tot = d.length / 4;
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1]).filter(([, n], i) => i === 0 || n / tot > 0.14).slice(0, 3).map(([k]) => k);
+}
+
+async function lookAt(vision, img) {
+  const crops = visionCrops(img), acc = new Float32Array(SEEN.length); let wsum = 0;
+  for (const { x, w } of crops) {
+    const lg = vision.forward(x), m = Math.max(...lg); let z = 0;
+    const p = lg.map(v => Math.exp(v - m)); for (const v of p) z += v;
+    for (let i = 0; i < p.length; i++) acc[i] += w * p[i] / z;
+    wsum += w; await new Promise(r => setTimeout(r, 0));   // не замораживаем страницу
+  }
+  const probs = [...acc].map((p, i) => [i, p / wsum]).sort((a, b) => b[1] - a[1]);
+  return { top: probs.slice(0, 3), colors: mainColors(img) };
+}
+
+function listJoin(xs, lang) {
+  const and = { ru: " и ", kk: " және ", en: " and " }[lang], or = { ru: " или ", kk: " немесе ", en: " or " }[lang];
+  return { and: xs.length > 1 ? xs.slice(0, -1).join(", ") + and + xs[xs.length - 1] : xs[0], or: xs.length > 1 ? xs.slice(0, -1).join(", ") + or + xs[xs.length - 1] : xs[0] };
+}
+// ответ про картинку на нужном языке
+function describeSeen(res, lang) {
+  const k = VLI[lang] ?? 0, name = i => SEEN[i][k];
+  const [[i0, p0], ...rest] = res.top, pct = Math.round(p0 * 100);
+  const others = rest.filter(([, p]) => p > 0.06).map(([i]) => name(i));
+  const cols = listJoin(res.colors.map(c => COLORS[c][k]), lang).and;
+  if (lang === "kk") {
+    let t = p0 < 0.25 ? `Нақты айта алмаймын, бірақ бұл ${listJoin([name(i0), ...others], "kk").or} болуы мүмкін.`
+                      : `Суретте ${name(i0)} сияқты (сенімділік ${pct}%).` + (others.length ? ` Сондай-ақ ${listJoin(others, "kk").or} болуы мүмкін.` : "");
+    return t + ` Негізгі түстері: ${cols}.`;
+  }
+  if (lang === "en") {
+    const cap = s => s[0].toUpperCase() + s.slice(1);
+    let t = p0 < 0.25 ? `I'm not sure, but this might be ${listJoin([name(i0), ...others], "en").or}.`
+                      : `This looks like ${name(i0)} (${pct}% sure).` + (others.length ? ` It could also be ${listJoin(others, "en").or}.` : "");
+    return t + ` Main colours: ${cols}.`;
+  }
+  let t = p0 < 0.25 ? `Точно не скажу, но, может быть, это ${listJoin([name(i0), ...others], "ru").or}.`
+                    : `Похоже, на картинке ${name(i0)} (уверенность ${pct}%).` + (others.length ? ` Ещё может быть ${listJoin(others, "ru").or}.` : "");
+  return t + ` Основные цвета: ${cols}.`;
+}
+
+if (typeof module !== "undefined") module.exports = { Vision, SEEN, describeSeen, colorName };

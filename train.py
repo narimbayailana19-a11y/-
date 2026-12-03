@@ -17,7 +17,7 @@ from model import GPT, Config
 from tokenizer import BPETokenizer, SEP, EOD, PAD, UNK, TXT
 
 torch.manual_seed(42)
-torch.set_num_threads(4)
+torch.set_num_threads(int(os.environ.get("THREADS", 4)))
 
 STEPS = int(sys.argv[1]) if len(sys.argv) > 1 else 11000
 BATCH = int(os.environ.get("BATCH", 64))
