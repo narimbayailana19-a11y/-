@@ -83,6 +83,7 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 .toast{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 14px;border-radius:99px;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out;white-space:nowrap}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
 @keyframes tin{from{opacity:0;transform:translateY(10px) scale(.9)}}
+#skim{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:10px 14px;z-index:6;max-width:calc(100vw - 24px);width:max-content}#skim.on{display:flex}#skim b{font-size:20px;white-space:nowrap}#skim small{color:var(--mut);font-size:13px;line-height:1.3;max-width:340px}
 #modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,20,.35);z-index:20;padding:16px}
 #modal.on{display:flex}
 #mbox{max-width:420px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:24px;text-align:center;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
@@ -660,7 +661,7 @@ let wdrag=null;
 function dragSnd(){if(!AC)return null;const s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=600;f.Q.value=.9;const g=AC.createGain();g.gain.value=0;s.connect(f).connect(g).connect(wbus);s.start();return{s,f,g}}
 function dragEnd(){if(!wdrag)return;if(wdrag.snd){const T=AC.currentTime;wdrag.snd.g.gain.setTargetAtTime(0,T,.06);wdrag.snd.s.stop(T+.4)}wdrag=null;controls.enabled=mode==='garden'}
 let wpend=null;
-canvas.addEventListener('pointerdown',e=>{clearTimeout(wpend?.id);wpend=null;if(wdrag){dragEnd();return}if(mode!=='garden'||!e.isPrimary||gardenHit(e))return;const h=castAt(e,camera,[ground,beach,water]);
+canvas.addEventListener('pointerdown',e=>{clearTimeout(wpend?.id);wpend=null;if(wdrag){dragEnd();return}if(skim||mode!=='garden'||!e.isPrimary||gardenHit(e))return;const h=castAt(e,camera,[ground,beach,water]);
  if(h&&h.object===water)wpend={x:e.clientX,y:e.clientY,id:setTimeout(()=>{wpend=null;controls.enabled=false;wdrag={p:h.point.clone(),t:performance.now(),snd:dragSnd()};wDrop(h.point.x,h.point.z,.12,.5);sfx.plink(1.2);
   for(let i=0;i<6;i++)fxa.emit(h.point.clone().setY(-.2),new V3((Math.random()-.5),.3,(Math.random()-.5)),0xe8fbff,.09,.8,0,1)},260)}});
 canvas.addEventListener('pointermove',e=>{if(wpend&&Math.hypot(e.clientX-wpend.x,e.clientY-wpend.y)>7){clearTimeout(wpend.id);wpend=null}});
@@ -727,10 +728,49 @@ function openBottle(){if(!btl)return;const p=bottle.position.clone();btl=null;bo
 // достижения
 const ACH=[{id:'sh1',n:'Первая ракушка',v:()=>S.col.shell.reduce((a,b)=>a+b,0),g:1,r:1},{id:'sh6',n:'Все виды ракушек',v:()=>S.col.shell.filter(Boolean).length,g:6,r:5},
  {id:'f3',n:'Рыбак: поймай 3 рыбки',v:()=>S.col.fish.reduce((a,b)=>a+b,0),g:3,r:2},{id:'f5',n:'Все виды рыбок',v:()=>S.col.fish.filter(Boolean).length,g:5,r:5},
- {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},
+ {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},{id:'sk5',n:'Блинчики: 5 отскоков',v:()=>S.col.skip||0,g:5,r:2},{id:'sk10',n:'Мастер блинчиков: 10 отскоков',v:()=>S.col.skip||0,g:10,r:5},
  {id:'p3',n:'Сад из 3 деревьев',v:()=>S.plots.filter(Boolean).length,g:3,r:2},{id:'p7',n:'Все 7 грядок заняты',v:()=>S.plots.filter(Boolean).length,g:7,r:4},
  {id:'e5',n:'Гурман: съешь 5 фруктов',v:()=>KINDS.reduce((a,k)=>a+S.eaten[k],0),g:5,r:3},{id:'e4',n:'Попробуй все 4 фрукта',v:()=>KINDS.filter(k=>S.eaten[k]).length,g:4,r:5}];
 function checkAch(){for(const a of ACH)if(!S.ach[a.id]&&a.v()>=a.g){S.ach[a.id]=1;S.fert+=a.r;save();sfx.chime();renderBar(true,'fert');panelSig='';toast(`Достижение: ${a.n} · +${a.r} ${plural(a.r)} удобрения`)}}
+/* ================= блинчики: камешки по воде с пирса ================= */
+const PA=.2+.5/PLOTS*TAU,PD=new V3(Math.cos(PA),0,Math.sin(PA));
+const stoneGeo=new THREE.SphereGeometry(.13,12,8).scale(1,.32,.85),stoneMats=[0x8d8a84,0x6f7478,0xa59a8a,0x5e5a56].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.55}));
+const pile=new THREE.Group();pile.position.copy(PD).multiplyScalar(20.1).setY(.25);
+for(let i=0;i<9;i++){const s=new THREE.Mesh(stoneGeo,stoneMats[i%4]);const a=i*2.4,r=i<6?.18:.08;s.position.set(Math.cos(a)*r,.04+(i<6?0:.06),Math.sin(a)*r);s.rotation.set((hash(i)-.5)*.4,a,(hash(i+3)-.5)*.4);s.castShadow=true;pile.add(s)}
+{const px=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),new THREE.MeshBasicMaterial());px.visible=false;px.userData.skim=true;pile.add(px);pile.userData.px=px}scene.add(pile);
+const skimHud=document.createElement('div');skimHud.id='skim';skimHud.className='card';skimHud.innerHTML='<b id="skN">Блинчики</b><small id="skT"></small><button class="ghost sm" id="skX">Выйти</button>';document.body.appendChild(skimHud);
+const aimL=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,-.5),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}));aimL.visible=false;aimL.renderOrder=6;scene.add(aimL);
+let skim=null,stones=[];
+function skimText(t){$('skT').textContent=t??`Проведи пальцем вверх, к морю: длиннее свайп — сильнее бросок. Рекорд: ${S.col.skip||0}`}
+function startSkim(){if(skim)return;select(-1);focusGoal=null;skim={aim:null};controls.enabled=false;skimHud.classList.add('on');$('panel').classList.add('hide');$('bar').classList.add('hide');skimText();$('skN').textContent='Блинчики';
+ const P0=camera.position.clone(),T0=controls.target.clone(),P1=PD.clone().multiplyScalar(15.6).setY(3.8),T1=PD.clone().multiplyScalar(27).setY(-1.2);let t=0;
+ gAnims.push(dt=>{t+=dt/1.1;const e=ease(t);camera.position.lerpVectors(P0,P1,e);controls.target.lerpVectors(T0,T1,e);camera.lookAt(controls.target);return t<1});sfx.tick()}
+function endSkim(){if(!skim)return;skim=null;aimL.visible=false;skimHud.classList.remove('on');$('bar').classList.remove('hide');controls.enabled=true;lastInteract=performance.now();
+ const P0=camera.position.clone(),T0=controls.target.clone(),T1=new V3(0,1,0),P1=PD.clone().multiplyScalar(26*camK()).setY(14*camK());let t=0;gAnims.push(dt=>{t+=dt/1.1;const e=ease(t);camera.position.lerpVectors(P0,P1,e);controls.target.lerpVectors(T0,T1,e);camera.lookAt(controls.target);return t<1})}
+$('skX').onclick=e=>{e.stopPropagation();endSkim()};
+function skimVec(a,b){const f=new V3();camera.getWorldDirection(f);f.y=0;f.normalize();const r=new V3(-f.z,0,f.x);const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+ const d=r.multiplyScalar(dx).add(f.multiplyScalar(-dy));if(d.lengthSq()<1e-6)return null;d.normalize();return{d,pw:clamp(L/(Math.min(innerWidth,innerHeight)*.55)),ok:dy<-20&&L>35}}
+canvas.addEventListener('pointerdown',e=>{if(!skim||!e.isPrimary)return;skim.aim={x:e.clientX,y:e.clientY,t:performance.now()}});
+canvas.addEventListener('pointermove',e=>{if(!skim||!skim.aim)return;const v=skimVec(skim.aim,{x:e.clientX,y:e.clientY});if(!v||!v.ok){aimL.visible=false;return}
+ const o=PD.clone().multiplyScalar(21).setY(-.2);aimL.visible=true;aimL.position.copy(o);aimL.rotation.y=Math.atan2(-v.d.x,-v.d.z);aimL.scale.set(.18+v.pw*.12,1,2+v.pw*12);aimL.material.color.setHSL(.33-v.pw*.33*(v.pw>.85?1:.6),.9,.6)});
+addEventListener('pointerup',e=>{if(!skim||!skim.aim)return;const v=skimVec(skim.aim,{x:e.clientX,y:e.clientY}),qk=performance.now()-skim.aim.t;skim.aim=null;aimL.visible=false;if(v&&v.ok)throwStone(v.d,v.pw,qk)});
+function throwStone(d,pw,qk){const m=new THREE.Mesh(stoneGeo,stoneMats[Math.floor(Math.random()*4)]);m.castShadow=true;scene.add(m);
+ // сила по длине свайпа; слишком сильный бросок «зарывается», лучший — 75–90%
+ const sp=6+pw*14,flat=pw>.92?.4:.55+Math.random()*.35,p=PD.clone().multiplyScalar(20.8).setY(1.3);m.position.copy(p);
+ stones.push({m,v:d.clone().multiplyScalar(sp).setY(1.4+pw*.8),n:0,flat,spin:20+Math.random()*10});tone({f:300,f2:700,dur:.12,g:.06,type:'triangle'});nz({dur:.15,f:2000,q:.6,g:.07})}
+function updateStones(dt){for(let i=stones.length-1;i>=0;i--){const s=stones[i],m=s.m;s.v.y-=9.8*dt;m.position.addScaledVector(s.v,dt);m.rotation.y+=s.spin*dt;m.rotation.x=.15;
+ const r=Math.hypot(m.position.x,m.position.z);let end=false;
+ if(m.position.y<-.3&&s.v.y<0){const hs=Math.hypot(s.v.x,s.v.z);
+  if(r<15.2){end=true;sfx.plant()}
+  else if(hs>3&&Math.random()<s.flat+(s.n<2?.2:0)){s.n++;m.position.y=-.3;s.v.x*=.85;s.v.z*=.85;s.v.y=Math.max(.9,hs*.17);
+   if(!wDrop(m.position.x,m.position.z,.18,.45)){const q=waterU.uRip.value[ripI++%12];q.set(m.position.x,m.position.z,gTime.value,.45)}
+   for(let k=0;k<8;k++)fx.emit(m.position.clone().setY(-.25),new V3(s.v.x*.15+(Math.random()-.5),1+Math.random()*1.4,s.v.z*.15+(Math.random()-.5)),0xe8f8ff,.05,1.5,-9.8,0,land);
+   tone({f:500*Math.pow(1.09,s.n),f2:900*Math.pow(1.09,s.n),dur:.06,g:.12,out:wbus,a:.002});sfx.drip(0,.08);$('skN').textContent=`${s.n}!`}
+  else{end=true;splashAt(m.position.clone().setY(0),.45);
+   const best=S.col.skip||0,n=s.n;if(n>best){S.col.skip=n;save();if(n>=3)sfx.chime()}
+   skimText(n===0?'Бульк — камешек утонул сразу. Свайпни подлиннее, но не изо всех сил.':`${n} ${['отскок','отскока','отскоков'][n%10===1&&n%100!==11?0:[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?1:2]}${n>best?' — новый рекорд!':''} · рекорд ${S.col.skip}`);
+   $('skN').textContent=n?`${n} блинчик${n===1?'':n<5?'а':'ов'}`:'Бульк';checkAch()}}
+ if(end||m.position.y<-3){m.removeFromParent();stones.splice(i,1)}}}
 setTimeout(()=>{if(S.started)checkAch()},5000);
 function openCollection(){const sh=S.col.shell,fi=S.col.fish;
  modal({title:'Коллекция',text:`Ракушки ${sh.filter(Boolean).length}/6 · рыбки ${fi.filter(Boolean).length}/5 · бутылок ${S.col.bottle} · достижений ${ACH.filter(a=>S.ach[a.id]).length}/${ACH.length}`,
@@ -791,7 +831,7 @@ function updateGarden(dt){const t=gTime.value;
   if(need){o.bub.material.map=ICON[need];o.bub.userData.need=need;o.bub.position.set(0,o.proxy.scale.y+.8+Math.sin(t*2.4+i)*.12,0);o.bub.scale.setScalar(.95*(1+.08*Math.sin(t*5+i))*camK())}
  });
  {const b=booth.userData.bub;b.visible=S.booth>0;b.position.set(0,2.75+Math.sin(t*2)*.1,.3);b.scale.setScalar(.85*camK());booth.userData.sk.forEach((m,k)=>m.visible=k<S.booth)}
- updateFish(dt);updateBeach(dt);
+ updateFish(dt);updateBeach(dt);updateStones(dt);
  // бабочки
  for(const b of flies){const s=t*.22*(1+b.i*.12)+b.i*2.1,f=q=>new V3(Math.cos(q)*(5+3*Math.sin(q*.7+b.i))+Math.sin(q*2.3)*1.2,1.3+Math.sin(q*3)*.5+b.i*.18,Math.sin(q*1.3)*(6+2*Math.cos(q*.5)));
   const p=f(s);b.g.position.copy(p);b.g.lookAt(f(s+.02));const fl=Math.sin(t*20+b.i)*.9;b.l.rotation.z=fl;b.r.rotation.z=-fl;b.g.scale.setScalar(.4+dayK*.8);b.g.visible=dayK>.15}
@@ -1040,7 +1080,7 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
 $('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
-$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
+$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','На конце пирса лежат плоские камешки — нажми на них и пускай блинчики свайпом к морю. Самый дальний бросок — не изо всех сил.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
 $('bSound').textContent=S.sound?'Звук':'Без звука';
 $('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').textContent='🐚';
 
@@ -1048,7 +1088,7 @@ $('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').tex
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function castAt(e,cam,list){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(list,false)[0]}
 function gardenHit(e){
- {const L=shellObjs.map(g=>g.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};return{shell:u.shell}}}
+ {const L=shellObjs.map(g=>g.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);L.push(pile.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};if(u.skim)return{skim:true};return{shell:u.shell}}}
  const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(booth.userData.bub.visible)bs.push(booth.userData.bub);
  const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.booth?{booth:true}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
@@ -1057,15 +1097,15 @@ function gardenHit(e){
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};lastInteract=performance.now();audio()});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(moved>8||dt>700)return;
  if(mode==='eat'){if(!eater)return;const h=castAt(e,eatCam,eater.targets);if(h)eater.hit(h);return}
- const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
+ if(skim)return;const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){$('bWaterAll').click();return}
- if(h.booth){openBooth();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
+ if(h.booth){openBooth();return}if(h.skim){startSkim();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
  if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
 canvas.addEventListener('pointermove',e=>{if(mode!=='garden'||e.pointerType!=='mouse'||down)return;const h=gardenHit(e);hover=h&&h.plot!=null?h.plot:-1;canvas.style.cursor=h?'pointer':'grab'});
 controls.addEventListener('start',()=>{focusGoal=null;lastInteract=performance.now()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(mq.length)return;if(mode==='eat')eActs[eActs.length-1]?.fn();else select(-1)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(mq.length)return;if(mode==='eat')eActs[eActs.length-1]?.fn();else if(skim)endSkim();else select(-1)}});
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);composer.setSize(w,h);bloom.setSize(w,h);camera.aspect=eatCam.aspect=w/h;camera.updateProjectionMatrix();eatCam.updateProjectionMatrix();
  [fx,fxa,efx,efxa].forEach(f=>f.resize());ffU.uPx.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360))}
 addEventListener('resize',resize);
@@ -1078,7 +1118,7 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000
  if(mode==='garden'){updateSky();updateGarden(dt);
   if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,.06);camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,.05));camera.position.copy(controls.target).add(off);
    if(controls.target.distanceTo(focusGoal.t)<.01&&Math.abs(L-focusGoal.d)<.05)focusGoal=null}
-  controls.autoRotate=sel<0&&performance.now()-lastInteract>9000;controls.update();
+  controls.autoRotate=!skim&&sel<0&&performance.now()-lastInteract>9000;controls.update();
   for(let i=gAnims.length-1;i>=0;i--)if(!gAnims[i](dt))gAnims.splice(i,1);wUpdate(dt);fx.update(dt);fxa.update(dt)}
  else{renderer.toneMappingExposure=.9;if(eater)eater.update(dt);for(let i=eAnims.length-1;i>=0;i--)if(!eAnims[i](dt))eAnims.splice(i,1);eatCtl.update();efx.update(dt);efxa.update(dt)}
  composer.render();
@@ -1095,7 +1135,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
