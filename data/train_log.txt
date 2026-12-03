@@ -690,3 +690,22 @@
    < I am good. How are you?
    > What are you doing tonight?
    < I am well.
+=== шаг 21000: val loss 2.208 (ru 2.832, en 2.335, kk 3.070, math 0.594)
+   > Сколько будет 23 плюс 45?
+   < 23 плюс 45 будет 69.
+   > 17 қосу 8 неше болады?
+   < 17 қосу 8 тең 25.
+   > What is 7 times 8?
+   < 7 times 8 is 64.
+   > Привет! Как дела?
+   < Ничего, ничего.
+   > Что ты делаешь вечером?
+   < Я здесь, когда вырасту.
+   > Сәлем! Қалың қалай?
+   < Өте керемет ойын маған ұнады.
+   > Бүгін не істейсің?
+   < Мен бұл ойынды жақсы көремін.
+   > Hi! How are you?
+   < I'm doing great! Do you watch much football?
+   > What are you doing tonight?
+   < Well, I'm looking to get some pizza.
