@@ -205,7 +205,7 @@ function fmt(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),d=Math.floor(s/86
 let AC=null,master=null,nbuf=null,wbus=null;
 function audio(){
  if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=S.sound?.8:0;master.connect(AC.destination);
-  wbus=AC.createGain();wbus.gain.value=1;const dl=AC.createDelay(1);dl.delayTime.value=.085;const fb=AC.createGain();fb.gain.value=.34;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;wbus.connect(master);wbus.connect(dl);dl.connect(lp).connect(fb).connect(dl);lp.connect(master);
+  wbus=AC.createGain();wbus.gain.value=1;const dl=AC.createDelay(1);dl.delayTime.value=.045;const fb=AC.createGain();fb.gain.value=.16;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5000;wbus.connect(master);wbus.connect(dl);dl.connect(lp).connect(fb).connect(dl);lp.connect(master);
   nbuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;ambience()}catch(e){AC=null}}
  if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});
 }
@@ -213,8 +213,8 @@ function nz({t=0,dur=.2,f=1000,f2,q=1,type='bandpass',g=.4,out}={}){if(!AC)retur
  const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,T);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,T+dur);fl.Q.value=q;
  const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+.008);a.gain.exponentialRampToValueAtTime(.001,T+dur);
  s.connect(fl).connect(a).connect(out||master);s.start(T,Math.random());s.stop(T+dur+.05)}
-function tone({t=0,f=440,f2,dur=.2,type='sine',g=.25,out}={}){if(!AC)return;const T=AC.currentTime+t,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,T);if(f2)o.frequency.exponentialRampToValueAtTime(f2,T+dur);
- const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+.01);a.gain.exponentialRampToValueAtTime(.001,T+dur);o.connect(a).connect(out||master);o.start(T);o.stop(T+dur+.05)}
+function tone({t=0,f=440,f2,dur=.2,type='sine',g=.25,out,a:at=.01}={}){if(!AC)return;const T=AC.currentTime+t,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,T);if(f2)o.frequency.exponentialRampToValueAtTime(f2,T+dur);
+ const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+at);a.gain.exponentialRampToValueAtTime(.001,T+dur);o.connect(a).connect(out||master);o.start(T);o.stop(T+dur+.05)}
 const sfx={
  pop(){tone({f:420,f2:1100,dur:.14,type:'triangle',g:.3});tone({t:.06,f:900,f2:1600,dur:.1,g:.12})},
  bite(){nz({dur:.07,f:2600,q:.7,g:.55});nz({t:.03,dur:.16,f:900,f2:400,q:1.5,g:.35,type:'lowpass'});tone({f:150,f2:60,dur:.1,g:.25})},
@@ -228,12 +228,18 @@ const sfx={
  plant(){tone({f:260,f2:120,dur:.25,g:.25});nz({dur:.3,f:500,q:1,g:.3,type:'lowpass'})},
  chime(){[0,4,7,12,16,19].forEach((s,i)=>tone({t:i*.08,f:523.25*2**(s/12),dur:.9,type:'triangle',g:.13}))},
  tick(){tone({f:1800,f2:2400,dur:.05,g:.06})},
- bub(t,f,g){tone({t,f,f2:f*(1.8+Math.random()*.8),dur:.05+Math.random()*.04,g,out:wbus})},
- splash(k=1){if(!AC)return;const p=.85+Math.random()*.35;
-  tone({f:110*p,f2:45,dur:.22,g:.32*k});nz({dur:.12,f:900*p,q:.6,g:.25*k,type:'lowpass',out:wbus});nz({t:.01,dur:.5*Math.min(1.4,k+.3),f:3200*p,f2:300,q:.6,g:.3*k,type:'lowpass',out:wbus});
-  nz({dur:.12,f:6000,q:.5,g:.06*k,type:'highpass'});tone({t:.03,f:240*p+Math.random()*160,f2:(700+Math.random()*500)*p,dur:.14,g:.26*k,out:wbus});
-  const n=3+Math.floor(Math.random()*5*k);for(let i=0;i<n;i++)sfx.bub(.1+i*.055+Math.random()*.08,(500+Math.random()*1100)*p,.07*k*Math.random()+.02)},
- plink(s=1){if(!AC)return;const f=(700+Math.random()*900)*(1.4-Math.min(.8,s*.1));sfx.bub(0,f,.03+Math.min(.06,s*.012))},
+ bub(t,f,g){tone({t,f,f2:f*(1.25+Math.random()*.35),dur:.025+Math.random()*.035,g,out:wbus,a:.002})},
+ drip(t,g){nz({t,dur:.012+Math.random()*.02,f:2500+Math.random()*5000,q:1.5+Math.random()*2,g,out:wbus})},
+ splash(k=1){if(!AC)return;const p=.9+Math.random()*.25;
+  // хлёсткий удар о поверхность
+  nz({dur:.05,f:1800*p,q:.7,g:.45*k});nz({dur:.035,f:5200,q:.4,g:.18*k,type:'highpass'});nz({dur:.09,f:600,q:.8,g:.14*k,type:'lowpass'});
+  // шипение брызг в воздухе
+  nz({t:.02,dur:.45*Math.min(1.3,k+.3),f:4500*p,q:.35,g:.12*k,type:'highpass',out:wbus});
+  // главный «плюх»: быстрый пузырь
+  sfx.bub(.012,(850+Math.random()*350)*p,.22*k);sfx.bub(.03,(1300+Math.random()*500)*p,.1*k);
+  // капли падают обратно
+  const n=Math.floor((14+Math.random()*10)*k);for(let i=0;i<n;i++){const t=.12+Math.pow(Math.random(),.7)*.75;sfx.drip(t,(.04+Math.random()*.07)*k);if(Math.random()<.35)sfx.bub(t+.004,1100+Math.random()*2400,(.02+Math.random()*.05)*k)}},
+ plink(s=1){if(!AC)return;sfx.drip(0,.04+Math.min(.05,s*.01));if(Math.random()<.6)sfx.bub(.003,1200+Math.random()*2200,.025+Math.min(.05,s*.01))},
  feed(){for(let i=0;i<16;i++)nz({t:.35+i*.045+Math.random()*.03,dur:.04,f:4000+Math.random()*3000,q:3,g:.09,type:'bandpass'});nz({dur:.3,f:600,q:1,g:.15,type:'lowpass'})}
 };
 function ambience(){
