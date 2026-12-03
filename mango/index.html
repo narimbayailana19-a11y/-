@@ -227,6 +227,8 @@ const sfx={
  plant(){tone({f:260,f2:120,dur:.25,g:.25});nz({dur:.3,f:500,q:1,g:.3,type:'lowpass'})},
  chime(){[0,4,7,12,16,19].forEach((s,i)=>tone({t:i*.08,f:523.25*2**(s/12),dur:.9,type:'triangle',g:.13}))},
  tick(){tone({f:1800,f2:2400,dur:.05,g:.06})},
+ splash(k=1){const p=.8+Math.random()*.5;nz({dur:.4,f:2600*p,f2:400,q:.7,g:.32*k,type:'lowpass'});nz({dur:.15,f:5000,q:.5,g:.08*k,type:'highpass'});tone({f:260*p,f2:880*p,dur:.13,g:.2*k});
+  for(let i=0;i<5;i++)tone({t:.07+i*.07+Math.random()*.05,f:(650+Math.random()*900)*p,f2:(1300+Math.random()*1000)*p,dur:.06,g:.05*k})},
  feed(){for(let i=0;i<16;i++)nz({t:.35+i*.045+Math.random()*.03,dur:.04,f:4000+Math.random()*3000,q:3,g:.09,type:'bandpass'});nz({dur:.3,f:600,q:1,g:.15,type:'lowpass'})}
 };
 function ambience(){
@@ -325,14 +327,18 @@ function updateSky(){
  clockText=`${hh}:${mm} · ${part} · день ${1+Math.floor((now()-S.born)/DAY)} на острове`;
 }
 let clockText='';
-const waterU={uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDay:{value:1}};
+const waterU={uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDay:{value:1},uRip:{value:[...Array(12)].map(()=>new THREE.Vector4(0,0,-99,0))}};
 const water=new THREE.Mesh(new THREE.PlaneGeometry(320,320,220,220).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:waterU,
  vertexShader:`uniform float uTime;varying vec3 vW;varying vec3 vN;
  float wv(vec2 p){return sin(p.x*.23+uTime*.9)*.2+sin(p.y*.29+uTime*1.1)*.15+sin((p.x+p.y)*.6+uTime*1.8)*.06+sin((p.x-p.y)*1.1+uTime*2.3)*.03;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);float r=length(w.xz);float amp=mix(.3,1.,smoothstep(15.,34.,r));float h=wv(w.xz);float e=.15;
  vN=normalize(vec3(-(wv(w.xz+vec2(e,0.))-h)/e*amp,1.,-(wv(w.xz+vec2(0.,e))-h)/e*amp));w.y+=h*amp;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
- fragmentShader:`uniform vec3 uSun,uSunCol,uHor,uTop;uniform float uTime,uDay;varying vec3 vW;varying vec3 vN;
+ fragmentShader:`uniform vec3 uSun,uSunCol,uHor,uTop;uniform float uTime,uDay;uniform vec4 uRip[12];varying vec3 vW;varying vec3 vN;
  void main(){vec3 n=normalize(vN+vec3(sin(vW.x*2.1+uTime*2.)*.05+sin(vW.z*3.7-uTime*1.3)*.03,0.,cos(vW.z*2.3+uTime*1.7)*.05));
+ vec2 rg=vec2(0.);float rf=0.;
+ for(int i=0;i<12;i++){vec4 r=uRip[i];float age=uTime-r.z;if(age<0.||age>5.)continue;vec2 dv=vW.xz-r.xy;float d=length(dv)+1e-3;float x=d-age*2.6;
+  float env=exp(-x*x*(x>0.?2.5:.35))*exp(-age*.75)*r.w*smoothstep(0.,.15,age);float ph=x*6.5;rg+=dv/d*cos(ph)*env*.9;rf+=max(0.,sin(ph))*env;}
+ n=normalize(n+vec3(rg.x,0.,rg.y));
  vec3 v=normalize(cameraPosition-vW);float r=length(vW.xz);
  vec3 shal=vec3(.05,.62,.58),deep=vec3(.005,.09,.22);vec3 base=mix(shal,deep,smoothstep(15.,40.,r));
  float lum=dot(uHor,vec3(.3,.5,.2));base*=clamp(lum*1.4+.08,.08,1.2);
@@ -341,7 +347,7 @@ const water=new THREE.Mesh(new THREE.PlaneGeometry(320,320,220,220).rotateX(-Mat
  float a=atan(vW.z,vW.x);float band=1.-smoothstep(14.6,18.,r+sin(a*9.+uTime*.7)*.35);
  float f=smoothstep(.55,1.,sin(r*3.4-uTime*1.6+sin(a*7.)*.8)*.5+.5)*band+(1.-smoothstep(14.4,15.,r));
  c=mix(c,vec3(.95,.98,1.)*clamp(lum*1.3+.15,.2,1.),clamp(f,0.,1.)*.85);
- c=mix(c,uHor*.9,smoothstep(50.,190.,length(cameraPosition-vW)));gl_FragColor=vec4(c,1.);}`}));
+ c+=vec3(.85,.95,1.)*clamp(rf,0.,1.2)*clamp(lum*1.3+.25,.3,1.)*.42;c=mix(c,uHor*.9,smoothstep(50.,190.,length(cameraPosition-vW)));gl_FragColor=vec4(c,1.);}`}));
 water.position.y=-.32;scene.add(water);
 
 /* ================= остров ================= */
@@ -603,6 +609,15 @@ function feedPlot(i,quiet){const pl=S.plots[i],o=plots[i];if(!pl)return false;
  commit(pl);const was=hungry(pl);S.fert--;pl.food=now()+FOOD;if(was)pl.love++;
  o.feedT=2.2;if(!o.sack){o.sack=makeSack();scene.add(o.sack)}sfx.feed();save();renderBar();panelSig='';
  if(!quiet)toast(was?`Подкормлено! Забота +1 · мешков осталось ${S.fert}`:`Подкормлено · мешков осталось ${S.fert}`);return true}
+
+/* ================= вода, которую можно потрогать ================= */
+let ripI=0;
+function touchWater(e){const h=castAt(e,camera,[ground,beach,water]);if(!h||h.object!==water)return false;const p=h.point;
+ const r=waterU.uRip.value[ripI++%12];r.set(p.x,p.z,gTime.value,1);sfx.splash();
+ for(let k=0;k<26;k++)fx.emit(p.clone().setY(-.2),new V3((Math.random()-.5)*2.2,2+Math.random()*3,(Math.random()-.5)*2.2),[0xd8f4ff,0xffffff,0x9fe0ef][k%3],.06+Math.random()*.07,1.1,-9.8);
+ for(let k=0;k<10;k++)fxa.emit(p.clone().setY(-.15).add(rv(.6)),new V3(0,.4,0),0xe8fbff,.1,.6,0,1);
+ // вторая волна-отголосок
+ setTimeout(()=>{const q=waterU.uRip.value[ripI++%12];q.set(p.x,p.z,gTime.value,.45)},260);return true}
 
 /* ================= логика сада ================= */
 let mode='garden',sel=-1,hover=-1,lastInteract=0,focusGoal=null;
@@ -905,7 +920,7 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
 $('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
-$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Удобрение копится в компостной куче (мешок раз в 12 часов) и после каждого съеденного фрукта.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.'],btns:[{label:'Понятно'}]});
+$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Удобрение копится в компостной куче (мешок раз в 12 часов) и после каждого съеденного фрукта.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','Нажми на океан — по воде побегут круги и брызги.'],btns:[{label:'Понятно'}]});
 $('bSound').textContent=S.sound?'Звук':'Без звука';
 
 /* ================= ввод ================= */
@@ -920,7 +935,7 @@ function gardenHit(e){
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};lastInteract=performance.now();audio()});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(moved>8||dt>700)return;
  if(mode==='eat'){if(!eater)return;const h=castAt(e,eatCam,eater.targets);if(h)eater.hit(h);return}
- const h=gardenHit(e);if(!h){select(-1);return}
+ const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){$('bWaterAll').click();return}
  if(h.compost){collectCompost();return}
