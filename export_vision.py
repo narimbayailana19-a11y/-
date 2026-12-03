@@ -1,4 +1,4 @@
-"""Зрение → браузер: BatchNorm вливаем в свёртки, веса в int8 (своя шкала на каждый выходной канал)."""
+"""Зрение → браузер: BatchNorm вливаем в свёртки, нормировку входа делает JS, веса в int8 (своя шкала на каждый выходной канал)."""
 import base64, json, sys, numpy as np, torch, torch.nn as nn
 from vision import Net, Res, MEAN, STD
 
@@ -21,9 +21,6 @@ first = True
 for m in net.f:
     if isinstance(m, nn.Sequential):
         w, b = conv(m)
-        if first:   # нормировку входа (x/255 - mean)/std тоже вливаем в первую свёртку
-            mean, std = MEAN.view(-1).numpy(), STD.view(-1).numpy()
-            b = b - (w * (mean / std)[None, :, None, None]).sum((1, 2, 3)); w = w / (255 * std)[None, :, None, None]; first = False
         ops.append(["conv", add(w, b), w.shape[1], w.shape[0]])
     elif isinstance(m, Res):
         a, c = conv(m.a), conv(m.b); ops.append(["res", add(*a), add(*c), a[0].shape[0]])
@@ -32,6 +29,6 @@ for m in net.f:
 w = net.head.weight.detach().numpy() * 0.2; b = net.head.bias.detach().numpy() * 0.2
 ops.append(["fc", add(w, b), w.shape[1], w.shape[0]])
 raw = b"".join(blob)
-json.dump({"ops": ops, "scales": scales, "biases": [[round(x, 6) for x in b] for b in biases],
+json.dump({"mean": MEAN.view(-1).tolist(), "std": STD.view(-1).tolist(), "ops": ops, "scales": scales, "biases": [[round(x, 6) for x in b] for b in biases],
            "w": base64.b64encode(raw).decode()}, open("web/vision.json", "w"))
 print("операций:", len(ops), "весов:", len(raw), "байт")

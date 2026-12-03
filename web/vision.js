@@ -1,6 +1,6 @@
 // ======================= Зрение Аида (повторяет vision.py) =======================
 // Маленькая свёрточная сеть, обученная с нуля на 70 тысячах картинок 32×32 (CIFAR-100 + CIFAR-10).
-// Веса int8, BatchNorm и нормировка входа уже влиты в свёртки (см. export_vision.py).
+// Веса int8, BatchNorm уже влит в свёртки (см. export_vision.py).
 
 // названия 110 категорий в порядке классов: [русский, қазақша, English]
 const SEEN = [
@@ -41,7 +41,7 @@ const VLI = { ru: 0, kk: 1, en: 2 };
 
 class Vision {
   constructor(j) {
-    this.ops = j.ops; this.scales = j.scales; this.biases = j.biases;
+    this.ops = j.ops; this.mean = j.mean; this.std = j.std; this.scales = j.scales; this.biases = j.biases;
     const raw = Uint8Array.fromBase64 ? Uint8Array.fromBase64(j.w) : Uint8Array.from(atob(j.w), c => c.charCodeAt(0));
     const q = new Int8Array(raw.buffer); this.W = []; let off = 0;
     // веса каждого слоя сразу переводим во float32: сеть маленькая (2 млн чисел), так быстрее считать
@@ -88,7 +88,9 @@ class Vision {
   }
   // rgb: Float32Array [3][32][32] со значениями 0..255 → логиты 110 категорий
   forward(rgb) {
-    let x = rgb, c = 3, h = 32, w = 32;
+    // нормировка входа, как при обучении: (x/255 - mean) / std
+    let x = new Float32Array(rgb.length), c = 3, h = 32, w = 32;
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 1024; i++) x[k * 1024 + i] = (rgb[k * 1024 + i] / 255 - this.mean[k]) / this.std[k];
     for (const op of this.ops) {
       if (op[0] === "conv") { x = this.conv(x, c, h, w, op[1], op[3]); c = op[3]; }
       else if (op[0] === "res") { const a = this.conv(x, c, h, w, op[1], c), b = this.conv(a, c, h, w, op[2], c); for (let i = 0; i < x.length; i++) b[i] += x[i]; x = b; }
