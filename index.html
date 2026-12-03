@@ -175,7 +175,8 @@ svg.curve { width: 100%; height: auto; display: block; }
 .namefield .line { display: flex; gap: 8px; }
 .namefield .ghost { flex: none; padding: 0 14px; height: 46px; }
 .saved-where { font-size: 12.5px; color: var(--muted); margin: 0; }
-.loader { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); text-align: center; padding: 24px; }
+.loader { animation: appear 0.2s 0.4s both; position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); text-align: center; padding: 24px; }
+@keyframes appear { from { opacity: 0; } }   /* быстрая загрузка из кэша проходит без мелькания */
 .loader strong { font-family: var(--display); font-weight: 500; font-size: 1.05rem; }
 .progress { width: min(300px, 80vw); height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
@@ -658,33 +659,79 @@ function renderSpec() {
 }
 
 // ---------- загрузка ----------
+// Кэш весов в IndexedDB: ключ — версия весов (meta.ver). Если хранилище недоступно, просто качаем заново.
+const weightCache = {
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("aid", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("weights");
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  },
+  async get(ver) {
+    if (!ver) return null;
+    try {
+      const db = await Promise.race([this.open(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]);
+      return await new Promise(res => {
+        const r = db.transaction("weights").objectStore("weights").get("w");
+        r.onsuccess = () => res(r.result && r.result.ver === ver ? r.result.buf : null); r.onerror = () => res(null);
+      });
+    } catch (e) { return null; }
+  },
+  async put(ver, buf) {
+    if (!ver) return;
+    try {
+      const db = await this.open();
+      db.transaction("weights", "readwrite").objectStore("weights").put({ ver, buf }, "w");   // старая версия заменяется
+    } catch (e) {}
+  },
+};
+// первая загрузка: все части качаются одновременно
+async function downloadWeights(meta) {
+  const buf = new Uint8Array(meta.size), total = meta.size * 4 / 3;
+  const got = new Array(meta.parts.length).fill(0);
+  const show = () => {
+    const g = got.reduce((a, b) => a + b, 0);
+    $("bar").style.width = Math.min(100, g / total * 100).toFixed(1) + "%";
+    $("loadtxt").textContent = `${(Math.min(g / total, 1) * meta.size / 1e6).toFixed(1)} из ${(meta.size / 1e6).toFixed(1)} МБ · только при первом заходе`;
+  };
+  const texts = await Promise.all(meta.parts.map(async (p, k) => {
+    const r = await fetch(p);
+    if (!r.ok) throw new Error(`${p}: ${r.status}`);
+    const reader = r.body.getReader(), chunks = [];
+    for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got[k] += value.length; show(); }
+    return new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).trim();
+  }));
+  let off = 0;
+  for (const t of texts) {
+    let part;
+    if (Uint8Array.fromBase64) part = Uint8Array.fromBase64(t);
+    else { const bin = atob(t); part = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) part[i] = bin.charCodeAt(i); }
+    buf.set(part, off); off += part.length;
+  }
+  return buf.buffer;
+}
 (async function boot() {
   const accountReady = connectAccount();
   try {
     meta = await (await fetch("meta.json")).json();
     KEEP = meta.keep_words || [];
-    const buf = new Uint8Array(meta.size); let off = 0, got = 0;
-    const total = meta.size * 4 / 3;
-    for (const p of meta.parts) {
-      const r = await fetch(p);
-      if (!r.ok) throw new Error(`${p}: ${r.status}`);
-      const reader = r.body.getReader(), chunks = [];
-      for (;;) {
-        const { done, value } = await reader.read(); if (done) break;
-        chunks.push(value); got += value.length;
-        $("bar").style.width = Math.min(100, got / total * 100).toFixed(1) + "%";
-        $("loadtxt").textContent = `${(Math.min(got / total, 1) * meta.size / 1e6).toFixed(1)} из ${(meta.size / 1e6).toFixed(1)} МБ`;
-      }
-      const bin = atob(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).trim());
-      for (let i = 0; i < bin.length; i++) buf[off + i] = bin.charCodeAt(i);
-      off += bin.length;
+    // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
+    let buf = await weightCache.get(meta.ver);
+    if (!buf) {
+      buf = await downloadWeights(meta);
+      weightCache.put(meta.ver, buf);
     }
     tok = new Tokenizer(meta.vocab, meta.merges);
-    gpt = new GPT(meta, buf.buffer);
+    gpt = new GPT(meta, buf);
     BANS = banLists(tok, meta.lang_exclusive);
     renderSpec();
     $("loadtxt").textContent = "открываю твой профиль";
-    await accountReady;
+    // имя уже есть в этом браузере — аккаунт долго не ждём: что придёт позже, применится само
+    if (profile.name) {
+      await Promise.race([accountReady, new Promise(r => setTimeout(r, 800))]);
+      accountReady.then(() => { applySettings(profile.settings); setReplyLang(profile.lang, false); showName(); });
+    } else await accountReady;
     applySettings(profile.settings); $("conf").checked = !!profile.conf; applyConf();
     setReplyLang(profile.lang, false);   // язык из аккаунта, если ты выбирал его на другом устройстве
     showName();
