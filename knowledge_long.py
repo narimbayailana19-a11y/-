@@ -302,9 +302,16 @@ EXPLAIN = [
       "kk": "Адам денесінің жартысынан көбі судан тұрады. Су қанның қоректік заттарды тасуына және дененің салқындауына керек. Күн сайын біз тыныс және тер арқылы су жоғалтамыз. Оның орнын толтырмаса, бас ауырып, шаршау пайда болады.",
       "en": "The human body is more than half water. Water helps the blood carry nutrients and helps the body cool down. Every day we lose water through breathing and sweat. If we do not replace it, we get headaches and feel tired."}),
 ]
-EXPLAIN_LONG = {"ru": ["Объясни подробно: {q}", "{q} Объясни подробно.", "{q} Расскажи подробнее."],
-                "kk": ["Толығырақ түсіндірші: {q}", "{q} Толығырақ айтшы."],
-                "en": ["Explain in detail: {q}", "{q} Explain in detail.", "{q} Tell me more."]}
+EXPLAIN_LONG = {"ru": ["Объясни подробно: {q}", "{q} Объясни подробно.", "{q} Расскажи подробнее.",
+                       "Посоветуй, пожалуйста. {q}", "Помоги, пожалуйста. {q}", "{q} Дай совет."],
+                "kk": ["Толығырақ түсіндірші: {q}", "{q} Толығырақ айтшы.", "Кеңес берші. {q}", "Көмектесші. {q}"],
+                "en": ["Explain in detail: {q}", "{q} Explain in detail.", "{q} Tell me more.",
+                       "Can you help me? {q}", "{q} Give me some advice."]}
+
+# полезные ответы (help_data.py): советы, учёба, здоровье, кухня, компьютер. Темы, которые уже есть выше, не дублируем.
+from help_data import HELP  # noqa: E402
+_seen = {q for e in EXPLAIN for q in e[0]["ru"]}
+EXPLAIN += [e for e in HELP if not set(e[0]["ru"]) & _seen]
 
 
 def entry_name(e):
