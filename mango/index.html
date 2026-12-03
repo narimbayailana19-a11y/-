@@ -139,11 +139,12 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 
 <div id="modal"><div id="mbox" class="card"></div></div>
 
+<div id="boot" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:600 18px Rubik,sans-serif;color:#fff;background:linear-gradient(#7cc8e8,#2a8fb8);z-index:50">Загружаю остров…</div>
 <div id="intro" class="hide"><div class="in">
   <h1>Манговый остров</h1>
   <p>Посади косточку и вырасти настоящее манговое дерево. Оно растёт ровно неделю — по-настоящему, даже когда тебя нет. Поливай, собирай урожай, ешь по кусочку и сажай новые косточки.</p>
   <button id="bStart">Посадить первую косточку</button>
-  <small>Крути остров пальцем или мышью. День и ночь идут по твоим часам. Прогресс хранится в этом браузере.</small>
+  <small>Крути остров пальцем или мышью. День и ночь идут по твоим часам. Прогресс сохраняется автоматически.</small>
 </div></div>
 
 <script type="importmap">
@@ -165,6 +166,18 @@ const SPEED=TURBO?2016:1;                 // турбо: неделя = 5 мин
 const HOUR=3600000,DAY=24*HOUR,GROW=7*DAY,REGROW=DAY,WET=8*HOUR,THIRST=8*HOUR,FOOD=36*HOUR,HUNGER=12*HOUR,EARLY=12*HOUR;
 const KEY=TURBO?'mango-island-turbo-v1':'mango-island-v1';
 const KINDS=['mango','coconut','orange','mandarin'];
+// облачное сохранение: личная запись игрока в хранилище артефакта (localStorage внутри Claude может не сохраняться)
+const tmo=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+let cloudRef=null,CLOUD_S=null;
+try{if(window.claude?.use){const [db,us]=await tmo(Promise.all([claude.use('db'),claude.use('user')]),7000)||[];
+ const uid=db&&us?await tmo(us.id(),4000):null;if(uid){cloudRef=db.doc('data/users/'+uid+'/'+(TURBO?'turbo':'save'));const sn=await tmo(cloudRef.get(),7000);
+  if(sn&&sn.exists){const d=sn.data();if(d&&typeof d.s==='string')CLOUD_S=JSON.parse(d.s)}}}}catch(e){}
+document.getElementById('boot')?.remove();
+let cloudBusy=false,cloudDirty=false,cloudLast=0,cloudOff=false;
+async function cloudSave(force){if(!cloudRef||cloudOff)return;cloudDirty=true;if(cloudBusy||(!force&&Date.now()-cloudLast<30000))return;cloudBusy=true;
+ while(cloudDirty){cloudDirty=false;cloudLast=Date.now();try{await cloudRef.set({s:JSON.stringify(S),saved:S.saved||Date.now()})}catch(e){if(e&&['invalid_argument','revoked','not_granted','capability_disabled','capability_removed','quota_exceeded'].includes(e.code))cloudOff=true;break}}
+ cloudBusy=false}
+setInterval(()=>{if(cloudDirty&&Date.now()-cloudLast>=30000)cloudSave(true)},5000);
 const INFO={
  mango:{name:'Манго',acc:'манго',tree:'Манговое дерево',slots:4,eat:'Съесть'},
  coconut:{name:'Кокос',acc:'кокос',tree:'Кокосовая пальма',slots:3,eat:'Расколоть'},
@@ -184,10 +197,11 @@ const gTime={value:0};
 function fresh(){const z=()=>({mango:0,coconut:0,orange:0,mandarin:0});const t=Date.now();
  return{v:1,clock:{g:t,r:t},born:t,seeds:{...z(),mango:1},basket:z(),eaten:z(),got:z(),cracked:0,fert:0,booth:5,open:{mango:true,coconut:false,orange:false,mandarin:false},plots:Array(PLOTS).fill(null),sound:true,started:false}}
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(CLOUD_S&&CLOUD_S.v===1&&(!S||S.v!==1||(CLOUD_S.saved||0)>=(S.saved||0)))S=CLOUD_S;
 if(!S||S.v!==1)S=fresh();
 const now=()=>S.clock.g+(Date.now()-S.clock.r)*SPEED;
 const lastG=S.clock.g;
-function save(){S.clock={g:now(),r:Date.now()};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(force){S.clock={g:now(),r:Date.now()};S.saved=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSave(force)}
 // рост копится: с хорошим уходом ровно 7 дней; от жажды скорость 35%, без подкормки 70%
 function rateAt(pl,x){let r=1;if(x>pl.wet+THIRST)r*=.35;if(x>pl.food+HUNGER)r*=.7;return r}
 function grownAt(pl,T){let g=pl.g,x=pl.t;if(T<=x)return g;const bp=[pl.wet+THIRST,pl.food+HUNGER].filter(b=>b>x&&b<T).sort((a,b)=>a-b);bp.push(T);
@@ -1204,7 +1218,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){if(mq.length)return;if(mode=
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);composer.setSize(w,h);bloom.setSize(w,h);camera.aspect=eatCam.aspect=w/h;camera.updateProjectionMatrix();eatCam.updateProjectionMatrix();
  [fx,fxa,efx,efxa].forEach(f=>f.resize());ffU.uPx.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360))}
 addEventListener('resize',resize);
-addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+addEventListener('pagehide',()=>save(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
 setInterval(save,10000);
 
 /* ================= цикл ================= */
