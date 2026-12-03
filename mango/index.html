@@ -83,6 +83,7 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 .toast{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 14px;border-radius:99px;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out;white-space:nowrap}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
 @keyframes tin{from{opacity:0;transform:translateY(10px) scale(.9)}}
+#chin{position:fixed;left:12px;bottom:118px;width:310px;max-width:calc(100vw - 24px);padding:12px 14px;z-index:6;display:none;flex-direction:column;gap:6px}#chin.on{display:flex}#chin .ch-h{display:flex;justify-content:space-between;align-items:center}#chin b{font-size:18px}#chin small{color:var(--mut);font-size:13px;line-height:1.3}#chin .btns{display:flex;gap:6px;flex-wrap:wrap}#chin .prog{height:8px;border-radius:9px;background:rgba(0,0,0,.08);overflow:hidden}#chin .prog i{display:block;height:100%;background:linear-gradient(90deg,#ffb35a,#7ccf5a);border-radius:9px}
 #skim{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:10px 14px;z-index:6;max-width:calc(100vw - 24px);width:max-content}#skim.on{display:flex}#skim b{font-size:20px;white-space:nowrap}#skim small{color:var(--mut);font-size:13px;line-height:1.3;max-width:340px}
 #modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,20,.35);z-index:20;padding:16px}
 #modal.on{display:flex}
@@ -628,12 +629,14 @@ const booth=new THREE.Group();booth.position.copy(BOOTH_POS);booth.rotation.y=Ma
  for(let i=0;i<7;i++){const st=box(1.9/7,.04,.95,new THREE.MeshStandardMaterial({color:i%2?0xfff4e0:0xe2483d,roughness:.8}),-.95+(i+.5)*1.9/7,1.95,.12);st.rotation.x=.32}
  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.34),new THREE.MeshStandardMaterial({roughness:.7,map:ctex(512,116,(x,w,h)=>{x.fillStyle='#fff3da';x.fillRect(0,0,w,h);x.strokeStyle='#6e4628';x.lineWidth=10;x.strokeRect(0,0,w,h);
   x.fillStyle='#3d6b23';x.font='800 50px Rubik,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Удобрения даром',w/2,h/2+3)})}));sign.position.set(0,2.32,.42);sign.rotation.x=-.1;booth.add(sign);
+ const sign2=new THREE.Mesh(new THREE.PlaneGeometry(1.56,.5),new THREE.MeshStandardMaterial({roughness:.8,map:ctex(512,164,(x,w,h)=>{x.fillStyle='#fde7ef';x.fillRect(0,0,w,h);x.strokeStyle='#8a5a6e';x.lineWidth=8;x.strokeRect(0,0,w,h);x.textAlign='center';x.textBaseline='middle';x.fillStyle='#6e3a52';x.font='800 42px Rubik,sans-serif';x.fillText('Гранулы для шиншилл',w/2,54);x.font='700 29px Rubik,sans-serif';x.fillStyle='#8a5a6e';x.fillText('продаём шиншиллам бесплатно',w/2,112)})}));sign2.position.set(0,.6,.506);booth.add(sign2);
+ {const jar=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.3,16),new THREE.MeshStandardMaterial({color:0xdff4ff,roughness:.05,transparent:true,opacity:.45}));jar.position.set(.68,1.06,.3);booth.add(jar);const fill=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.2,16),new THREE.MeshStandardMaterial({color:0x9a6a3a,roughness:.9,bumpMap:texDimple,bumpScale:2}));fill.position.set(.68,1.02,.3);booth.add(fill)}
  const sk=[];for(let k=0;k<5;k++){const m=makeSack();m.scale.setScalar(.48);m.position.set(-.6+k*.3,.91+(k%2)*.02,.25+(k%2)*.06);m.rotation.set(0,(k-2)*.3,(k%2-.5)*.2);booth.add(m);sk.push(m)}
  const proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,2.4,8).translate(0,1.2,0),new THREE.MeshBasicMaterial());proxy.visible=false;proxy.userData.booth=true;booth.add(proxy);
  const bub=bubble();bub.material.map=ICON.bag;bub.userData={booth:true};booth.add(bub);booth.userData={proxy,bub,sk};scene.add(booth)}
 function openBooth(){if(S.booth>0)modal({ico:'fert',title:'Будка с удобрениями',text:`Здесь ${S.booth} ${plural(S.booth)} удобрения — как раз хватит, чтобы вырастить первое манго. Бери бесплатно! Дальше за каждый съеденный фрукт ты сразу получишь 3 мешка.`,
-  btns:[{label:`Взять все (${S.booth})`,fn:()=>takeFert(S.booth)},{label:'Взять 1',cls:'ghost',fn:()=>takeFert(1)},{label:'Позже',cls:'ghost'}]});
- else modal({ico:'fert',title:'Будка пуста',text:`Бесплатные мешки разобраны. Теперь удобрение даёт урожай: за каждый съеденный фрукт — 3 мешка. Сейчас у тебя ${S.fert} ${plural(S.fert)}.`,btns:[{label:'Понятно'}]})}
+  btns:[{label:`Взять все (${S.booth})`,fn:()=>takeFert(S.booth)},{label:'Взять 1',cls:'ghost',fn:()=>takeFert(1)},{label:'Гранулы для шиншиллы',cls:'ghost',fn:takePel},{label:'Позже',cls:'ghost'}]});
+ else modal({ico:'fert',title:'Будка пуста',text:`Бесплатные мешки разобраны. Теперь удобрение даёт урожай: за каждый съеденный фрукт — 3 мешка. Сейчас у тебя ${S.fert} ${plural(S.fert)}. А гранулы для шиншиллы здесь бесплатны всегда.`,btns:[{label:`Взять гранулы (у тебя ${S.pel})`,fn:takePel},{label:'Понятно',cls:'ghost'}]})}
 function takeFert(n){n=Math.min(n,S.booth);if(!n)return;const vis=booth.userData.sk.filter((m,k)=>k<S.booth).slice(-n);S.booth-=n;S.fert+=n;save();sfx.pop();
  vis.forEach((m,k)=>setTimeout(()=>flyObj(m),k*130));setTimeout(()=>{renderBar(true,'fert');panelSig=''},650);toast(`+${n} ${plural(n)} удобрения · всего ${S.fert}`)}
 function flyObj(src){const m=src.clone();src.getWorldPosition(m.position);src.getWorldQuaternion(m.quaternion);src.getWorldScale(m.scale);scene.add(m);const from=m.position.clone(),s0=m.scale.x;let t=0;sfx.tick();
@@ -728,7 +731,7 @@ function openBottle(){if(!btl)return;const p=bottle.position.clone();btl=null;bo
 // достижения
 const ACH=[{id:'sh1',n:'Первая ракушка',v:()=>S.col.shell.reduce((a,b)=>a+b,0),g:1,r:1},{id:'sh6',n:'Все виды ракушек',v:()=>S.col.shell.filter(Boolean).length,g:6,r:5},
  {id:'f3',n:'Рыбак: поймай 3 рыбки',v:()=>S.col.fish.reduce((a,b)=>a+b,0),g:3,r:2},{id:'f5',n:'Все виды рыбок',v:()=>S.col.fish.filter(Boolean).length,g:5,r:5},
- {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},{id:'sk5',n:'Блинчики: 5 отскоков',v:()=>S.col.skip||0,g:5,r:2},{id:'sk10',n:'Мастер блинчиков: 10 отскоков',v:()=>S.col.skip||0,g:10,r:5},
+ {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},{id:'ch1',n:'Покорми шиншиллу',v:()=>S.chin.meals,g:1,r:1},{id:'ch2',n:'Любимица: 20 любви Пуши',v:()=>S.chin.love,g:20,r:3},{id:'sk5',n:'Блинчики: 5 отскоков',v:()=>S.col.skip||0,g:5,r:2},{id:'sk10',n:'Мастер блинчиков: 10 отскоков',v:()=>S.col.skip||0,g:10,r:5},
  {id:'p3',n:'Сад из 3 деревьев',v:()=>S.plots.filter(Boolean).length,g:3,r:2},{id:'p7',n:'Все 7 грядок заняты',v:()=>S.plots.filter(Boolean).length,g:7,r:4},
  {id:'e5',n:'Гурман: съешь 5 фруктов',v:()=>KINDS.reduce((a,k)=>a+S.eaten[k],0),g:5,r:3},{id:'e4',n:'Попробуй все 4 фрукта',v:()=>KINDS.filter(k=>S.eaten[k]).length,g:4,r:5}];
 function checkAch(){for(const a of ACH)if(!S.ach[a.id]&&a.v()>=a.g){S.ach[a.id]=1;S.fert+=a.r;save();sfx.chime();renderBar(true,'fert');panelSig='';toast(`Достижение: ${a.n} · +${a.r} ${plural(a.r)} удобрения`)}}
@@ -771,6 +774,66 @@ function updateStones(dt){for(let i=stones.length-1;i>=0;i--){const s=stones[i],
    skimText(n===0?'Бульк — камешек утонул сразу. Свайпни подлиннее, но не изо всех сил.':`${n} ${['отскок','отскока','отскоков'][n%10===1&&n%100!==11?0:[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?1:2]}${n>best?' — новый рекорд!':''} · рекорд ${S.col.skip}`);
    $('skN').textContent=n?`${n} блинчик${n===1?'':n<5?'а':'ов'}`:'Бульк';checkAch()}}
  if(end||m.position.y<-3){m.removeFromParent();stones.splice(i,1)}}}
+/* ================= шиншилла Пуша ================= */
+S.chin??={full:now()+6*HOUR,love:0,pets:0,meals:0};S.pel??=0;
+const FULL=10*HOUR;
+const chin=(()=>{const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+ const fur=ctex(256,256,(x,w,h)=>{x.fillStyle='#d4d8dd';x.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const v=175+Math.random()*80|0;x.strokeStyle=`rgba(${v},${v+4},${v+8},.35)`;x.lineWidth=1;const a=Math.random()*w,b=Math.random()*h;x.beginPath();x.moveTo(a,b);x.lineTo(a+(Math.random()-.5)*4,b+3+Math.random()*4);x.stroke()}});
+ const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.95,...o}),grey=M(0xe2e6eb,{map:fur,bumpMap:fur,bumpScale:2}),belly=M(0xf4f1ea,{map:fur}),pink=M(0xf2a6ae,{roughness:.6}),blk=M(0x111114,{roughness:.15,metalness:.1});
+ const mk=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;return o};
+ const torso=mk(new THREE.SphereGeometry(.3,28,20).scale(.92,.86,1.1),grey,0,.3,0),bel=mk(new THREE.SphereGeometry(.24,20,14).scale(.85,.85,1),belly,0,.24,.1);body.add(torso,bel);
+ const head=new THREE.Group();head.position.set(0,.5,.28);body.add(head);
+ head.add(mk(new THREE.SphereGeometry(.23,28,20).scale(1,.92,.95),grey,0,0,0),mk(new THREE.SphereGeometry(.12,16,12).scale(1.1,.8,.9),belly,0,-.07,.15));
+ for(const s of[-1,1]){const ear=new THREE.Group();ear.position.set(s*.13,.15,-.03);ear.rotation.set(-.15,s*-.3,s*-.55);
+  ear.add(mk(new THREE.SphereGeometry(.15,20,14).scale(.95,.92,.2),grey,0,.12,0),mk(new THREE.SphereGeometry(.125,18,12).scale(.9,.85,.1),pink,0,.12,.022));head.add(ear);
+  const eye=mk(new THREE.SphereGeometry(.058,18,14),blk,s*.105,.035,.17);eye.add(mk(new THREE.SphereGeometry(.017,8,6),M(0xffffff,{emissive:0xffffff}),.015,.025,.045));head.add(eye);
+  head.add(mk(new THREE.SphereGeometry(.04,10,8).scale(1,.6,.5),M(0xffb3bc,{transparent:true,opacity:.65}),s*.15,-.05,.15));
+  for(let k=0;k<3;k++){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.003,.003,.3,4).rotateZ(Math.PI/2),M(0xeeeeee));wh.position.set(s*.19,-.04,.21);wh.rotation.set(0,s*-.15,(k-1)*.18*s);head.add(wh)}
+  const ft=mk(new THREE.SphereGeometry(.06,10,8).scale(1,.6,1.5),pink,s*.13,.03,.2);body.add(ft);const hf=mk(new THREE.SphereGeometry(.09,12,8).scale(1,.55,1.6),grey,s*.17,.04,-.18);body.add(hf)}
+ head.add(mk(new THREE.SphereGeometry(.028,10,8),pink,0,-.025,.235));
+ const tail=new THREE.Group();tail.position.set(0,.3,-.3);body.add(tail);{const tm=M(0xa9b0b8,{map:fur,bumpMap:fur,bumpScale:3});tail.add(mk(new THREE.SphereGeometry(.11,14,10).scale(.8,1.5,.8),grey,0,.12,-.04));const tb=mk(new THREE.SphereGeometry(.13,16,12).scale(.85,1.7,.85),tm,0,.34,-.1);tb.rotation.x=-.35;tail.add(tb);tail.add(mk(new THREE.SphereGeometry(.1,14,10).scale(.85,1.2,.85),tm,0,.52,-.04))}
+ const px=new THREE.Mesh(new THREE.SphereGeometry(.7,10,8),new THREE.MeshBasicMaterial());px.visible=false;px.position.y=.4;px.userData.chin=true;g.add(px);
+ const bub=bubble();g.add(bub);g.userData={body,head,tail,px,bub};g.scale.setScalar(1.55);g.position.set(2.4,0,-1.2);scene.add(g);return g})();
+ICON.pel=iconTex(x=>{for(let i=0;i<9;i++){const a=i*2.3,r=i?16+i*2:0;x.save();x.translate(64+Math.cos(a)*r,66+Math.sin(a)*r*.8);x.rotate(a);x.fillStyle=['#8a5a2e','#a8743e','#6e4524'][i%3];x.beginPath();x.roundRect(-13,-6,26,12,6);x.fill();x.restore()}});
+const ch={a:0,spin:0,hop:0,pause:0,pet:0,eat:0,tgt:new V3(),sx:0};
+const chHungry=()=>now()>S.chin.full;
+function chSqueak(n=2){for(let i=0;i<n;i++)tone({t:i*.09,f:1700+Math.random()*500,f2:2500+Math.random()*600,dur:.06,g:.07,type:'triangle'})}
+function chSpin(){if(ch.spin>0)return;ch.spin=1;chSqueak(3);for(let k=0;k<16;k++)fxa.emit(chin.position.clone().setY(.3),rv(2).setY(.6),0xfff2d8,.1,.8,-1)}
+function chHome(){let best=-1,bd=1e9;if(sel>=0&&S.plots[sel])best=sel;else S.plots.forEach((pl,i)=>{if(!pl)return;const d=PLOT_POS[i].distanceTo(chin.position);if(d<bd){bd=d;best=i}});return best}
+const chRay=new THREE.Raycaster();
+function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry();
+ const hi=chHome(),C=hi>=0?PLOT_POS[hi]:new V3(0,0,0),R=hi>=0?1.95:2.7;
+ if(ch.spin>0){ch.spin-=dt/1.3;const e=1-Math.max(0,ch.spin);u.body.rotation.y=e*TAU*2;u.body.position.y=Math.sin(Math.PI*e)*.35}
+ else{u.body.rotation.y=0;
+  const cur=Math.atan2(chin.position.z-C.z,chin.position.x-C.x),dist=Math.hypot(chin.position.x-C.x,chin.position.z-C.z);
+  if(ch.pause>0||ch.pet>0||ch.eat>0){ch.pause-=dt;u.body.position.y=0}
+  else{const sp=hun?.5:1.15,goal=Math.abs(dist-R)>.4?new V3(C.x+Math.cos(cur)*R,0,C.z+Math.sin(cur)*R):new V3(C.x+Math.cos(cur+.45)*R,0,C.z+Math.sin(cur+.45)*R);
+   const d=goal.sub(chin.position).setY(0);if(d.length()>.05){d.setLength(Math.min(d.length(),sp*dt));chin.position.add(d);const yaw=Math.atan2(d.x,d.z);let dy=yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*8)}
+   ch.hop+=dt*(hun?5:9);u.body.position.y=Math.abs(Math.sin(ch.hop))*(hun?.04:.09);u.body.rotation.x=Math.cos(ch.hop)*.08;
+   if(Math.random()<dt/7)ch.pause=1+Math.random()*2.5;if(!hun&&Math.random()<dt/35)chSpin()}}
+ chRay.set(new V3(chin.position.x,5,chin.position.z),new V3(0,-1,0));const gh=chRay.intersectObject(ground,false)[0];chin.position.y=gh?gh.point.y:0;
+ u.head.rotation.x=ch.eat>0?.35+Math.sin(t*22)*.12:ch.pause>0?Math.sin(t*3)*.1:0;u.head.rotation.z=ch.pet>0?Math.sin(t*6)*.18:Math.sin(t*1.3)*.05;u.head.position.y=.5+(ch.pet>0?Math.sin(t*12)*.01:0);
+ u.tail.rotation.x=Math.sin(t*2.2)*.12;u.body.scale.set(1+(ch.pet>0?Math.sin(t*10)*.03:0),1-(ch.pet>0?Math.sin(t*10)*.03:0),1);
+ ch.pet=Math.max(0,ch.pet-dt);if(ch.eat>0){ch.eat-=dt;if(Math.random()<dt*9)nz({dur:.03,f:2500+Math.random()*2000,q:2,g:.06});if(ch.eat<=0)chSpin()}
+ u.bub.visible=hun&&ch.eat<=0;if(u.bub.visible){u.bub.material.map=ICON.pel;u.bub.position.set(0,1.25+Math.sin(t*2.4)*.08,0);u.bub.scale.setScalar(.7*camK())}
+ if($('chin').classList.contains('on')&&Math.random()<dt*4)renderChin()}
+const chinHud=document.createElement('div');chinHud.id='chin';chinHud.className='card';document.body.appendChild(chinHud);
+function renderChin(){const left=S.chin.full-now(),f=clamp(left/FULL);chinHud.innerHTML=`<div class="ch-h"><b>Шиншилла Пуша</b><button class="ghost sm" data-c="x">✕</button></div>
+ <small>${chHungry()?'Проголодалась — хочет гранул':`Сыта ещё ${fmt(left)}`} · любовь ${S.chin.love}</small><div class="prog"><i style="width:${f*100}%"></i></div>
+ <small>Гуляет вокруг ${sel>=0&&S.plots[sel]?'выбранного дерева':'ближайшего дерева или семечка'}. Выбери грядку — и она пойдёт туда.</small>
+ <div class="btns"><button class="brown" data-c="feed">Покормить · гранул ${S.pel}</button><button class="green" data-c="pet">Погладить</button></div>`}
+chinHud.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;audio();const c=b.dataset.c;if(c==='x')chinHud.classList.remove('on');if(c==='feed')feedChin();if(c==='pet')petChin();renderChin()});
+function openChin(){audio();chinHud.classList.add('on');renderChin();petChin(true)}
+function petChin(soft){ch.pet=1.6;ch.pause=Math.max(ch.pause,1.2);S.chin.pets++;if(S.chin.pets%5===0)S.chin.love++;save();chSqueak(soft?1:2);nz({dur:.35,f:900,q:.5,g:.05,type:'lowpass'});
+ for(let k=0;k<(soft?3:7);k++)setTimeout(()=>fxa.emit(chin.position.clone().add(new V3((Math.random()-.5)*.5,1.1,(Math.random()-.5)*.5)),new V3((Math.random()-.5)*.4,.9,(Math.random()-.5)*.4),0xff7aa8,.22,1.3,0),k*90);
+ if(!soft&&Math.random()<.25)setTimeout(chSpin,900);checkAch()}
+function feedChin(){if(S.pel<=0){toast('Гранул нет — возьми бесплатно в лавке у колодца');return}if(!chHungry()&&S.chin.full-now()>FULL*.7){toast('Пуша сыта и отворачивается. Покорми, когда проголодается');chSqueak(1);return}
+ S.pel--;S.chin.full=now()+FULL;S.chin.meals++;S.chin.love+=2;save();ch.eat=2.2;ch.pause=2.4;renderBar();
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.12,8).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:0x9a6a3a}));const from=camera.position.clone().add(new V3(0,-1.5,-3).applyQuaternion(camera.quaternion)),to=chin.position.clone().add(new V3(0,.6,0));scene.add(m);let t=0;
+ gAnims.push(dt=>{t+=dt/.6;const e=ease(t);m.position.lerpVectors(from,to,e);m.position.y+=Math.sin(Math.PI*e)*1.2;m.rotation.x+=dt*9;if(t>=1){m.removeFromParent();return false}return true});
+ toast(`Ням! Пуша сыта на ${fmt(FULL)} · гранул осталось ${S.pel}`);checkAch()}
+function takePel(){const n=Math.max(0,10-S.pel);if(!n){toast('У тебя уже полная горсть гранул (10)');return}S.pel+=n;save();sfx.pop();renderBar(true,'fert');
+ for(let k=0;k<18;k++)fxa.emit(BOOTH_POS.clone().add(new V3(0,1.2,0)),rv(2.4).setY(1.5),0xc8925a,.1,.8,-4);toast(`+${n} гранул для шиншиллы · всего ${S.pel}`)}
 setTimeout(()=>{if(S.started)checkAch()},5000);
 function openCollection(){const sh=S.col.shell,fi=S.col.fish;
  modal({title:'Коллекция',text:`Ракушки ${sh.filter(Boolean).length}/6 · рыбки ${fi.filter(Boolean).length}/5 · бутылок ${S.col.bottle} · достижений ${ACH.filter(a=>S.ach[a.id]).length}/${ACH.length}`,
@@ -830,8 +893,8 @@ function updateGarden(dt){const t=gTime.value;
   const need=pl&&o.plantT>=1?(thirsty(pl)?'water':hungry(pl)?'food':null):null;o.bub.visible=!!need;
   if(need){o.bub.material.map=ICON[need];o.bub.userData.need=need;o.bub.position.set(0,o.proxy.scale.y+.8+Math.sin(t*2.4+i)*.12,0);o.bub.scale.setScalar(.95*(1+.08*Math.sin(t*5+i))*camK())}
  });
- {const b=booth.userData.bub;b.visible=S.booth>0;b.position.set(0,2.75+Math.sin(t*2)*.1,.3);b.scale.setScalar(.85*camK());booth.userData.sk.forEach((m,k)=>m.visible=k<S.booth)}
- updateFish(dt);updateBeach(dt);updateStones(dt);
+ {const b=booth.userData.bub;b.visible=S.booth>0||(S.pel===0&&chHungry());b.material.map=S.booth>0?ICON.bag:ICON.pel;b.position.set(0,2.75+Math.sin(t*2)*.1,.3);b.scale.setScalar(.85*camK());booth.userData.sk.forEach((m,k)=>m.visible=k<S.booth)}
+ updateFish(dt);updateBeach(dt);updateStones(dt);updateChin(dt);
  // бабочки
  for(const b of flies){const s=t*.22*(1+b.i*.12)+b.i*2.1,f=q=>new V3(Math.cos(q)*(5+3*Math.sin(q*.7+b.i))+Math.sin(q*2.3)*1.2,1.3+Math.sin(q*3)*.5+b.i*.18,Math.sin(q*1.3)*(6+2*Math.cos(q*.5)));
   const p=f(s);b.g.position.copy(p);b.g.lookAt(f(s+.02));const fl=Math.sin(t*20+b.i)*.9;b.l.rotation.z=fl;b.r.rotation.z=-fl;b.g.scale.setScalar(.4+dayK*.8);b.g.visible=dayK>.15}
@@ -1000,7 +1063,7 @@ function showModal(){const o=mq[0];if(!o){$('modal').classList.remove('on');retu
  $('modal').classList.add('on');$('mbox').querySelector('button')?.focus()}
 $('mbox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();const o=mq.shift();showModal();o.btns[+b.dataset.i].fn?.()});
 function lockText(k){return k==='coconut'?`собери 5 манго · ${Math.min(5,S.got.mango)}/5`:`собери 5 кокосов · ${Math.min(5,S.got.coconut)}/5`}
-function renderBar(bumpIt,bk){$('bar').innerHTML=`<div class="slot${bumpIt&&bk==='fert'?' bump':''}" data-fert="1"><span class="ico fert"></span><div><b>Удобрение</b><small>мешков ${S.fert}${S.booth?` · в будке ${S.booth}`:''}</small></div></div>`+KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
+function renderBar(bumpIt,bk){$('bar').innerHTML=`<div class="slot${bumpIt&&bk==='fert'?' bump':''}" data-fert="1"><span class="ico fert"></span><div><b>Удобрение</b><small>мешков ${S.fert}${S.booth?` · в будке ${S.booth}`:''} · гранул ${S.pel}</small></div></div>`+KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
 $('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat);return}if(e.target.closest('[data-fert]')){audio();openBooth()}});
 const dots=n=>`<div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
 function renderQuest(){let h;if(!S.open.coconut)h=`<b>Цель: собери 5 манго</b><div class="sub">Тогда откроется кокосовая пальма</div>${dots(Math.min(5,S.got.mango))}`;
@@ -1080,7 +1143,7 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
 $('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
-$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','На конце пирса лежат плоские камешки — нажми на них и пускай блинчики свайпом к морю. Самый дальний бросок — не изо всех сил.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
+$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','По саду гуляет шиншилла Пуша: она ходит вокруг ближайшего дерева или семечка, а если выбрать грядку — вокруг неё. Нажми на Пушу, чтобы погладить, и корми гранулами из лавки — они бесплатны. Сытая Пуша иногда радостно кружится.','На конце пирса лежат плоские камешки — нажми на них и пускай блинчики свайпом к морю. Самый дальний бросок — не изо всех сил.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
 $('bSound').textContent=S.sound?'Звук':'Без звука';
 $('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').textContent='🐚';
 
@@ -1088,7 +1151,7 @@ $('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').tex
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function castAt(e,cam,list){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(list,false)[0]}
 function gardenHit(e){
- {const L=shellObjs.map(g=>g.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);L.push(pile.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};if(u.skim)return{skim:true};return{shell:u.shell}}}
+ {const L=shellObjs.map(g=>g.userData.px);L.push(chin.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);L.push(pile.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.chin)return{chin:true};if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};if(u.skim)return{skim:true};return{shell:u.shell}}}
  const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(booth.userData.bub.visible)bs.push(booth.userData.bub);
  const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.booth?{booth:true}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
@@ -1100,7 +1163,7 @@ canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e
  if(skim)return;const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){$('bWaterAll').click();return}
- if(h.booth){openBooth();return}if(h.skim){startSkim();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
+ if(h.booth){openBooth();return}if(h.chin){if(chinHud.classList.contains('on'))petChin();else openChin();return}if(h.skim){startSkim();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
  if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
 canvas.addEventListener('pointermove',e=>{if(mode!=='garden'||e.pointerType!=='mouse'||down)return;const h=gardenHit(e);hover=h&&h.plot!=null?h.plot:-1;canvas.style.cursor=h?'pointer':'grab'});
@@ -1135,7 +1198,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
