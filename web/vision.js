@@ -207,4 +207,33 @@ function describeSeen(res, lang) {
   return t + ` Основные цвета: ${cols}.`;
 }
 
-if (typeof module !== "undefined") module.exports = { Vision, SEEN, describeSeen, colorName };
+// подпись к картинке называет предмет? сверяем с тем, что увидел Аид
+// разговорные синонимы: «кот» — тоже кошка
+const ALIAS = { 103: ["кот", "котик", "котенок", "kitten", "kitty", "мысығ"], 105: ["пес", "щенок", "собачк", "puppy", "doggy", "күшік"],
+  101: ["автомобиль", "авто", "тачк", "машинк"], 100: ["самолет"], 102: ["птичк", "воробей", "голубь"], 107: ["конь", "лошадк"] };
+function captionNames(caption) {
+  const t = " " + caption.toLowerCase().replace(/ё/g, "е") + " ";
+  let best = -1, len = 0;
+  for (const [i, ws] of Object.entries(ALIAS)) for (const w of ws)   // синоним — целое слово (плюс короткое окончание)
+    if (new RegExp(`[^a-zа-яәғқңөұүһі]${w}[a-zа-яәғқңөұүһі]{0,3}[^a-zа-яәғқңөұүһі]`).test(t) && w.length > len) { best = +i; len = w.length; }
+  SEEN.forEach((names, i) => names.forEach((n, k) => {
+    n = n.toLowerCase().replace(/ё/g, "е").replace(/^(a|an|the) /, "");
+    const stem = k < 2 && n.length > 4 && !n.includes(" ") ? n.slice(0, -1) : n;   // кошка → кошк: ловит «кошку», «кошки»
+    const re = new RegExp(`[^a-zа-яәғқңөұүһі]${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+    if (re.test(t) && stem.length > len) { best = i; len = stem.length; }
+  }));
+  return best;
+}
+function captionCheck(res, caption, lang) {
+  const m = captionNames(caption); if (m < 0) return "";
+  const k = VLI[lang] ?? 0, named = SEEN[m][k];
+  const rank = res.top.findIndex(([i, p]) => i === m && (p > 0.06 || i === res.top[0][0]));
+  const T = {
+    ru: [" Совпадает с подписью.", " Подпись похожа на правду: это один из моих вариантов.", ` С подписью не совпадает: там написано «${named}».`],
+    kk: [" Жазуыңызбен сәйкес келеді.", " Жазуыңыз шындыққа ұқсайды: бұл менің нұсқаларымның бірі.", ` Жазуыңызбен сәйкес келмейді: онда «${named}» деп жазылған.`],
+    en: [" That matches your caption.", " Your caption could be right: it's one of my guesses.", ` That doesn't match your caption («${named.replace(/^(a|an|the) /, "")}»).`],
+  }[lang] || [];
+  return T[rank === 0 ? 0 : rank > 0 ? 1 : 2];
+}
+
+if (typeof module !== "undefined") module.exports = { Vision, SEEN, describeSeen, colorName, captionNames, captionCheck };
