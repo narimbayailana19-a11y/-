@@ -809,8 +809,8 @@ const chin=(()=>{const g=new THREE.Group(),body=new THREE.Group();g.add(body);
  for(const s of[-1,1]){const ear=new THREE.Group();ear.position.set(s*.1,.13,-.05);ear.rotation.set(-.38,s*.55,s*-.42);ear.add(mk(earG,earM));ear.scale.setScalar(1.12);head.add(ear);ears.push(ear);
   const base=paint(new THREE.SphereGeometry(.05,12,8).scale(1.1,.7,.8),c=>c.copy(MID));furry(base,ear,0,.01,0);
   // глаза-бусинки по бокам головы
-  const eye=mk(new THREE.SphereGeometry(.046,20,16).scale(.8,.85,1),M(0x0a0a0c,{roughness:.08,metalness:.2}),s*.135,.035,.12);eye.rotation.y=s*.6;
-  eye.add(mk(new THREE.SphereGeometry(.009,8,6),M(0xffffff,{emissive:0x888888}),s*.01,.018,.036));head.add(eye);
+  const eye=mk(new THREE.SphereGeometry(.056,20,16).scale(.8,.85,1),M(0x0a0a0c,{roughness:.08,metalness:.2}),s*.135,.035,.12);eye.rotation.y=s*.6;
+  eye.add(mk(new THREE.SphereGeometry(.011,8,6),M(0xffffff,{emissive:0x888888}),s*.012,.022,.044));head.add(eye);
   // длинные усы: чёрные и белые
   for(let k=0;k<6;k++){const L=.26+Math.random()*.14,wh=new THREE.Mesh(new THREE.CylinderGeometry(.0013,.0006,L,4).translate(0,L/2,0).rotateZ(-s*Math.PI/2),M(k%2?0x1a1a1a:0xf2f2f2));
    wh.position.set(s*.045,-.045+(k%3)*.01,.205);wh.rotation.set(0,s*(-.25-k*.06),(k-2.5)*.07*s);head.add(wh)}
@@ -821,7 +821,7 @@ const chin=(()=>{const g=new THREE.Group(),body=new THREE.Group();g.add(body);
   furry(paint(new THREE.SphereGeometry(.12,16,12).scale(.8,.9,1.1),(c,x,y,z,nx,ny)=>{c.copy(MID).lerp(DARK,sm(.3,.9,ny)*.7);c.lerp(WHITE,sm(-.2,-.8,ny))}),body,s*.2,.16,-.14);
   const ft=mk(new THREE.SphereGeometry(.04,10,8).scale(.8,.5,2),pm,s*.2,.045,-.07);body.add(ft)}
  // пушистый хвост, тёмный сверху
- const tail=new THREE.Group();tail.position.set(0,.26,-.32);body.add(tail);
+ const tail=new THREE.Group();tail.position.set(0,.24,-.33);tail.scale.setScalar(1.35);body.add(tail);
  const tlG=paint(new THREE.SphereGeometry(.11,18,14).scale(.8,1.8,.8),(c,x,y,z,nx,ny,nz)=>{c.copy(MID).lerp(DARK,sm(-.3,.5,-nz)*.9)});
  const t1=furry(tlG,tail,0,.13,-.06);t1.rotation.x=-.55;tail.children.slice(-3).forEach(o=>o.rotation.x=-.55);
  const px=new THREE.Mesh(new THREE.SphereGeometry(.6,10,8),new THREE.MeshBasicMaterial());px.visible=false;px.position.y=.35;px.userData.chin=true;g.add(px);
