@@ -43,6 +43,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;color:var(--in
 .ico.coconut{background:radial-gradient(circle at 50% 20%,#2a160a 0 7%,transparent 8%),radial-gradient(circle at 38% 36%,#9a6a3e,#4a2c17)}
 .ico.orange{background:radial-gradient(circle at 35% 30%,#ffc46a,#ff8a12 60%,#e06a00)}
 .ico.mandarin{background:radial-gradient(circle at 35% 30%,#ffb35a,#ff6f10 60%,#d85500);border-radius:50%/42%;height:29px;margin-block:2px}
+.ico.fert{background:radial-gradient(circle at 50% 70%,#4caf3a 0 14%,transparent 15%),radial-gradient(circle at 40% 35%,#d0965a,#8a5a2e);border-radius:42% 42% 48% 48%/38% 38% 60% 60%}
 .ico.soil{background:radial-gradient(circle at 40% 35%,#8a6040,#4a3020)}
 .ico.off{filter:grayscale(1) brightness(.75);opacity:.55}
 .ico.sm{width:20px;height:20px}
@@ -54,6 +55,9 @@ button:active{transform:scale(.95)}
 button.ghost{background:light-dark(rgba(60,30,0,.08),rgba(255,255,255,.1));color:var(--ink)}
 button.green{background:#3fae4a;color:#fff}
 button.blue{background:#2a9fd6;color:#fff}
+button.brown{background:#a8743f;color:#fff}
+.bad{color:#e2483d!important}
+.fact{font-size:13px;color:var(--mut);margin:10px 0 0!important;padding:10px 12px;border-radius:12px;background:var(--chip);line-height:1.45}
 button.warn{background:#e2483d;color:#fff}
 button.sm{min-height:36px;padding:6px 10px;font-size:13px}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -151,11 +155,12 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* ================= основы ================= */
 const TURBO=location.hash==='#turbo';
 const SPEED=TURBO?2016:1;                 // турбо: неделя = 5 минут
-const HOUR=3600000,DAY=24*HOUR,GROW=7*DAY,REGROW=DAY,FIRST_FORM=GROW*.2,WET=6*HOUR;
+const HOUR=3600000,DAY=24*HOUR,GROW=7*DAY,REGROW=DAY,WET=8*HOUR,THIRST=8*HOUR,FOOD=36*HOUR,HUNGER=12*HOUR,EARLY=12*HOUR,COMPOST=12*HOUR;
 const KEY=TURBO?'mango-island-turbo-v1':'mango-island-v1';
 const KINDS=['mango','coconut','orange','mandarin'];
 const INFO={
@@ -175,15 +180,23 @@ const gTime={value:0};
 
 /* ================= сохранение ================= */
 function fresh(){const z=()=>({mango:0,coconut:0,orange:0,mandarin:0});const t=Date.now();
- return{v:1,clock:{g:t,r:t},born:t,seeds:{...z(),mango:1},basket:z(),eaten:z(),got:z(),cracked:0,open:{mango:true,coconut:false,orange:false,mandarin:false},plots:Array(PLOTS).fill(null),sound:true,started:false}}
+ return{v:1,clock:{g:t,r:t},born:t,seeds:{...z(),mango:1},basket:z(),eaten:z(),got:z(),cracked:0,fert:3,cmp:t,open:{mango:true,coconut:false,orange:false,mandarin:false},plots:Array(PLOTS).fill(null),sound:true,started:false}}
 let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==1)S=fresh();
 const now=()=>S.clock.g+(Date.now()-S.clock.r)*SPEED;
 const lastG=S.clock.g;
 function save(){S.clock={g:now(),r:Date.now()};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-const prog=pl=>clamp((now()-pl.at)/GROW);
-function slotsOf(pl){const b=INFO[pl.k].slots,n=b+Math.min(2,Math.floor(pl.love/3));while(pl.sl.length<n)pl.sl.push(pl.sl.length<b?pl.at+GROW:Math.max(pl.at+GROW,now()+REGROW));return n}
-function ripe(pl,i){const ra=pl.sl[i];const form=ra<=pl.at+GROW+1?FIRST_FORM:REGROW;return 1-(ra-now())/form}
+// рост копится: с хорошим уходом ровно 7 дней; от жажды скорость 35%, без подкормки 70%
+function rateAt(pl,x){let r=1;if(x>pl.wet+THIRST)r*=.35;if(x>pl.food+HUNGER)r*=.7;return r}
+function grownAt(pl,T){let g=pl.g,x=pl.t;if(T<=x)return g;const bp=[pl.wet+THIRST,pl.food+HUNGER].filter(b=>b>x&&b<T).sort((a,b)=>a-b);bp.push(T);
+ for(const b of bp){g+=(b-x)*rateAt(pl,(x+b)/2);x=b;if(g>=GROW)return GROW}return g}
+function commit(pl){pl.g=grownAt(pl,now());pl.t=now()}
+const prog=pl=>clamp(grownAt(pl,now())/GROW);
+const thirsty=pl=>now()>pl.wet,hungry=pl=>now()>pl.food;
+S.fert??=3;S.cmp??=now();
+S.plots.forEach(pl=>{if(pl&&pl.g==null){pl.g=Math.min(GROW,Math.max(0,now()-pl.at));pl.t=now();pl.food=now()+FOOD;pl.sl=pl.sl.map(x=>x<=pl.at+GROW+1?null:x)}});
+function slotsOf(pl){const b=INFO[pl.k].slots,n=b+Math.min(2,Math.floor(pl.love/3));while(pl.sl.length<n)pl.sl.push(pl.sl.length<b||prog(pl)<1?null:now()+REGROW);return n}
+function ripe(pl,i){const ra=pl.sl[i];return ra==null?(prog(pl)-.8)/.2:1-(ra-now())/REGROW}
 function ripeCount(pl){if(prog(pl)<.78)return 0;slotsOf(pl);let n=0;for(let i=0;i<pl.sl.length;i++)if(ripe(pl,i)>=1)n++;return n}
 function fmt(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),c=s%60;
  return d?`${d} д ${h} ч ${m} мин`:h?`${h} ч ${m} мин ${c} с`:m?`${m} мин ${c} с`:`${c} с`}
@@ -213,7 +226,8 @@ const sfx={
  peel(){nz({dur:.22,f:1200,f2:4200,q:2.5,g:.35});nz({t:.05,dur:.2,f:6000,q:.5,g:.12,type:'highpass'})},
  plant(){tone({f:260,f2:120,dur:.25,g:.25});nz({dur:.3,f:500,q:1,g:.3,type:'lowpass'})},
  chime(){[0,4,7,12,16,19].forEach((s,i)=>tone({t:i*.08,f:523.25*2**(s/12),dur:.9,type:'triangle',g:.13}))},
- tick(){tone({f:1800,f2:2400,dur:.05,g:.06})}
+ tick(){tone({f:1800,f2:2400,dur:.05,g:.06})},
+ feed(){for(let i=0;i<16;i++)nz({t:.35+i*.045+Math.random()*.03,dur:.04,f:4000+Math.random()*3000,q:3,g:.09,type:'bandpass'});nz({dur:.3,f:600,q:1,g:.15,type:'lowpass'})}
 };
 function ambience(){
  const s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;
@@ -353,7 +367,7 @@ const grassU={uTime:gTime,uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PL
   fragmentShader:`uniform vec3 uLight;varying float vH;varying float vS;varying float vR;
   void main(){vec3 c=mix(vec3(.06,.18,.03),vec3(.32,.55,.1)+vR*vec3(.12,.08,0.),vH);c*=uLight*(1.-vS*.55)*1.15;gl_FragColor=vec4(c,1.);}`});
  const im=new THREE.InstancedMesh(bg,gm,N);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
- for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9)continue;
+ for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9||Math.hypot(P.x-3.6,P.z-2.4)<1.05)continue;
   Q.setFromAxisAngle(UP,ISL()*TAU);const s=.6+ISL()*.9;Sv.set(1,s,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
  im.count=k;im.frustumCulled=false;scene.add(im)}
 // цветы
@@ -415,24 +429,58 @@ const plots=PLOT_POS.map((pos,i)=>{const g=new THREE.Group();g.position.copy(pos
  return{i,g,mm,ring,proxy,tree:null,seed:null,plantT:1,waterT:0,can:null}});
 
 /* ================= деревья ================= */
-function leafGeo(w,l,bend){const g=new THREE.PlaneGeometry(w,l,1,5);g.translate(0,l/2,0);const p=g.attributes.position;
- for(let i=0;i<p.count;i++){const y=p.getY(i)/l,x=p.getX(i)*Math.sin(Math.PI*clamp(y*1.05+.03));p.setX(i,x);p.setZ(i,bend*y*y*l-Math.abs(x)*.5)}g.computeVertexNormals();return g}
-function growMat(mat,u){const inj=sh=>{sh.uniforms.uP=u;sh.uniforms.uTime=gTime;
- sh.vertexShader='attribute float aT;uniform float uP;uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
- float gg=clamp((uP-aT)/.07,0.,1.);gg=gg*gg*(3.-2.*gg);transformed*=gg;
- float sw=sin(uTime*1.7+aT*53.)*.06*position.y+sin(uTime*3.3+aT*91.)*.015;transformed.x+=sw;transformed.z+=sw*.6;`)};
- mat.onBeforeCompile=inj;const dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dm.onBeforeCompile=inj;return dm}
 const _M=new THREE.Matrix4(),_S=new V3(),_x=new V3(),_y=new V3(),_z=new V3(),_c=new THREE.Color(),_c2=new THREE.Color();
+// лист: основание в нуле, растёт вдоль +y, лицом к +z; prof(u) — полуширина 0..1 на доле длины u
+function bladeGeo(l,w,prof,{fold=.35,bend=.1,wave=0,pleat=0,seg=12,cols=4}={}){const g=new THREE.PlaneGeometry(1,1,cols,seg),p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const sx=p.getX(i)*2,u=p.getY(i)+.5,hw=prof(u)*w*.5,x=sx*hw;
+  p.setXYZ(i,x,u*l,bend*u*u*l-Math.abs(x)*fold+wave*Math.sin(u*28)*Math.abs(sx)+pleat*Math.cos(sx*Math.PI*2.5)*hw)}
+ g.computeVertexNormals();return g}
+function leafGeo(w,l,bend){return bladeGeo(l,w,u=>Math.sin(Math.PI*clamp(u*1.05+.03)),{fold:.5,bend})}
+const ni=g=>g.index?g.toNonIndexed():g;
+function withColor(g,c){g=ni(g);const n=g.attributes.position.count,a=new Float32Array(n*3);_c.set(c);for(let i=0;i<n;i++)a.set([_c.r,_c.g,_c.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g}
+const LEAF={
+ // манго: ланцетный, длинный, кожистый, с волнистым краем
+ mango:()=>bladeGeo(.8,.2,u=>{if(u<.1)return .1;const v=(u-.1)/.9;return Math.pow(Math.sin(Math.PI*Math.min(1,v)),.8)*(1-.28*v)},{fold:.22,bend:.06,wave:.006,seg:14}),
+ // апельсин: яйцевидный, с крылатым черешком
+ orange:()=>bladeGeo(.46,.25,u=>{if(u<.2)return .08+.34*Math.sin(Math.PI*u/.2);const v=(u-.2)/.8;return Math.pow(Math.sin(Math.PI*Math.pow(v,.85)),.75)},{fold:.3,bend:.04,seg:14}),
+ // мандарин: узкий ланцетный, крылышко поменьше
+ mandarin:()=>bladeGeo(.4,.17,u=>{if(u<.13)return .1+.2*Math.sin(Math.PI*u/.13);const v=(u-.13)/.87;return Math.pow(Math.sin(Math.PI*v),.9)*(1-.2*v)},{fold:.3,bend:.04,seg:12}),
+ // кокос: узкий листочек перистого листа, сложенный «домиком»
+ palm:()=>bladeGeo(1,.11,u=>Math.min(1,u*10)*(1-Math.pow(u,3)),{fold:.55,bend:.12,seg:6,cols:2}),
+ // кокос: ювенильный цельный лист, раздвоенный на конце, гофрированный
+ bifid:()=>{const lobe=s=>{const g=bladeGeo(1.05,.36,u=>{if(u<.22)return .12;const v=(u-.22)/.78;return Math.pow(Math.sin(Math.PI*Math.pow(v,.7)),.6)},{fold:.1,bend:.16,pleat:.07,seg:14,cols:8});g.rotateZ(s*.3);return g};return mergeGeometries([lobe(1),lobe(-1)])}};
+// метёлка манго: ось и сотни мелких розово-кремовых цветков
+const PANICLE=(()=>{const R=rnd(77),parts=[withColor(new THREE.CylinderGeometry(.008,.014,.5,5).translate(0,.25,0),0xa8402e)];
+ for(let i=0;i<8;i++){const y=.08+i*.05,r=(.5-y)*.3;parts.push(withColor(new THREE.CylinderGeometry(.004,.004,r,3).rotateZ(Math.PI/2).translate(r/2,0,0).rotateY(i*2.4).translate(0,y,0),0xb04a3a))}
+ for(let i=0;i<40;i++){const y=.06+R()*.44,r=(.5-y)*.32*Math.sqrt(R()),a=R()*TAU;parts.push(withColor(new THREE.IcosahedronGeometry(.017+R()*.01,0).translate(Math.cos(a)*r,y,Math.sin(a)*r),[0xfff0b0,0xffd27a,0xff9a8a,0xfff6d8][i%4]))}
+ return mergeGeometries(parts)})();
+// цветок цитруса: пять белых лепестков и жёлтые тычинки
+const FLOWER=(()=>{const parts=[];for(let k=0;k<5;k++)parts.push(withColor(new THREE.PlaneGeometry(.05,.09,1,2).translate(0,.045,0).rotateX(-Math.PI/2+.6).rotateY(k*TAU/5),0xffffff));
+ parts.push(withColor(new THREE.IcosahedronGeometry(.017,0).translate(0,.015,0),0xbfd84a));for(let k=0;k<8;k++)parts.push(withColor(new THREE.CylinderGeometry(.002,.002,.045,3).translate(Math.cos(k)*.012,.03,Math.sin(k)*.012),0xffe04a));
+ return mergeGeometries(parts)})();
+const THORN=new THREE.ConeGeometry(.013,.09,4).translate(0,.045,0);
+function growMat(mat,U){const inj=sh=>{Object.assign(sh.uniforms,{uP:U.p,uTime:gTime,uYoung:U.young,uYK:U.yk,uDry:U.dry});
+ sh.vertexShader='attribute float aT;uniform float uP,uTime,uYK,uDry;uniform vec3 uYoung;\n'+sh.vertexShader
+ .replace('#include <begin_vertex>',`#include <begin_vertex>
+ float age=uP-aT;transformed*=smoothstep(0.,.06,age);float yk=(1.-smoothstep(.03,.16,age))*uYK;float L2=position.y*position.y;
+ transformed.z-=(yk*1.3+uDry*.55)*L2;transformed.y-=(yk*.3+uDry*.14)*L2;
+ float sw=sin(uTime*1.7+aT*53.)*.06*position.y+sin(uTime*3.3+aT*91.)*.015;transformed.x+=sw;transformed.z+=sw*.6;`)
+ .replace('#include <color_vertex>',`#include <color_vertex>
+ #ifdef USE_INSTANCING_COLOR
+ vColor.rgb=mix(vColor.rgb,uYoung,(1.-smoothstep(.03,.13,uP-aT))*uYK*.9);vColor.rgb=mix(vColor.rgb,vec3(.42,.36,.08),uDry*.55);
+ #endif`)};
+ mat.onBeforeCompile=inj;const dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dm.onBeforeCompile=inj;return dm}
 function leafMatrix(p,d,s,roll){_y.copy(d).normalize();_z.copy(UP).addScaledVector(_y,-_y.y);if(_z.lengthSq()<1e-4)_z.set(0,0,1);_z.normalize();_z.applyAxisAngle(_y,roll);_x.crossVectors(_y,_z);
  _M.makeBasis(_x,_y,_z);_M.scale(_S.setScalar(s));_M.setPosition(p);return _M}
-function instLeaves(list,geo,mat,uP){const depth=growMat(mat,uP);const im=new THREE.InstancedMesh(geo,mat,list.length);const aT=new Float32Array(list.length);
- list.forEach((l,i)=>{im.setMatrixAt(i,leafMatrix(l.p,l.d,l.s,l.roll));im.setColorAt(i,_c.set(l.col));aT[i]=l.t});
+function instLeaves(list,geo,mat,U){const depth=growMat(mat,U),n=Math.max(1,list.length);const im=new THREE.InstancedMesh(geo,mat,n);const aT=new Float32Array(n).fill(9);
+ list.forEach((l,i)=>{im.setMatrixAt(i,leafMatrix(l.p,l.d,l.s,l.roll));if(l.col!=null)im.setColorAt(i,_c.set(l.col));aT[i]=l.t});
  geo.setAttribute('aT',new THREE.InstancedBufferAttribute(aT,1));im.customDepthMaterial=depth;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;im.raycast=()=>{};return im}
+const mkU=(young,yk)=>({p:{value:0},young:{value:new THREE.Color(young)},yk:{value:yk},dry:{value:0}});
 
 const TREE={
- mango:{bark:0x6b4a32,trunk:1.55,rad:.27,depth:3,split0:3,spread:.82,lenK:.74,seg:.16,up:.22,leaves:95,rc:1.05,lw:.24,ll:.72,cols:[0x2c6326,0x356f2b,0x3f8231,0x2a5a22,0x4a8f36],young:0x8a5232,rough:.55,hang:.42,flower:0xffd9a8,h:5.2},
- orange:{bark:0x7a5d43,trunk:1.05,rad:.17,depth:3,split0:3,spread:.9,lenK:.72,seg:.16,up:.28,leaves:90,rc:.85,lw:.24,ll:.42,cols:[0x24561f,0x2c6626,0x357a2c,0x2f6a28],rough:.32,hang:.1,flower:0xffffff,h:3.8},
- mandarin:{bark:0x7a5d43,trunk:.9,rad:.15,depth:3,split0:3,spread:.95,lenK:.7,seg:.16,up:.26,leaves:85,rc:.78,lw:.21,ll:.36,cols:[0x2f6a27,0x3a7d2e,0x44893a,0x356f2b],rough:.32,hang:.08,flower:0xfffbe8,h:3.3}};
+ mango:{bark:0x5e4130,stem:0xa04a3a,young:0x8e3426,yk:1,trunk:1.55,rad:.27,depth:3,split0:3,spread:.8,lenK:.74,seg:.15,up:.2,twigs:4,tl:.6,cols:[0x24561f,0x2c6326,0x335f24,0x2a5a22],rough:.42,hang:.55,h:5.4},
+ orange:{bark:0x6f5a45,stem:0x5f8f35,young:0x9ccf55,yk:.85,trunk:1.0,rad:.16,depth:3,split0:3,spread:.9,lenK:.72,seg:.15,up:.28,twigs:5,tl:.5,alt:10,cols:[0x1f4f1c,0x245a20,0x2b6526],rough:.26,hang:.12,h:3.9,thorn:1},
+ mandarin:{bark:0x6f5a45,stem:0x5f8f35,young:0xa8d860,yk:.85,trunk:.9,rad:.15,depth:3,split0:3,spread:.95,lenK:.7,seg:.15,up:.26,twigs:5,tl:.45,alt:11,cols:[0x275e22,0x2f6a27,0x377530],rough:.28,hang:.1,h:3.4,thorn:1}};
 
 function mangoShape(x,y,z){let X=x*.78,Y=y*1.12,Z=z*.62;X+=.16*y*y-.06;if(y<0){const k=1+.14*y;X*=k;Z*=k}if(y<-.6)X+=.12*(-y-.6);return[X,Y,Z]}
 const FRUIT_GEO={
@@ -447,68 +495,124 @@ const fruitProxyGeo=new THREE.SphereGeometry(.5,8,6);
 function makeFruit(kind,plot,slot){const m=new THREE.Mesh(FRUIT_GEO[kind],new THREE.MeshStandardMaterial({vertexColors:kind==='mango',roughness:kind==='coconut'?.75:.4,bumpMap:kind==='orange'||kind==='mandarin'?texDimple:null,bumpScale:.5}));
  m.castShadow=true;const px=new THREE.Mesh(fruitProxyGeo,new THREE.MeshBasicMaterial());px.visible=false;px.position.y=-.25;px.userData={plot,slot};m.add(px);m.userData={plot,slot,proxy:px};m.raycast=()=>{};return m}
 
-function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.Group(),uP={value:0},uB={value:0};
- const bark=new THREE.MeshStandardMaterial({color:c.bark,roughness:.95});const parts=[],nodes=[];
- const branch=(s,d,len,rad,depth,t0)=>{const t1=t0+c.seg;const geo=new THREE.CylinderGeometry(rad*.68,rad,len,8,1);geo.translate(0,len/2,0);
-  const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);parts.push({m,t0,t1});
-  const e=s.clone().addScaledVector(d,len);nodes.push({p:e,t:t1,depth});if(depth>=c.depth)return;
-  const n=depth===0?c.split0:(R()<.35?3:2);const u=new V3().crossVectors(d,Math.abs(d.y)>.9?new V3(1,0,0):UP).normalize(),v=new V3().crossVectors(d,u);const a0=R()*TAU;
-  for(let i=0;i<n;i++){const a=a0+i/n*TAU+(R()-.5)*.6,sp=c.spread*(.75+R()*.5);
-   const nd=d.clone().multiplyScalar(Math.cos(sp)).addScaledVector(u,Math.cos(a)*Math.sin(sp)).addScaledVector(v,Math.sin(a)*Math.sin(sp));nd.y+=c.up;nd.normalize();
-   branch(e,nd,len*c.lenK*(.85+R()*.3),rad*.62,depth+1,t1-c.seg*.35)}};
+function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
+ const bark=new THREE.MeshStandardMaterial({color:c.stem,roughness:.9}),thornM=new THREE.MeshStandardMaterial({color:0x52602a,roughness:.6});const parts=[],nodes=[];
+ const thorns=(m,len,rad,n)=>{if(!c.thorn)return;for(let k=0;k<n;k++){const t=new THREE.Mesh(THORN,thornM),a=R()*TAU;t.position.set(Math.cos(a)*rad*.8,len*(.2+R()*.7),Math.sin(a)*rad*.8);t.quaternion.setFromUnitVectors(UP,new V3(Math.cos(a),.6,Math.sin(a)).normalize());t.raycast=()=>{};m.add(t)}};
+ const seg=(s,d,len,rad,t0,t1)=>{const geo=new THREE.CylinderGeometry(rad*.68,rad,len,7,1);geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);parts.push({m,t0,t1});return m};
+ const tilt=(axis,ang,az)=>{const u=new V3().crossVectors(axis,Math.abs(axis.y)>.95?new V3(1,0,0):UP).normalize(),v=new V3().crossVectors(axis,u);return axis.clone().multiplyScalar(Math.cos(ang)).addScaledVector(u,Math.sin(ang)*Math.cos(az)).addScaledVector(v,Math.sin(ang)*Math.sin(az)).normalize()};
+ const branch=(s,d,len,rad,depth,t0)=>{const t1=t0+c.seg,m=seg(s,d,len,rad,t0,t1);thorns(m,len,rad,depth?2:1);const e=s.clone().addScaledVector(d,len);nodes.push({p:e,s:s.clone(),d:d.clone(),len,t:t1,depth});if(depth>=c.depth)return;
+  const n=depth===0?c.split0:(R()<.35?3:2),a0=R()*TAU;
+  for(let i=0;i<n;i++){const nd=tilt(d,c.spread*(.75+R()*.5),a0+i/n*TAU+(R()-.5)*.6);nd.y+=c.up;nd.normalize();branch(e,nd,len*c.lenK*(.85+R()*.3),rad*.62,depth+1,t1-c.seg*.35)}};
  branch(new V3(),new V3((R()-.5)*.12,1,(R()-.5)*.12).normalize(),c.trunk,c.rad,0,.02);
- const tips=nodes.filter(n=>n.depth===c.depth);
- const leaves=[];for(const nd of nodes){const tip=nd.depth===c.depth;const k=Math.round(c.leaves*(tip?1:nd.depth===0?.4:.28)),rc=c.rc*(tip?1:.6);
-  for(let i=0;i<k;i++){const dir=new V3(R()*2-1,R()*2-1,R()*2-1);if(dir.lengthSq()<.01)dir.set(0,1,0);dir.normalize();const p=nd.p.clone().addScaledVector(dir,rc*(.35+.65*Math.cbrt(R())));p.y+=rc*.12;
-   const od=dir.clone();od.y=od.y*.45-(kind==='mango'?.28:.05);leaves.push({p,d:od,s:.8+R()*.45,roll:(R()-.5)*1.4,t:Math.max(.03,nd.t-.1+R()*.14),col:kind==='mango'&&R()<.035?c.young:c.cols[Math.floor(R()*c.cols.length)]})}}
- g.add(instLeaves(leaves,leafGeo(c.lw,c.ll,.12),new THREE.MeshStandardMaterial({roughness:c.rough,side:THREE.DoubleSide}),uP));
- // цветы
- const fl=[];for(const nd of tips)for(let i=0;i<(kind==='mango'?7:6);i++){const dir=new V3(R()*2-1,R()*.9+.2,R()*2-1).normalize();fl.push({p:nd.p.clone().addScaledVector(dir,c.rc*(.85+R()*.25)),d:dir.clone().lerp(UP,.5),s:.7+R()*.6,roll:R()*6,t:R()*.25,col:c.flower})}
- const fgeo=kind==='mango'?new THREE.ConeGeometry(.07,.32,6).translate(0,.16,0):new THREE.IcosahedronGeometry(.07,0).translate(0,.05,0);
- g.add(instLeaves(fl,fgeo,new THREE.MeshStandardMaterial({roughness:.6,emissive:c.flower,emissiveIntensity:.25}),uB));
- // плоды
- const fruits=[];for(let i=0;i<8;i++){const nd=tips[(i*5+Math.floor(R()*3))%tips.length];const out=new V3(nd.p.x,0,nd.p.z);if(out.lengthSq()<.01)out.set(R()-.5,0,R()-.5);out.normalize();
-  const anchor=nd.p.clone().addScaledVector(out,c.rc*.8).add(new V3((R()-.5)*.3,-c.rc*.62,(R()-.5)*.3));
-  const st=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,c.hang,4).translate(0,-c.hang/2,0),new THREE.MeshStandardMaterial({color:0x5a6a2a}));st.position.copy(anchor);st.raycast=()=>{};g.add(st);
-  const f=makeFruit(kind,plot,i);f.position.copy(anchor).add(new V3(0,-c.hang,0));f.rotation.y=R()*TAU;g.add(f);fruits.push({m:f,st})}
- return{kind,g,fruits,h:c.h,update(p){const s=.26+.74*ease(p/.8);g.scale.setScalar(s);for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}
-  uP.value=p;uB.value=(smooth(.6,.66,p)*(1-smooth(.8,.88,p)))*1.35;return s}}}
+ const tips=nodes.filter(n=>n.depth===c.depth),cen=tips.reduce((a,n)=>a.add(n.p),new V3()).multiplyScalar(1/tips.length);cen.y-=.4;
+ const leaves=[],ends=[];
+ const L=(p,d,t,s=1)=>leaves.push({p,d,s:s*(.85+R()*.3),roll:(R()-.5)*.8,t:Math.max(.02,t),col:c.cols[Math.floor(R()*c.cols.length)]});
+ // манго растёт «рывками»: на конце побега — розетка листьев одного возраста
+ const rosette=(p,axis,n,t,droop,sz)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const d=tilt(axis,.9+R()*.5,a0+j*2.4);d.y-=droop;L(p.clone(),d.normalize(),t+j*.004,sz)}};
+ // у цитрусов листья очерёдные, по спирали вдоль побега
+ const alternate=(s,axis,len,n,t0,t1)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const f=.15+.85*j/n,d=tilt(axis,.75+R()*.35,a0+j*2.4);d.y-=.15;L(s.clone().addScaledVector(axis,len*f),d.normalize(),lerp(t0,t1,f))}};
+ const st=nodes[0];
+ if(kind==='mango'){rosette(st.s.clone().addScaledVector(st.d,st.len*.55),st.d,7,.11,.25,1.2);rosette(st.p,st.d,9,.17,.2,1.2)}else alternate(st.s,st.d,st.len,9,.05,.17);
+ for(const nd of nodes)if(nd.depth>0&&nd.depth<c.depth){if(kind==='mango')rosette(nd.p,nd.d,6,nd.t-.02,.25,.9);else alternate(nd.s,nd.d,nd.len,5,nd.t-c.seg,nd.t)}
+ for(const nd of tips)for(let k=0;k<c.twigs;k++){const d=nd.p.clone().sub(cen).normalize().add(rv(.9)).add(new V3(0,.35,0)).normalize(),len=c.tl*(.7+R()*.6),t0=nd.t-.03+R()*.04,t1=t0+.07;
+  const tw=seg(nd.p,d,len,.028,t0,t1);thorns(tw,len,.028,1);const e=nd.p.clone().addScaledVector(d,len);ends.push({p:e,d,t:t1});
+  if(kind==='mango'){rosette(nd.p.clone().addScaledVector(d,len*.45),d,6,t1-.04,.3,.9);rosette(e,d,11+Math.floor(R()*4),t1+R()*.06,.3,1)}
+  else{alternate(nd.p,d,len,c.alt,t0+.02,t1+.03);rosette(e,d,3,t1+.02,.1,.9)}}
+ g.add(instLeaves(leaves,LEAF[kind](),new THREE.MeshStandardMaterial({roughness:c.rough,side:THREE.DoubleSide}),U));
+ const fl=[];for(const e of ends){if(kind==='mango')fl.push({p:e.p,d:e.d.clone().add(new V3(0,1.3,0)).normalize(),s:.8+R()*.5,roll:R()*6,t:R()*.3});
+  else for(let k=0;k<3;k++)fl.push({p:e.p.clone().add(rv(.2)),d:tilt(e.d,.7,R()*TAU),s:1+R()*.4,roll:R()*6,t:R()*.3})}
+ g.add(instLeaves(fl,(kind==='mango'?PANICLE:FLOWER).clone(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:0x332211,emissiveIntensity:.3}),UB));
+ // плоды висят на концах нижних наружных побегов
+ const pool=ends.slice().sort((a,b)=>(a.p.y-Math.hypot(a.p.x,a.p.z)*.6)-(b.p.y-Math.hypot(b.p.x,b.p.z)*.6)).slice(0,Math.max(8,Math.ceil(ends.length*.6)));
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ const fruits=[];for(let i=0;i<8;i++){const a=pool[i%pool.length].p.clone().add(new V3(0,-.05,0)),sm=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,c.hang,4).translate(0,-c.hang/2,0),new THREE.MeshStandardMaterial({color:0x5a6a2a}));
+  sm.position.copy(a);sm.raycast=()=>{};g.add(sm);const f=makeFruit(kind,plot,i);f.position.copy(a).add(new V3(0,-c.hang,0));f.rotation.y=R()*TAU;g.add(f);fruits.push({m:f,st:sm})}
+ return{kind,g,fruits,h:c.h,update(p,dry){const s=.42+.58*ease(p/.8);g.scale.setScalar(s);for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}
+  bark.color.set(c.stem).lerp(_c2.set(c.bark),smooth(.08,.45,p));U.p.value=p;U.dry.value=dry;UB.p.value=smooth(.6,.66,p)*(1-smooth(.8,.88,p))*1.35;return s}}}
 
-function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),uP={value:0};const H=5.6,lx=(R()-.5)*1.8,lz=(R()-.5)*1.8;
+function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d86a,.6);const H=5.6,lx=(R()-.5)*1.8,lz=(R()-.5)*1.8;
  const curve=new THREE.QuadraticBezierCurve3(new V3(0,0,0),new V3(lx*.05,H*.5,lz*.05),new V3(lx,H,lz));
  const b1=new THREE.MeshStandardMaterial({color:0x8c6c4c,roughness:.95}),b2=new THREE.MeshStandardMaterial({color:0x6c5036,roughness:1});const parts=[],N=18;
- for(let i=0;i<N;i++){const a=curve.getPoint(i/N),b=curve.getPoint((i+1)/N),d=b.clone().sub(a),len=d.length();d.normalize();const r=lerp(.3,.17,i/N);
+ // ствол появляется поздно: сначала пальма — розетка листьев у земли
+ for(let i=0;i<N;i++){const a=curve.getPoint(i/N),b=curve.getPoint((i+1)/N),d=b.clone().sub(a),len=d.length();d.normalize();const r=lerp(.32,.17,i/N);
   const geo=new THREE.CylinderGeometry(r*1.13,r*.9,len*1.03,10,1);geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,i%2?b1:b2);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);
-  const t0=.1+i/N*.52;parts.push({m,t0,t1:t0+.06})}
- const crown=new THREE.Group();g.add(crown);const rm=new THREE.MeshStandardMaterial({color:0x6f8a2c,roughness:.7});const leafs=[],rach=[],nF=13;
- for(let k=0;k<nF;k++){const th=k/nF*TAU*2.618+R()*.3,dH=new V3(Math.cos(th),0,Math.sin(th)),side=new V3(-dH.z,0,dH.x),Lf=2.5+R()*.8,lift=.5+R()*.4,t=.02+(k/nF)*.55;
+  const t0=.42+i/N*.42;parts.push({m,t0,t1:t0+.05})}
+ const crown=new THREE.Group();g.add(crown);
+ // росток из «глазка» ореха
+ const shoot=new THREE.Mesh(new THREE.ConeGeometry(.06,.45,6).translate(0,.22,0),new THREE.MeshStandardMaterial({color:0x8a9a3a,roughness:.7}));shoot.position.y=.15;shoot.raycast=()=>{};crown.add(shoot);
+ // первые листья — цельные, раздвоенные «рыбьим хвостом»
+ const juvM=new THREE.MeshStandardMaterial({color:0x4f9a35,roughness:.55,side:THREE.DoubleSide}),JG=LEAF.bifid(),juv=[];
+ for(let k=0;k<5;k++){const m=new THREE.Mesh(JG,juvM),az=k*2.4+R(),tl=.3+k*.16;m.quaternion.setFromRotationMatrix(leafMatrix(new V3(),new V3(Math.cos(az)*Math.sin(tl),Math.cos(tl),Math.sin(az)*Math.sin(tl)),1,0));
+  m.position.y=.15;m.castShadow=true;m.raycast=()=>{};crown.add(m);juv.push({m,t:.07+k*.045,s:1.35+k*.1})}
+ const rm=new THREE.MeshStandardMaterial({color:0x6f8a2c,roughness:.7}),leafs=[],rach=[],nF=13;
+ for(let k=0;k<nF;k++){const th=k/nF*TAU*2.618+R()*.3,dH=new V3(Math.cos(th),0,Math.sin(th)),side=new V3(-dH.z,0,dH.x),Lf=2.5+R()*.8,lift=.5+R()*.4,t=.26+(k/nF)*.5;
   const pts=[];for(let j=0;j<=10;j++){const s=j/10;pts.push(dH.clone().multiplyScalar(Lf*s).add(new V3(0,Lf*(lift*s-.9*s*s)+.08,0)))}
-  const cv=new THREE.CatmullRomCurve3(pts);const tube=new THREE.Mesh(new THREE.TubeGeometry(cv,18,.035,5),rm);tube.castShadow=true;tube.raycast=()=>{};crown.add(tube);rach.push({m:tube,t});
+  const cv=new THREE.CatmullRomCurve3(pts),tube=new THREE.Mesh(new THREE.TubeGeometry(cv,18,.035,5),rm);tube.castShadow=true;tube.raycast=()=>{};crown.add(tube);rach.push({m:tube,t});
   for(let j=2;j<=27;j++){const s=j/28,p=cv.getPoint(s),tan=cv.getTangent(s);for(const sg of[-1,1]){const dir=side.clone().multiplyScalar(sg).addScaledVector(tan,.5).add(new V3(0,-.5-s*.45,0)).normalize();
    leafs.push({p,d:dir,s:(.45+.6*Math.sin(Math.PI*(.12+.82*s)))*(.9+R()*.2),roll:(R()-.5)*.4,t:t+s*.05,col:R()<.1?0x8a9a3a:[0x3d7f2a,0x4a8f30,0x569a36][Math.floor(R()*3)]})}}}
- crown.add(instLeaves(leafs,leafGeo(.11,1,.12),new THREE.MeshStandardMaterial({roughness:.6,side:THREE.DoubleSide}),uP));
- const fruits=[];for(let i=0;i<8;i++){const a=i/8*TAU+R()*.3;const f=makeFruit('coconut',plot,i);f.position.set(Math.cos(a)*.32,-.05-(i%2)*.14,Math.sin(a)*.32);crown.add(f);fruits.push({m:f})}
- return{kind:'coconut',g,fruits,h:6.4,update(p){for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}
-  crown.position.copy(curve.getPoint(clamp((p-.1)/.58)));const cs=.32+.68*ease(p/.75);crown.scale.setScalar(cs);
-  for(const q of rach){const k=smooth(q.t,q.t+.07,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,k))}uP.value=p;return cs}}}
+ crown.add(instLeaves(leafs,LEAF.palm(),new THREE.MeshStandardMaterial({roughness:.6,side:THREE.DoubleSide}),U));
+ // соцветия: кремовые метёлки из пазух листьев
+ const infl=new THREE.Group(),im=new THREE.MeshStandardMaterial({color:0xf0dc90,roughness:.6,emissive:0x443311,emissiveIntensity:.4});
+ for(let k=0;k<3;k++){const a=k*2.1+.4,b=new THREE.Group();b.position.set(Math.cos(a)*.3,-.05,Math.sin(a)*.3);for(let j=0;j<9;j++){const l=.4+R()*.35,s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.018,l,4).translate(0,-l/2,0),im);s.rotation.set((R()-.5)*.9,R()*TAU,(R()-.5)*.9+.4);b.add(s)}
+  b.rotation.y=-a;infl.add(b)}crown.add(infl);
+ const fruits=[];for(let i=0;i<8;i++){const a=i/8*TAU+R()*.3,f=makeFruit('coconut',plot,i);f.position.set(Math.cos(a)*.32,-.05-(i%2)*.14,Math.sin(a)*.32);crown.add(f);fruits.push({m:f})}
+ return{kind:'coconut',g,fruits,h:6.4,update(p,dry){for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}
+  crown.position.copy(curve.getPoint(clamp((p-.42)/.46)));crown.scale.setScalar(.32+.68*ease(p/.8));
+  const sk=smooth(.02,.06,p)*(1-smooth(.1,.16,p));shoot.visible=sk>0;shoot.scale.setScalar(Math.max(1e-4,sk));
+  for(const q of juv){const k=smooth(q.t,q.t+.06,p)*(1-smooth(.5,.62,p));q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,k*q.s))}
+  juvM.color.set(0x4f9a35).lerp(_c2.set(0x8a7040),smooth(.42,.56,p)+dry*.3);
+  for(const q of rach){const k=smooth(q.t,q.t+.07,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,k))}
+  const bl=smooth(.6,.66,p)*(1-smooth(.8,.9,p));infl.visible=bl>0;infl.scale.setScalar(Math.max(1e-4,bl));U.p.value=p;U.dry.value=dry;return .18+.82*smooth(.05,.88,p)}}}
 
 const SEED_GEO={mango:new THREE.SphereGeometry(1,20,14).scale(.13,.22,.06),coconut:new THREE.SphereGeometry(.34,20,14).scale(1,1.12,1),orange:new THREE.SphereGeometry(1,10,8).scale(.06,.09,.04),mandarin:new THREE.SphereGeometry(1,10,8).scale(.055,.08,.04)};
-const SEED_MAT={mango:new THREE.MeshStandardMaterial({map:texSeed,roughness:.9}),coconut:new THREE.MeshStandardMaterial({map:texFiber,roughness:1}),orange:new THREE.MeshStandardMaterial({color:0xf4ead0}),mandarin:new THREE.MeshStandardMaterial({color:0xf4ead0})};
-function disposeTree(o){o.g.traverse(m=>{if(m.geometry&&!Object.values(FRUIT_GEO).includes(m.geometry)&&m.geometry!==fruitProxyGeo)m.geometry.dispose();if(m.material&&m.material!==lanternMat)m.material.dispose()});o.g.removeFromParent()}
+const SEED_MAT={mango:new THREE.MeshStandardMaterial({map:texSeed,roughness:.9}),coconut:new THREE.MeshStandardMaterial({map:texNut,roughness:.9}),orange:new THREE.MeshStandardMaterial({color:0xf4ead0}),mandarin:new THREE.MeshStandardMaterial({color:0xf4ead0})};
+function disposeTree(o){o.g.traverse(m=>{if(m.geometry&&!Object.values(FRUIT_GEO).includes(m.geometry)&&m.geometry!==fruitProxyGeo&&m.geometry!==THORN)m.geometry.dispose();if(m.material&&m.material!==lanternMat)m.material.dispose()});o.g.removeFromParent()}
 function syncPlot(i){const pl=S.plots[i],o=plots[i];
  if(o.tree&&(!pl||o.tree.kind!==pl.k||o.tree.seedId!==pl.seed)){disposeTree(o.tree);o.tree=null;if(o.seed){o.seed.removeFromParent();o.seed=null}}
- if(pl&&!o.tree){o.tree=pl.k==='coconut'?buildPalm(pl.seed,i):buildCanopy(pl.k,pl.seed,i);o.tree.seedId=pl.seed;o.g.add(o.tree.g);o.tree.update(prog(pl));
+ if(pl&&!o.tree){o.tree=pl.k==='coconut'?buildPalm(pl.seed,i):buildCanopy(pl.k,pl.seed,i);o.tree.seedId=pl.seed;o.g.add(o.tree.g);o.tree.update(prog(pl),0);o.si=null;
   o.seed=new THREE.Mesh(SEED_GEO[pl.k],SEED_MAT[pl.k]);o.seed.castShadow=true;o.seed.rotation.set(.3,1,pl.k==='mango'?1.3:0);o.g.add(o.seed)}}
+
+/* ================= уход: вода, удобрение, компост ================= */
+function iconTex(draw){return ctex(128,128,x=>{x.beginPath();x.arc(64,64,58,0,TAU);x.fillStyle='#fffaf0';x.fill();x.lineWidth=5;x.strokeStyle='rgba(60,30,0,.25)';x.stroke();draw(x)})}
+const sackIcon=(x,plus)=>{x.fillStyle='#b07a44';x.beginPath();x.moveTo(44,46);x.lineTo(84,46);x.quadraticCurveTo(102,72,94,98);x.quadraticCurveTo(64,110,34,98);x.quadraticCurveTo(26,72,44,46);x.fill();
+ x.fillStyle='#7a4c24';x.fillRect(46,40,36,9);x.fillStyle='#b07a44';x.beginPath();x.moveTo(50,40);x.lineTo(40,22);x.lineTo(57,32);x.lineTo(64,18);x.lineTo(71,32);x.lineTo(88,22);x.lineTo(78,40);x.fill();
+ if(plus){x.fillStyle='#fff';x.fillRect(58,62,12,32);x.fillRect(48,72,32,12)}else{x.fillStyle='#4caf3a';x.beginPath();x.ellipse(56,78,8,16,-.6,0,TAU);x.fill();x.beginPath();x.ellipse(72,78,8,16,.6,0,TAU);x.fill()}};
+const ICON={water:iconTex(x=>{x.fillStyle='#2a9fd6';x.beginPath();x.moveTo(64,16);x.bezierCurveTo(72,38,96,58,96,80);x.arc(64,80,32,0,Math.PI);x.bezierCurveTo(32,58,56,38,64,16);x.fill();
+  x.fillStyle='rgba(255,255,255,.75)';x.beginPath();x.ellipse(51,82,6,12,.35,0,TAU);x.fill()}),food:iconTex(x=>sackIcon(x,false)),bag:iconTex(x=>sackIcon(x,true))};
+const bubble=()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:ICON.water,depthTest:false,transparent:true,color:0xe6e6e6}));s.renderOrder=10;s.visible=false;return s};
+plots.forEach((o,i)=>{o.bub=bubble();o.bub.userData={bubble:true,plot:i};o.g.add(o.bub)});
+const CMP_POS=new V3(3.6,0,2.4);
+const compost=new THREE.Group();compost.position.copy(CMP_POS);compost.rotation.y=.5;{const wd=new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.9}),wd2=new THREE.MeshStandardMaterial({color:0x6e4628,roughness:.95});
+ for(let s=0;s<4;s++){const side=new THREE.Group();for(let j=0;j<3;j++){const b=new THREE.Mesh(new THREE.BoxGeometry(1.3,.16,.08),j%2?wd:wd2);b.position.y=.14+j*.21;b.castShadow=b.receiveShadow=true;side.add(b)}
+  side.rotation.y=s*Math.PI/2;side.position.set(Math.sin(s*Math.PI/2)*.62,0,Math.cos(s*Math.PI/2)*.62);compost.add(side)}
+ for(const[x,z]of[[.62,.62],[-.62,.62],[.62,-.62],[-.62,-.62]]){const p=new THREE.Mesh(new THREE.BoxGeometry(.1,.8,.1),wd2);p.position.set(x,.4,z);p.castShadow=true;compost.add(p)}
+ const heap=new THREE.Mesh(new THREE.SphereGeometry(.62,24,12,0,TAU,0,Math.PI/2).scale(1,.55,1),new THREE.MeshStandardMaterial({color:0x3a2616,roughness:1,bumpMap:soilBump,bumpScale:3}));heap.position.y=.45;heap.receiveShadow=true;compost.add(heap);
+ for(let k=0;k<10;k++){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.06+hash(k)*.04,0),new THREE.MeshStandardMaterial({color:[0xff9a1f,0x4f8f2e,0xffc93a,0x6e4524,0xf4efe4][k%5],roughness:.7}));const a=k*2.3,r=hash(k+5)*.42;m.position.set(Math.cos(a)*r,.76-r*.4,Math.sin(a)*r);compost.add(m)}
+ const proxy=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,1.3,8).translate(0,.65,0),new THREE.MeshBasicMaterial());proxy.visible=false;proxy.userData.compost=true;compost.add(proxy);compost.userData.proxy=proxy;
+ const bub=bubble();bub.material.map=ICON.bag;bub.userData={compost:true};compost.add(bub);compost.userData.bub=bub;scene.add(compost)}
+const compostAvail=()=>Math.min(3,Math.floor((now()-S.cmp)/COMPOST));
+function collectCompost(){const n=compostAvail();if(!n){toast(`Компост ещё перепревает: следующий мешок через ${fmt(S.cmp+COMPOST-now())}`);return}
+ S.fert+=n;S.cmp=n>=3?now():S.cmp+n*COMPOST;save();renderBar(true,'fert');panelSig='';sfx.pop();
+ for(let k=0;k<24;k++)fxa.emit(CMP_POS.clone().add(new V3(0,1,0)),rv(3),0xb8ff8a,.12,.9,0,2);toast(`+${n} ${n>1?'мешка':'мешок'} удобрения · всего ${S.fert}`)}
+function makeSack(){const g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:0xb07a44,roughness:.95,bumpMap:texDimple,bumpScale:1});
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12).scale(1,1.2,.85),m),n=new THREE.Mesh(new THREE.CylinderGeometry(.1,.16,.16,10),m);n.position.y=.38;const mouth=new THREE.Object3D();mouth.position.y=.48;
+ g.add(b,n,mouth);g.traverse(x=>x.castShadow=true);g.userData.mouth=mouth;return g}
+function feedPlot(i,quiet){const pl=S.plots[i],o=plots[i];if(!pl)return false;
+ if(now()<pl.food-EARLY){if(!quiet)toast(`Пока рано: удобрения хватит ещё ${fmt(pl.food-now())}. Лишнее обожжёт корни`);return false}
+ if(S.fert<=0){if(!quiet)toast('Удобрения нет. Мешки копятся в компостной куче у колодца');return false}
+ commit(pl);const was=hungry(pl);S.fert--;pl.food=now()+FOOD;if(was)pl.love++;
+ o.feedT=2.2;if(!o.sack){o.sack=makeSack();scene.add(o.sack)}sfx.feed();save();renderBar();panelSig='';
+ if(!quiet)toast(was?`Подкормлено! Забота +1 · мешков осталось ${S.fert}`:`Подкормлено · мешков осталось ${S.fert}`);return true}
 
 /* ================= логика сада ================= */
 let mode='garden',sel=-1,hover=-1,lastInteract=0,focusGoal=null;
 const gAnims=[];
-function plant(i,k){if(S.seeds[k]<=0||S.plots[i])return;S.seeds[k]--;S.plots[i]={k,at:now(),wet:now()+WET,love:0,sl:[],seed:(Math.random()*1e9)|0};syncPlot(i);plots[i].plantT=0;
+function plant(i,k){if(S.seeds[k]<=0||S.plots[i])return;S.seeds[k]--;S.plots[i]={k,at:now(),g:0,t:now(),wet:now()+WET,food:now()+FOOD,love:0,sl:[],seed:(Math.random()*1e9)|0};syncPlot(i);plots[i].plantT=0;
  sfx.plant();save();renderAll();toast(`${INFO[k].name}: посажено. Первый урожай — через 7 дней`)}
 function waterPlot(i,quiet){const pl=S.plots[i];if(!pl)return;const o=plots[i];o.waterT=2.2;if(!o.can){o.can=makeCan();scene.add(o.can)}
- const dry=now()>pl.wet;pl.wet=now()+WET;if(dry){pl.love++;if(!quiet)toast(`Забота +1 · всего ${pl.love}`)}else if(!quiet)toast('Земля уже влажная — дереву хорошо');save()}
+ commit(pl);const dry=now()>pl.wet;pl.wet=now()+WET;panelSig='';if(dry){pl.love++;if(!quiet)toast(`Забота +1 · всего ${pl.love}`)}else if(!quiet)toast('Земля уже влажная — дереву хорошо');save()}
 function harvest(i,j,silent){const pl=S.plots[i],o=plots[i];if(!pl||!o.tree)return false;const r=ripe(pl,j);
- if(r<1){if(!silent)toast(`Ещё зреет: ${Math.floor(clamp(r)*100)}% · осталось ${fmt(pl.sl[j]-now())}`);return false}
+ if(r<1){if(!silent)toast(pl.sl[j]==null?`Ещё зреет: ${Math.floor(clamp(r)*100)}% — созреет вместе с деревом`:`Ещё зреет: ${Math.floor(clamp(r)*100)}% · осталось ${fmt(pl.sl[j]-now())}`);return false}
  const f=o.tree.fruits[j].m;flyFruit(f,pl.k);pl.sl[j]=now()+REGROW;S.basket[pl.k]++;S.got[pl.k]++;sfx.pop();save();
  setTimeout(()=>{renderBar(true,pl.k);renderQuest();checkUnlocks()},650);return true}
 function shake(i){const o=plots[i];if(!o.tree)return;o.shakeT=1;sfx.rustle();const top=o.g.position.clone().add(new V3(0,o.tree.h*.6,0));
@@ -528,14 +632,15 @@ function updateGarden(dt){const t=gTime.value;
  plots.forEach((o,i)=>{const pl=S.plots[i];const wet=pl&&now()<pl.wet?1:0;o.mm.color.lerp(_c.set(wet?0x3a2616:0x6e4c2e),.05);
   const on=sel===i?1:hover===i?.6:0;o.ring.material.opacity=lerp(o.ring.material.opacity,on*(.65+.35*Math.sin(t*4)),.15);o.ring.visible=o.ring.material.opacity>.01;
   grassU.uTrees.value[i].z=0;
-  if(pl&&o.tree){const p=prog(pl);const s=o.tree.update(p);grassU.uTrees.value[i].z=smooth(.15,.7,p);
+  if(pl&&o.tree){const p=prog(pl);o.dry=lerp(o.dry||0,now()>pl.wet+THIRST?1:thirsty(pl)?.35:0,.03);const s=o.tree.update(p,o.dry);
+   const si=stages(pl.k).indexOf(stageOf(pl.k,p));if(o.si!=null&&si>o.si){toast(`${INFO[pl.k].tree}: ${stageOf(pl.k,p)[1].toLowerCase()}!`);sfx.tick();const w=o.g.position.clone().add(new V3(0,1.5,0));for(let q=0;q<30;q++)fxa.emit(w,rv(3),0xd8ffa0,.12,1,0,1.5)}o.si=si;grassU.uTrees.value[i].z=smooth(.15,.7,p);
    o.proxy.scale.set(lerp(1.3,2.3,smooth(.2,.8,p)),Math.max(.7,o.tree.h*s),lerp(1.3,2.3,smooth(.2,.8,p)));
    if(o.shakeT>0){o.shakeT=Math.max(0,o.shakeT-dt*1.4);}o.tree.g.rotation.z=Math.sin(t*.9+i)*.012+Math.sin(t*22)*.05*(o.shakeT||0)**2;o.tree.g.rotation.x=Math.cos(t*.7+i*2)*.01;
    const n=slotsOf(pl);o.tree.fruits.forEach((f,j)=>{let r=-1;if(j<n&&p>=.78)r=ripe(pl,j);const vis=r>0;f.m.visible=vis;if(f.st)f.st.visible=vis;f.m.userData.proxy.visible=false;
     if(vis){const k=clamp(r);f.m.scale.setScalar(.22+.78*ease(k));ripeCol(pl.k,k,f.m.material.color);const rp=r>=1;f.m.material.emissive.set(rp?0xff8a20:0);f.m.material.emissiveIntensity=rp?.12+.1*Math.sin(t*3+j):0;
      if(rp&&Math.random()<dt*1.1){const w=new V3();f.m.getWorldPosition(w);fxa.emit(w.add(rv(.5)).add(new V3(0,-.2,0)),new V3(0,.3,0),0xfff1b0,.13,1,0)}}});
    // семечко в земле
-   const sink=pl.k==='coconut'?smooth(.25,.45,p):smooth(.02,.08,p);
+   const sink=pl.k==='coconut'?smooth(.45,.6,p):smooth(.02,.06,p);
    if(o.plantT<1){o.plantT=Math.min(1,o.plantT+dt*1.6);const e=o.plantT;const b=Math.abs(Math.cos(e*Math.PI*2.5))*(1-e)**2;o.seed.position.y=lerp(3,.18,ease(e))+b*.6;
     if(e>=1){for(let k=0;k<26;k++)fx.emit(o.g.position.clone().add(new V3(0,.25,0)),new V3((Math.random()-.5)*3,1.5+Math.random()*2.5,(Math.random()-.5)*3),[0x5a3a20,0x7a5232][k%2],.12,1.2)}}
    else o.seed.position.y=lerp(.16,-.3,sink)*(pl.k==='coconut'?1:1);
@@ -544,7 +649,14 @@ function updateGarden(dt){const t=gTime.value;
   if(o.waterT>0){o.waterT-=dt;const c=o.can,k=o.waterT;const tilt=smooth(2.2,1.9,k)*(1-smooth(.35,0,k));c.visible=k>0;c.position.copy(o.g.position).add(new V3(.8,2.3+Math.sin(t*3)*.05,0));c.rotation.z=tilt*.75;
    if(tilt>.7){const w=new V3();c.userData.rose.getWorldPosition(w);for(let q=0;q<3;q++)fx.emit(w.clone().add(rv(.12)),new V3(-1.2+(Math.random()-.5)*.6,-.2,(Math.random()-.5)*.7),0x9fdcff,.07,.9,-9);}
    if(k<=0)c.visible=false}
+  if(o.feedT>0){o.feedT-=dt;const c=o.sack,k=o.feedT,tilt=smooth(2.2,1.8,k)*(1-smooth(.35,0,k));c.visible=k>0;c.position.copy(o.g.position).add(new V3(-.7,2.1+Math.sin(t*3)*.05,.3));c.rotation.z=tilt*2.1;
+   if(tilt>.8){const w=new V3();c.userData.mouth.getWorldPosition(w);for(let q=0;q<3;q++)fx.emit(w.clone().add(rv(.15)),new V3((Math.random()-.5)*.8,-.5,(Math.random()-.5)*.8),[0xf4f1e6,0x8fbf4a,0x6a4a2a][q],.06,1,-9)}
+   if(k<1&&!o.fedFx){o.fedFx=1;for(let q=0;q<30;q++)fxa.emit(o.g.position.clone().add(new V3((Math.random()-.5)*2,.25,(Math.random()-.5)*2)),new V3(0,.6+Math.random(),0),0x9fff7a,.1,1.1,0)}
+   if(k<=0){c.visible=false;o.fedFx=0}}
+  const need=pl&&o.plantT>=1?(thirsty(pl)?'water':hungry(pl)?'food':null):null;o.bub.visible=!!need;
+  if(need){o.bub.material.map=ICON[need];o.bub.userData.need=need;o.bub.position.set(0,o.proxy.scale.y+.8+Math.sin(t*2.4+i)*.12,0);o.bub.scale.setScalar(.95*(1+.08*Math.sin(t*5+i))*camK())}
  });
+ {const b=compost.userData.bub,n=compostAvail();b.visible=n>0;b.position.set(0,1.75+Math.sin(t*2)*.1,0);b.scale.setScalar(.85*camK());if(Math.random()<dt*.8)fx.emit(CMP_POS.clone().add(new V3((Math.random()-.5)*.6,.8,(Math.random()-.5)*.6)),new V3(0,.35,0),0xd8d0c8,.22,2.5,0,.2)}
  // бабочки
  for(const b of flies){const s=t*.22*(1+b.i*.12)+b.i*2.1,f=q=>new V3(Math.cos(q)*(5+3*Math.sin(q*.7+b.i))+Math.sin(q*2.3)*1.2,1.3+Math.sin(q*3)*.5+b.i*.18,Math.sin(q*1.3)*(6+2*Math.cos(q*.5)));
   const p=f(s);b.g.position.copy(p);b.g.lookAt(f(s+.02));const fl=Math.sin(t*20+b.i)*.9;b.l.rotation.z=fl;b.r.rotation.z=-fl;b.g.scale.setScalar(.4+dayK*.8);b.g.visible=dayK>.15}
@@ -578,7 +690,7 @@ function startEat(k){if(S.basket[k]<=0)return;S.basket[k]--;save();audio();mode=
 function exitEat(){if(eater){eater.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});eater.root.removeFromParent();eater=null}eAnims.length=0;
  mode='garden';$('eat').classList.add('hide');['top','bar'].forEach(id=>$(id).classList.remove('hide'));controls.enabled=true;eatCtl.enabled=false;bloom.strength=.5;bloom.threshold=.88;rpass.scene=scene;rpass.camera=camera;renderAll()}
 function started(){if(!eater.started){eater.started=true;eatHUD(null,null,null,eater.acts())}}
-function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;save();sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
+function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;S.fert++;text+=' Очистки ушли в компост: +1 мешок удобрения.';save();sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
  const btns=[];if(S.seeds[kind]>0)btns.push({label:'Посадить',fn:()=>{exitEat();openPlantSpot(kind)}});
  if(S.basket[kind]>0)btns.push({label:`Ещё ${INFO[kind].acc} (${S.basket[kind]})`,cls:'ghost',fn:()=>{exitEat();startEat(kind)}});
  btns.push({label:'В сад',cls:btns.length?'ghost':'',fn:exitEat});modal({ico:kind,title,text,btns})}
@@ -713,8 +825,8 @@ function showModal(){const o=mq[0];if(!o){$('modal').classList.remove('on');retu
  $('modal').classList.add('on');$('mbox').querySelector('button')?.focus()}
 $('mbox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();const o=mq.shift();showModal();o.btns[+b.dataset.i].fn?.()});
 function lockText(k){return k==='coconut'?`собери 5 манго · ${Math.min(5,S.got.mango)}/5`:`собери 5 кокосов · ${Math.min(5,S.got.coconut)}/5`}
-function renderBar(bumpIt,bk){$('bar').innerHTML=KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
-$('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat)}});
+function renderBar(bumpIt,bk){const ca=compostAvail();$('bar').innerHTML=`<div class="slot${bumpIt&&bk==='fert'?' bump':''}" data-fert="1"><span class="ico fert"></span><div><b>Удобрение</b><small>мешков ${S.fert}${ca?` · в компосте ${ca}`:''}</small></div></div>`+KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
+$('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat);return}if(e.target.closest('[data-fert]')){audio();collectCompost()}});
 const dots=n=>`<div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
 function renderQuest(){let h;if(!S.open.coconut)h=`<b>Цель: собери 5 манго</b><div class="sub">Тогда откроется кокосовая пальма</div>${dots(Math.min(5,S.got.mango))}`;
  else if(!S.open.orange)h=`<b>Цель: собери 5 кокосов</b><div class="sub">Тогда откроются апельсин и мандарин</div>${dots(Math.min(5,S.got.coconut))}`;
@@ -727,58 +839,92 @@ function checkUnlocks(){
   modal({ico:'orange',title:'Открыты апельсин и мандарин!',text:'Пять кокосов собрано. Держи по косточке апельсина и мандарина. Их нужно чистить от кожуры и есть по долькам — а внутри иногда прячутся косточки.',btns:[{label:'Посадить',fn:()=>openPlantSpot('orange')},{label:'Позже',cls:'ghost'}]})}}
 function confetti(){const c=controls.target.clone().add(new V3(0,3,0));for(let k=0;k<160;k++)fxa.emit(c,new V3((Math.random()-.5)*12,Math.random()*10+3,(Math.random()-.5)*12),[0xffd23a,0xff6f10,0x7bc043,0xff4fa0,0x3a8dff][k%5],.18,2.6,-6,.6)}
 
-const STAGES=[[0,'Семечко в земле'],[.07,'Росток'],[.2,'Саженец'],[.42,'Молодое дерево'],[.6,'Цветёт'],[.8,'Завязались плоды'],[1,'Плодоносит']];
-const stageOf=p=>{let s=STAGES[0][1];for(const[t,n]of STAGES)if(p>=t)s=n;return s};
+const STAGES={
+ mango:[[0,'Косточка в земле','В одной косточке манго часто прячется несколько зародышей — может взойти сразу пара ростков.'],
+  [.04,'Проклюнулся росток','Первым из земли выходит красноватый стебелёк, а семядоли остаются в косточке под землёй.'],
+  [.1,'Первые листья','Молодые листья манго медно-красные и висят мягкими тряпочками. Через пару дней они твердеют и зеленеют.'],
+  [.24,'Сеянец','Манго растёт рывками: пауза — и вдруг на макушке целая розетка новых листьев.'],
+  [.38,'Саженец ветвится','Каждый прирост заканчивается розеткой длинных узких листьев. Новые — снова красные.'],
+  [.5,'Молодое дерево','Взрослые листья жёсткие, кожистые и пахнут смолой, если их потереть.'],
+  [.62,'Цветёт метёлками','В одной метёлке сотни крошечных розово-жёлтых цветков, но плодом станут лишь несколько.'],
+  [.8,'Завязались плоды','Плоды висят на длинных плодоножках и наливаются от зелёного к жёлто-красному.'],
+  [1,'Плодоносит','Спелое манго пахнет у плодоножки и чуть поддаётся при нажатии.']],
+ coconut:[[0,'Орех в земле','Кокос — огромное семя: внутри запас воды и еды для ростка на целые месяцы.'],
+  [.04,'Росток из «глазка»','Из одного из трёх «глазков» вылезает острый росток, а внутри ореха растёт губка, которая пьёт кокосовую воду.'],
+  [.1,'Первые цельные листья','Первые листья пальмы не перистые, а цельные и раздвоенные на конце — как рыбий хвост.'],
+  [.28,'Перистые листья','Новые листья расщепляются на десятки узких листочков, а старые цельные постепенно засыхают.'],
+  [.42,'Растёт ствол','Сначала пальма живёт розеткой у земли и лишь потом поднимает ствол. Кольца на нём — следы опавших листьев.'],
+  [.62,'Цветёт','Из пазух листьев свисают кремовые метёлки-соцветия.'],
+  [.8,'Зреют кокосы','Молодые кокосы зелёные и полны воды, а созревая, буреют.'],
+  [1,'Плодоносит','Пальма даёт новые грозди кокосов круглый год.']],
+ citrus:[[0,'Косточка в земле','Семядоли цитрусов остаются в земле, а наружу выходит сразу зелёный стебелёк.'],
+  [.04,'Прорастает','Из одной косточки нередко поднимается несколько ростков — это двойники материнского дерева.'],
+  [.1,'Первые листочки','Листья растут поочерёдно, по спирали. У черешка каждого есть маленькое «крылышко».'],
+  [.24,'Сеянец с колючками','На молодых побегах появляются острые колючки — так деревце защищается.'],
+  [.4,'Молодое деревце','Посмотри лист на просвет: в нём точки-железки с ароматным маслом.'],
+  [.62,'Цветёт белыми цветами','Пятилепестковые белые цветки пахнут на весь сад.'],
+  [.8,'Завязались плоды','Зелёные плоды долго растут и только в конце окрашиваются в оранжевый.'],
+  [1,'Плодоносит','Спелые плоды могут долго висеть на дереве и не портиться.']]};
+const stages=k=>STAGES[k==='mango'||k==='coconut'?k:'citrus'];
+const stageOf=(k,p)=>{let s=stages(k)[0];for(const st of stages(k))if(p>=st[0])s=st;return s};
 let panelSig='',digConfirm=0;
 function select(i){sel=i;panelSig='';lastInteract=performance.now();if(i>=0){const pl=S.plots[i];focusGoal={t:plots[i].g.position.clone().add(new V3(0,pl?lerp(1,3,prog(pl)):1,0)),d:(pl?lerp(11,17,prog(pl)):12)*camK()}}renderPanel()}
 function buildPanel(i){const pl=S.plots[i];
  if(!pl){const avail=KINDS.filter(k=>S.open[k]);const any=avail.some(k=>S.seeds[k]>0);
   return`<div class="ph"><span class="ico soil"></span><div><h3>Грядка ${i+1}</h3><small>Свободная земля</small></div><button class="ghost x" data-a="close" aria-label="Закрыть">✕</button></div>
-  <p>${any?'Что посадим? От посадки до первого урожая — ровно 7 дней.':'Семян пока нет. Съешь плод — получишь косточку.'}</p>
+  <p>${any?'Что посадим? При хорошем уходе до первого урожая — ровно 7 дней.':'Семян пока нет. Съешь плод — получишь косточку.'}</p>
   <div class="btns">${avail.map(k=>`<button data-a="plant" data-k="${k}" ${S.seeds[k]?'':'disabled'}><span class="ico sm ${k}"></span>${INFO[k].name} · ${S.seeds[k]}</button>`).join('')}</div>`}
- const p=prog(pl),rc=ripeCount(pl),wet=now()<pl.wet,dig=digConfirm>performance.now();
- return`<div class="ph"><span class="ico ${pl.k}"></span><div><h3>${INFO[pl.k].tree}</h3><small>${stageOf(p)}</small></div><button class="ghost x" data-a="close" aria-label="Закрыть">✕</button></div>
+ const p=prog(pl),rc=ripeCount(pl),dig=digConfirm>performance.now(),st=stageOf(pl.k,p);
+ return`<div class="ph"><span class="ico ${pl.k}"></span><div><h3>${INFO[pl.k].tree}</h3><small>${st[1]}</small></div><button class="ghost x" data-a="close" aria-label="Закрыть">✕</button></div>
  <div class="row"><span id="ppct"></span><span id="pleft" style="text-align:right"></span></div><div class="prog"><i id="pbar"></i></div>
- <div class="kv"><span>Почва</span><span id="pwet"></span></div>
+ <div class="kv"><span>Вода</span><span id="pwet"></span></div>
+ <div class="kv"><span>Удобрение</span><span id="pfood"></span></div>
+ <div class="kv"><span>Скорость роста</span><span id="prate"></span></div>
  <div class="kv"><span>Забота</span><span><span class="hearts">${'♥'.repeat(Math.min(6,pl.love))}</span><span class="mut">${'♥'.repeat(Math.max(0,6-pl.love))}</span></span></div>
- <div class="kv"><span>Плодов в урожае</span><span>${slotsOf(pl)}</span></div>
- <div class="kv"><span>Урожай</span><span id="pfr"></span></div>
- <div class="btns"><button class="blue" data-a="water">${wet?'Полить ещё':'Полить'}</button>${rc?`<button class="green" data-a="harvest">Собрать (${rc})</button>`:''}<button class="${dig?'warn':'ghost'}" data-a="dig">${dig?'Точно выкопать?':'Выкопать'}</button></div>
- <p class="mut" style="font-size:13px">${p<1?'Поливай, когда земля высохнет: за заботу дерево даст больше плодов.':'Спелые плоды светятся — нажми на них, чтобы сорвать. После сбора новый плод зреет 24 часа.'}</p>`}
+ <div class="kv"><span>Урожай · ${slotsOf(pl)} плодов</span><span id="pfr"></span></div>
+ <div class="btns"><button class="blue" data-a="water">Полить</button><button class="brown" data-a="feed">Удобрить · ${S.fert}</button>${rc?`<button class="green" data-a="harvest">Собрать (${rc})</button>`:''}<button class="${dig?'warn':'ghost'}" data-a="dig">${dig?'Точно выкопать?':'Выкопать'}</button></div>
+ <p class="fact">${st[2]}</p>`}
 function renderPanel(){const P=$('panel');if(sel<0||mode!=='garden'){P.classList.add('hide');return}P.classList.remove('hide');const pl=S.plots[sel];
- const sig=sel+'|'+(pl?[pl.k,stageOf(prog(pl)),ripeCount(pl),now()<pl.wet,pl.love,digConfirm>performance.now(),slotsOf(pl)].join():KINDS.map(k=>S.seeds[k]+''+S.open[k]).join());
+ const sig=sel+'|'+(pl?[pl.k,stageOf(pl.k,prog(pl))[1],ripeCount(pl),pl.love,digConfirm>performance.now(),slotsOf(pl),S.fert].join():KINDS.map(k=>S.seeds[k]+''+S.open[k]).join());
  if(sig!==panelSig){panelSig=sig;P.innerHTML=buildPanel(sel)}
  if(pl){const p=prog(pl);$('ppct').textContent=(p*100).toFixed(TURBO?2:4)+'%';$('pbar').style.width=p*100+'%';
-  $('pleft').innerHTML=p<1?`до урожая<br><b>${fmt(pl.at+GROW-now())}</b>`:'<b>взрослое дерево</b>';
-  $('pwet').textContent=now()<pl.wet?`влажная ещё ${fmt(pl.wet-now())}`:'сухая — полей!';
-  if(p<.78)$('pfr').textContent='ещё нет';else{const rc=ripeCount(pl);let nx=Infinity;for(let j=0;j<pl.sl.length;j++)if(ripe(pl,j)<1)nx=Math.min(nx,pl.sl[j]-now());
+  const rt=rateAt(pl,now()+1);$('pleft').innerHTML=p<1?`до урожая<br><b>${fmt((GROW-grownAt(pl,now()))/rt)}</b>`:'<b>взрослое дерево</b>';
+  const pw=$('pwet');pw.textContent=!thirsty(pl)?`влажная ещё ${fmt(pl.wet-now())}`:now()>pl.wet+THIRST?'засыхает! полей скорее':`хочет пить · засохнет через ${fmt(pl.wet+THIRST-now())}`;pw.className=thirsty(pl)?'bad':'';
+  const pf=$('pfood');pf.textContent=!hungry(pl)?`хватит ещё ${fmt(pl.food-now())}`:now()>pl.food+HUNGER?'голодает! подкорми':`просит подкормку · ещё ${fmt(pl.food+HUNGER-now())}`;pf.className=hungry(pl)?'bad':'';
+  const pr=$('prate');pr.textContent=p>=1?'взрослое':`${Math.round(rt*100)}%${rt<1?(now()>pl.wet+THIRST?' — от жажды':' — без подкормки'):''}`;pr.className=rt<1&&p<1?'bad':'';
+  if(p<.78)$('pfr').textContent='ещё нет';else{const rc=ripeCount(pl);let nx=Infinity;for(let j=0;j<pl.sl.length;j++)if(pl.sl[j]!=null&&ripe(pl,j)<1)nx=Math.min(nx,pl.sl[j]-now());
    $('pfr').textContent=`${rc} спелых${nx<Infinity?` · след. через ${fmt(nx)}`:''}`}}}
 $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();const a=b.dataset.a,i=sel;
  if(a==='close')select(-1);
  if(a==='plant'){plant(i,b.dataset.k);select(i)}
  if(a==='water')waterPlot(i),sfx.water();
+ if(a==='feed')feedPlot(i);
  if(a==='harvest'){const pl=S.plots[i];let n=0;pl.sl.forEach((_,j)=>{if(ripe(pl,j)>=1)setTimeout(()=>harvest(i,j,true),n++*140)});}
  if(a==='dig'){if(digConfirm>performance.now()){disposeTree(plots[i].tree);plots[i].tree=null;if(plots[i].seed){plots[i].seed.removeFromParent();plots[i].seed=null}S.plots[i]=null;digConfirm=0;save();sfx.plant();toast('Грядка свободна')}else digConfirm=performance.now()+3000}
  panelSig='';renderPanel()});
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
 $('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
-$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Поливай, когда земля сухая (раз в 6 часов): каждые 3 полива с сухой земли дают дереву +1 плод.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.'],btns:[{label:'Понятно'}]});
+$('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Удобрение копится в компостной куче (мешок раз в 12 часов) и после каждого съеденного фрукта.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.'],btns:[{label:'Понятно'}]});
 $('bSound').textContent=S.sound?'Звук':'Без звука';
 
 /* ================= ввод ================= */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function castAt(e,cam,list){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(list,false)[0]}
 function gardenHit(e){
+ const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(compost.userData.bub.visible)bs.push(compost.userData.bub);
+ const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.compost?{compost:true}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
  const hf=castAt(e,camera,fr);fr.forEach(p=>p.visible=false);if(hf)return{fruit:hf.object.userData};
- const h=castAt(e,camera,[...plots.map(o=>o.proxy),well.userData.proxy]);if(!h)return null;if(h.object.userData.well)return{well:true};return{plot:h.object.userData.plot}}
+ const h=castAt(e,camera,[...plots.map(o=>o.proxy),well.userData.proxy,compost.userData.proxy]);if(!h)return null;if(h.object.userData.well)return{well:true};if(h.object.userData.compost)return{compost:true};return{plot:h.object.userData.plot}}
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};lastInteract=performance.now();audio()});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(moved>8||dt>700)return;
  if(mode==='eat'){if(!eater)return;const h=castAt(e,eatCam,eater.targets);if(h)eater.hit(h);return}
  const h=gardenHit(e);if(!h){select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){$('bWaterAll').click();return}
+ if(h.compost){collectCompost();return}
+ if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
 canvas.addEventListener('pointermove',e=>{if(mode!=='garden'||e.pointerType!=='mouse'||down)return;const h=gardenHit(e);hover=h&&h.plot!=null?h.plot:-1;canvas.style.cursor=h?'pointer':'grab'});
 controls.addEventListener('start',()=>{focusGoal=null;lastInteract=performance.now()});
@@ -809,10 +955,10 @@ resize();updateSky();renderAll();requestAnimationFrame(loop);
 setTimeout(()=>{$('load').style.opacity=0;setTimeout(()=>$('load').remove(),700)},150);
 function showGame(){['top','bar'].forEach(id=>$(id).classList.remove('hide'))}
 if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;lastInteract=-1e9}
-else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp((lastG-pl.at)/GROW),p2=prog(pl),rc=ripeCount(pl);
-  if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`)});
+else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
+  if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={select,startEat,S,plots,harvest};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
