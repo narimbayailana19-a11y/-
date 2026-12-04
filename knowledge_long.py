@@ -322,6 +322,24 @@ def long_desc(e, lang):
     return desc(e, lang) + " " + MORE[entry_name(e)]["ru kk en".split().index(lang)]
 
 
+WRAP = {
+    "ru": ["Подскажи, {q}", "Помоги: {q}", "Аид, {q}", "Слушай, {q}", "Вопрос: {q}", "Скажи, {q}", "{q} Помоги, пожалуйста", "Дай совет: {q}"],
+    "kk": ["Айтшы, {q}", "Көмектес: {q}", "Аид, {q}", "Тыңда, {q}", "Кеңес бер: {q}", "{q} Көмектесші"],
+    "en": ["Tell me, {q}", "Help: {q}", "Aid, {q}", "Hey, {q}", "Quick question: {q}", "{q} Please help", "Any advice? {q}"],
+}
+
+
+def wrap(rnd, q, lang):
+    r = rnd.random()
+    if r < 0.25:
+        return q.rstrip("?")                       # без знака вопроса
+    if r < 0.4:
+        return q[0].lower() + q[1:]                # с маленькой буквы
+    t = rnd.choice(WRAP[lang])
+    low = ", {q}" in t or ": {q}" in t           # после запятой и двоеточия — с маленькой буквы
+    return t.format(q=q[0].lower() + q[1:] if low else q)
+
+
 def long_pairs(rnd, lang, n):
     """n примеров (контекст, ответ) на языке lang: просьбы рассказать подробно и вопросы «почему»."""
     out = []
@@ -341,6 +359,8 @@ def long_pairs(rnd, lang, n):
         else:                  # «почему?» коротко, «объясни подробно» длинно, «а подробнее?» — продолжение
             qs, short, long = rnd.choice(EXPLAIN)
             q = rnd.choice(qs[lang])
+            if rnd.random() < 0.4:   # тот же вопрос, но сказанный по-разному: «Подскажи, …», «Аид, …», без «?»
+                q = wrap(rnd, q, lang)
             k = rnd.random()
             if k < 0.45:
                 out.append(([q], short[lang]))
