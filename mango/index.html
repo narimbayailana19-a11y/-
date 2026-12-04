@@ -480,13 +480,13 @@ const flies=[0xff8a1a,0x3a8dff,0xffd23a,0xff4fa0,0xffffff].map((c,i)=>{const g=n
 /* ================= второй, большой остров ================= */
 const isl2=new THREE.Group();isl2.position.copy(C2);isl2.visible=false;scene.add(isl2);
 const BR0=BDIR.clone().multiplyScalar(11.4),BR1=C2.clone().addScaledVector(BDIR,-15.2);
-let ground2,bridge,bridgeDeck;const bridgeParts=[];
+let ground2,beach2,bridge,bridgeDeck;const bridgeParts=[];
 {const R2=rnd(11),K=K2;
  const tg=new THREE.CircleGeometry(13.1*K,150,0,TAU);tg.rotateX(-Math.PI/2);
  {const p=tg.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z)/K;p.setY(i,.05+Math.sin(x*.31+1)*Math.cos(z*.27)*.12*smooth(13,6,r)+.08*smooth(12.6,3,r))}tg.computeVertexNormals()}
  vcol(tg,(c,x,y,z)=>{c.set(0x55952f).lerp(new THREE.Color(0x74b03c),hash(Math.floor(x*2)*37+Math.floor(z*2)+7)*.5).lerp(new THREE.Color(0x3f7d28),.5+.5*Math.sin(x*.45-z*.33))});
  ground2=new THREE.Mesh(tg,ground.material);ground2.receiveShadow=true;isl2.add(ground2);
- const b=new THREE.Mesh(beachG.clone().scale(K,1,K),beach.material);b.receiveShadow=true;isl2.add(b);
+ const b=new THREE.Mesh(beachG.clone().scale(K,1,K),beach.material);b.receiveShadow=true;isl2.add(b);beach2=b;
  const near=(P,d)=>PLOT_POS.some(q=>Math.hypot(q.x-C2.x-P.x,q.z-C2.z-P.z)<d);
  // трава
  {const N=12000,im=new THREE.InstancedMesh(grassGeo,grassMat,N),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
@@ -786,14 +786,15 @@ function splashAt(p,k=1){if(!wDrop(p.x,p.z,.6*k,.95)){const r=waterU.uRip.value[
  for(let i=0;i<30*k;i++){const a=Math.random()*TAU,sp=(1.3+Math.random()*1.9)*k;fx.emit(b,new V3(Math.cos(a)*sp,(2+Math.random()*2.4)*k,Math.sin(a)*sp),[0xe0f6ff,0xffffff,0xa8e6f0][i%3],.05+Math.random()*.06,3,-9.8,0,land)}
  setTimeout(()=>{for(let i=0;i<8*k;i++)fx.emit(b,new V3((Math.random()-.5)*.35,(4+Math.random()*2.4)*k,(Math.random()-.5)*.35),0xf2fbff,.09+Math.random()*.07,3,-9.8,0,land)},150);
  for(let i=0;i<16*k;i++)fxa.emit(b.clone().add(new V3((Math.random()-.5)*1.4,.03,(Math.random()-.5)*1.4)),new V3((Math.random()-.5)*.4,0,(Math.random()-.5)*.4),0xd8f2ff,.07,1.4+Math.random()*1.2,0,.6)}
-function touchWater(e){const h=castAt(e,camera,[ground,beach,water]);if(!h||h.object!==water)return false;splashAt(h.point,1);S.col.spl++;if(S.col.spl%10===0)checkAch();
+const landW=()=>S.isl2?[ground,beach,water,ground2,beach2,bridgeDeck,...bridgeParts]:[ground,beach,water];
+function touchWater(e){const h=castAt(e,camera,landW());if(!h||h.object!==water)return false;splashAt(h.point,1);S.col.spl++;if(S.col.spl%10===0)checkAch();
  if(Math.random()<.22)setTimeout(()=>fishJump(h.point),350+Math.random()*450);try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}return true}
 // водить пальцем по воде
 let wdrag=null;
 function dragSnd(){if(!AC)return null;const s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=600;f.Q.value=.9;const g=AC.createGain();g.gain.value=0;s.connect(f).connect(g).connect(wbus);s.start();return{s,f,g}}
 function dragEnd(){if(!wdrag)return;if(wdrag.snd){const T=AC.currentTime;wdrag.snd.g.gain.setTargetAtTime(0,T,.06);wdrag.snd.s.stop(T+.4)}wdrag=null;controls.enabled=mode==='garden'}
 let wpend=null;
-canvas.addEventListener('pointerdown',e=>{clearTimeout(wpend?.id);wpend=null;if(wdrag){dragEnd();return}if(skim||mode!=='garden'||!e.isPrimary||gardenHit(e))return;const h=castAt(e,camera,[ground,beach,water]);
+canvas.addEventListener('pointerdown',e=>{clearTimeout(wpend?.id);wpend=null;if(wdrag){dragEnd();return}if(skim||mode!=='garden'||!e.isPrimary||gardenHit(e))return;const h=castAt(e,camera,landW());
  if(h&&h.object===water)wpend={x:e.clientX,y:e.clientY,id:setTimeout(()=>{wpend=null;controls.enabled=false;wdrag={p:h.point.clone(),t:performance.now(),snd:dragSnd()};wDrop(h.point.x,h.point.z,.12,.5);sfx.plink(1.2);
   for(let i=0;i<6;i++)fxa.emit(h.point.clone().setY(-.2),new V3((Math.random()-.5),.3,(Math.random()-.5)),0xe8fbff,.09,.8,0,1)},260)}});
 canvas.addEventListener('pointermove',e=>{if(wpend&&Math.hypot(e.clientX-wpend.x,e.clientY-wpend.y)>7){clearTimeout(wpend.id);wpend=null}});
@@ -1276,7 +1277,7 @@ function showModal(){const o=mq[0];if(!o){$('modal').classList.remove('on');retu
 $('mbox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;audio();const o=mq.shift();showModal();o.btns[+b.dataset.i].fn?.()});
 function lockText(k){return k==='coconut'?`собери 5 манго · ${Math.min(5,S.got.mango)}/5`:`собери 5 кокосов · ${Math.min(5,S.got.coconut)}/5`}
 function renderBar(bumpIt,bk){$('bar').innerHTML=`<div class="slot${bumpIt&&bk==='fert'?' bump':''}" data-fert="1"><span class="ico fert"></span><div><b>Удобрение</b><small>мешков ${S.fert}${S.booth?` · в будке ${S.booth}`:''} · гранул ${S.pel}</small></div></div>`+KINDS.map(k=>{const o=S.open[k];return`<div class="slot ${o?'':'locked'}${bumpIt&&bk===k?' bump':''}"><span class="ico ${k}${o?'':' off'}"></span><div><b>${INFO[k].name}</b><small>${o?`корзина ${S.basket[k]} · семена ${S.seeds[k]}`:lockText(k)}</small></div>${o&&S.basket[k]>0?`<button class="sm" data-eat="${k}">${INFO[k].eat}</button>`:''}</div>`}).join('')}
-$('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat);return}if(e.target.closest('[data-fert]')){audio();openBooth()}});
+$('bar').addEventListener('click',e=>{const b=e.target.closest('[data-eat]');if(b){audio();startEat(b.dataset.eat);return}if(e.target.closest('[data-fert]')){audio();onIsl2()?openBooth2():openBooth()}});
 const dots=n=>`<div class="dots">${[0,1,2,3,4].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
 function renderQuest(){let h;if(!S.open.coconut)h=`<b>Цель: собери 5 манго</b><div class="sub">Тогда откроется кокосовая пальма</div>${dots(Math.min(5,S.got.mango))}`;
  else if(!S.open.orange)h=`<b>Цель: собери 5 кокосов</b><div class="sub">Тогда откроются апельсин и мандарин</div>${dots(Math.min(5,S.got.coconut))}`;
@@ -1428,7 +1429,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={scene,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={scene,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
