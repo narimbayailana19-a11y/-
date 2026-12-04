@@ -630,10 +630,31 @@ function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d8
 const SEED_GEO={mango:new THREE.SphereGeometry(1,20,14).scale(.13,.22,.06),coconut:new THREE.SphereGeometry(.34,20,14).scale(1,1.12,1),orange:new THREE.SphereGeometry(1,10,8).scale(.06,.09,.04),mandarin:new THREE.SphereGeometry(1,10,8).scale(.055,.08,.04)};
 const SEED_MAT={mango:new THREE.MeshStandardMaterial({map:texSeed,roughness:.9}),coconut:new THREE.MeshStandardMaterial({map:texNut,roughness:.9}),orange:new THREE.MeshStandardMaterial({color:0xf4ead0}),mandarin:new THREE.MeshStandardMaterial({color:0xf4ead0})};
 function disposeTree(o){o.g.traverse(m=>{if(m.geometry&&!Object.values(FRUIT_GEO).includes(m.geometry)&&m.geometry!==fruitProxyGeo&&m.geometry!==THORN)m.geometry.dispose();if(m.material&&m.material!==lanternMat)m.material.dispose()});o.g.removeFromParent()}
+const GERM_ROOT=new THREE.MeshStandardMaterial({color:0xf1e8d2,roughness:.6}),GERM_HOOK=new THREE.MeshStandardMaterial({color:0x9a4a38,roughness:.55}),GERM_IN=new THREE.MeshStandardMaterial({color:0xf3e6b8,roughness:.7});
+function makeGerm(k){const g=new THREE.Group(),big=k==='mango',sc=big?[.13,.22,.06]:k==='orange'?[.06,.09,.04]:[.055,.08,.04],off=big?.14:.07;
+ const seed=new THREE.Group();seed.position.x=-off;g.add(seed);const tilt=new THREE.Group();tilt.rotation.set(.3,1,big?1.3:.9);seed.add(tilt);
+ const halves=[0,1].map(j=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14,j*Math.PI,Math.PI).scale(...sc),SEED_MAT[k]);m.material.side=THREE.DoubleSide;m.castShadow=true;tilt.add(m);return m});
+ const ker=new THREE.Mesh(new THREE.SphereGeometry(1,14,10).scale(sc[0]*.8,sc[1]*.8,sc[2]*.7),GERM_IN);tilt.add(ker);
+ // корешок: выходит из косточки и уходит вниз, в землю
+ const rp=new THREE.CatmullRomCurve3([new V3(-off*.9,.03,0),new V3(-off*1.6,.06,.03),new V3(-off*2.3,.05,.08),new V3(-off*2.8,.0,.12),new V3(-off*3,-.12,.15),new V3(-off*2.5,-.45,.22),new V3(-off*2.3,-.8,.25)]);
+ const root=new THREE.Mesh(new THREE.TubeGeometry(rp,40,big?.02:.011,6),GERM_ROOT);root.castShadow=true;g.add(root);
+ const hook=new THREE.Mesh(new THREE.BufferGeometry(),GERM_HOOK);hook.castShadow=true;g.add(hook);
+ return{g,seed,halves,ker,root,hook,big,lastP:-1}}
+function updateGerm(G,p){if(Math.abs(p-G.lastP)<1e-6)return;G.lastP=p;
+ const crack=smooth(.004,.014,p),rootK=smooth(.008,.04,p),hookK=smooth(.022,.06,p),straight=smooth(.055,.07,p);
+ // половинки раскрываются, внутри видно светлое ядрышко
+ G.halves[0].rotation.x=crack*.45;G.halves[1].rotation.x=-crack*.45;G.halves[0].position.z=crack*.012;G.halves[1].position.z=-crack*.012;G.ker.visible=crack>.05;
+ G.root.visible=rootK>0;const ic=G.root.geometry.index.count;G.root.geometry.setDrawRange(0,Math.floor(ic*rootK/36)*36);
+ // росток вылезает петлёй-«крючком» (так он бережёт макушку о землю) и потом выпрямляется
+ const show=hookK>0&&straight<1;G.hook.visible=show;if(!show)return;
+ const H=(G.big?.05:.03)+(G.big?.17:.11)*hookK,b=1-straight,r=G.big?.017:.011;
+ const c=new THREE.CatmullRomCurve3([new V3(0,-.06,0),new V3(0,H*.55,0),new V3(b*.03,H,0),new V3(b*.1,H-b*.06,0),new V3(b*.12,H-b*.14+straight*.02,0)]);
+ G.hook.geometry.dispose();G.hook.geometry=new THREE.TubeGeometry(c,24,r,6)}
 function syncPlot(i){const pl=S.plots[i],o=plots[i];
- if(o.tree&&(!pl||o.tree.kind!==pl.k||o.tree.seedId!==pl.seed)){disposeTree(o.tree);o.tree=null;if(o.seed){o.seed.removeFromParent();o.seed=null}}
+ if(o.tree&&(!pl||o.tree.kind!==pl.k||o.tree.seedId!==pl.seed)){disposeTree(o.tree);o.tree=null;if(o.seed){o.seed.removeFromParent();o.seed=null;o.germ=null}}
  if(pl&&!o.tree){o.tree=pl.k==='coconut'?buildPalm(pl.seed,i):buildCanopy(pl.k,pl.seed,i);o.tree.seedId=pl.seed;o.g.add(o.tree.g);o.tree.update(prog(pl),0);o.si=null;
-  o.seed=new THREE.Mesh(SEED_GEO[pl.k],SEED_MAT[pl.k]);o.seed.castShadow=true;o.seed.rotation.set(.3,1,pl.k==='mango'?1.3:0);o.g.add(o.seed)}}
+  if(pl.k==='coconut'){o.seed=new THREE.Mesh(SEED_GEO[pl.k],SEED_MAT[pl.k]);o.seed.castShadow=true;o.seed.rotation.set(.3,1,0);o.germ=null}
+  else{o.germ=makeGerm(pl.k);o.seed=o.germ.g;o.ck=prog(pl)>.009}o.g.add(o.seed)}}
 
 /* ================= уход: вода, удобрение, компост ================= */
 function iconTex(draw){return ctex(128,128,x=>{x.beginPath();x.arc(64,64,58,0,TAU);x.fillStyle='#fffaf0';x.fill();x.lineWidth=5;x.strokeStyle='rgba(60,30,0,.25)';x.stroke();draw(x)})}
@@ -974,10 +995,11 @@ function updateGarden(dt){const t=gTime.value;
     if(vis){const k=clamp(r);f.m.scale.setScalar(.22+.78*ease(k));ripeCol(pl.k,k,f.m.material.color);const rp=r>=1;f.m.material.emissive.set(rp?0xff8a20:0);f.m.material.emissiveIntensity=rp?.12+.1*Math.sin(t*3+j):0;
      if(rp&&Math.random()<dt*1.1){const w=new V3();f.m.getWorldPosition(w);fxa.emit(w.add(rv(.5)).add(new V3(0,-.2,0)),new V3(0,.3,0),0xfff1b0,.13,1,0)}}});
    // семечко в земле
-   const sink=pl.k==='coconut'?smooth(.45,.6,p):smooth(.02,.06,p);
-   if(o.plantT<1){o.plantT=Math.min(1,o.plantT+dt*1.6);const e=o.plantT;const b=Math.abs(Math.cos(e*Math.PI*2.5))*(1-e)**2;o.seed.position.y=lerp(3,.18,ease(e))+b*.6;
+   const sink=pl.k==='coconut'?smooth(.45,.6,p):smooth(.12,.17,p);
+   if(o.germ){updateGerm(o.germ,p);o.tree.g.visible=p>=.066;if(!o.ck&&p>.009){o.ck=true;if(o.plantT>=1){sfx.tick();for(let k=0;k<10;k++)fx.emit(o.g.position.clone().add(new V3(0,.15,0)),new V3((Math.random()-.5)*.8,.8+Math.random(),(Math.random()-.5)*.8),[0x5a3a20,0xf1e8d2][k%2],.06,.8)}}}
+   if(o.plantT<1){o.plantT=Math.min(1,o.plantT+dt*1.6);const e=o.plantT;const b=Math.abs(Math.cos(e*Math.PI*2.5))*(1-e)**2;o.seed.position.y=lerp(3,o.germ?.31:.18,ease(e))+b*.6;
     if(e>=1){for(let k=0;k<26;k++)fx.emit(o.g.position.clone().add(new V3(0,.25,0)),new V3((Math.random()-.5)*3,1.5+Math.random()*2.5,(Math.random()-.5)*3),[0x5a3a20,0x7a5232][k%2],.12,1.2)}}
-   else o.seed.position.y=lerp(.16,-.3,sink)*(pl.k==='coconut'?1:1);
+   else o.seed.position.y=o.germ?lerp(.31,0,sink):lerp(.16,-.3,sink);
    o.seed.visible=sink<1;
   }
   if(o.waterT>0){o.waterT-=dt;const c=o.can,k=o.waterT;const tilt=smooth(2.2,1.9,k)*(1-smooth(.35,0,k));c.visible=k>0;c.position.copy(o.g.position).add(new V3(.8,2.3+Math.sin(t*3)*.05,0));c.rotation.z=tilt*.75;
@@ -1176,7 +1198,9 @@ function confetti(){const c=controls.target.clone().add(new V3(0,3,0));for(let k
 
 const STAGES={
  mango:[[0,'Косточка в земле','В одной косточке манго часто прячется несколько зародышей — может взойти сразу пара ростков.'],
-  [.04,'Проклюнулся росток','Первым из земли выходит красноватый стебелёк, а семядоли остаются в косточке под землёй.'],
+  [.012,'Косточка треснула','Косточка раскрывается, и первым из неё выходит белый корешок — он сразу растёт вниз, за водой.'],
+  [.03,'Росток-крючок','Стебелёк вылезает петлёй, согнутым «крючком»: так он пробивает землю спиной и бережёт нежную макушку.'],
+  [.066,'Проклюнулся росток','Росток выпрямился. Семядоли остаются в косточке и ещё долго кормят малыша.'],
   [.1,'Первые листья','Молодые листья манго медно-красные и висят мягкими тряпочками. Через пару дней они твердеют и зеленеют.'],
   [.24,'Сеянец','Манго растёт рывками: пауза — и вдруг на макушке целая розетка новых листьев.'],
   [.38,'Саженец ветвится','Каждый прирост заканчивается розеткой длинных узких листьев. Новые — снова красные.'],
@@ -1193,7 +1217,9 @@ const STAGES={
   [.8,'Зреют кокосы','Молодые кокосы зелёные и полны воды, а созревая, буреют.'],
   [1,'Плодоносит','Пальма даёт новые грозди кокосов круглый год.']],
  citrus:[[0,'Косточка в земле','Семядоли цитрусов остаются в земле, а наружу выходит сразу зелёный стебелёк.'],
-  [.04,'Прорастает','Из одной косточки нередко поднимается несколько ростков — это двойники материнского дерева.'],
+  [.012,'Косточка треснула','Кожура лопается, и первым выходит белый корешок — вниз, к воде.'],
+  [.03,'Росток-крючок','Стебелёк поднимается согнутой петлёй и только потом выпрямляется.'],
+  [.066,'Прорастает','Из одной косточки нередко поднимается несколько ростков — это двойники материнского дерева.'],
   [.1,'Первые листочки','Листья растут поочерёдно, по спирали. У черешка каждого есть маленькое «крылышко».'],
   [.24,'Сеянец с колючками','На молодых побегах появляются острые колючки — так деревце защищается.'],
   [.4,'Молодое деревце','Посмотри лист на просвет: в нём точки-железки с ароматным маслом.'],
