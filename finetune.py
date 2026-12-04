@@ -258,6 +258,8 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
             el = time.time() - t0
             print(f"шаг {step}/{steps} loss {loss.item():.3f} | {el / 60:.1f} мин, "
                   f"осталось ~{el / step * (steps - step) / 60:.0f} мин", flush=True)
+        if step % 100 == 0:   # контейнер может перезапуститься: сохраняемся почаще
+            torch.save({"cfg": ck["cfg"], "model": model.state_dict()}, "data/model_ft.pt")
         if step % 500 == 0 or step == steps:
             vl = evaluate()
             print(f"=== шаг {step}: ошибка на ответах {vl:.3f}", flush=True)
