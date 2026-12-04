@@ -482,7 +482,7 @@ const plots=PLOT_POS.map((pos,i)=>{const g=new THREE.Group();g.position.copy(pos
  return{i,g,mm,ring,proxy,tree:null,seed:null,plantT:1,waterT:0,can:null}});
 
 /* ================= деревья ================= */
-const _M=new THREE.Matrix4(),_S=new V3(),_x=new V3(),_y=new V3(),_z=new V3(),_c=new THREE.Color(),_c2=new THREE.Color();
+const _M=new THREE.Matrix4(),_S=new V3(),_x=new V3(),_y=new V3(),_z=new V3(),_c=new THREE.Color(),_c2=new THREE.Color();const _v=new V3();
 // лист: основание в нуле, растёт вдоль +y, лицом к +z; prof(u) — полуширина 0..1 на доле длины u
 function bladeGeo(l,w,prof,{fold=.35,bend=.1,wave=0,pleat=0,seg=12,cols=4}={}){const g=new THREE.PlaneGeometry(1,1,cols,seg),p=g.attributes.position;
  for(let i=0;i<p.count;i++){const sx=p.getX(i)*2,u=p.getY(i)+.5,hw=prof(u)*w*.5,x=sx*hw;
@@ -513,9 +513,9 @@ const FLOWER=(()=>{const parts=[];for(let k=0;k<5;k++)parts.push(withColor(new T
  return mergeGeometries(parts)})();
 const THORN=new THREE.ConeGeometry(.013,.09,4).translate(0,.045,0);
 function growMat(mat,U){const inj=sh=>{Object.assign(sh.uniforms,{uP:U.p,uTime:gTime,uYoung:U.young,uYK:U.yk,uDry:U.dry});
- sh.vertexShader='attribute float aT;uniform float uP,uTime,uYK,uDry;uniform vec3 uYoung;\n'+sh.vertexShader
+ sh.vertexShader='attribute float aT;attribute float aE;uniform float uP,uTime,uYK,uDry;uniform vec3 uYoung;\n'+sh.vertexShader
  .replace('#include <begin_vertex>',`#include <begin_vertex>
- float age=uP-aT;transformed*=smoothstep(0.,.06,age);float yk=(1.-smoothstep(.03,.16,age))*uYK;float L2=position.y*position.y;
+ float age=uP-aT;transformed*=smoothstep(0.,.06,age)*(1.-smoothstep(aE,aE+.05,uP));float yk=(1.-smoothstep(.03,.16,age))*uYK;float L2=position.y*position.y;
  transformed.z-=(yk*1.3+uDry*.55)*L2;transformed.y-=(yk*.3+uDry*.14)*L2;
  float sw=sin(uTime*1.7+aT*53.)*.06*position.y+sin(uTime*3.3+aT*91.)*.015;transformed.x+=sw;transformed.z+=sw*.6;`)
  .replace('#include <color_vertex>',`#include <color_vertex>
@@ -525,9 +525,9 @@ function growMat(mat,U){const inj=sh=>{Object.assign(sh.uniforms,{uP:U.p,uTime:g
  mat.onBeforeCompile=inj;const dm=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dm.onBeforeCompile=inj;return dm}
 function leafMatrix(p,d,s,roll){_y.copy(d).normalize();_z.copy(UP).addScaledVector(_y,-_y.y);if(_z.lengthSq()<1e-4)_z.set(0,0,1);_z.normalize();_z.applyAxisAngle(_y,roll);_x.crossVectors(_y,_z);
  _M.makeBasis(_x,_y,_z);_M.scale(_S.setScalar(s));_M.setPosition(p);return _M}
-function instLeaves(list,geo,mat,U){const depth=growMat(mat,U),n=Math.max(1,list.length);const im=new THREE.InstancedMesh(geo,mat,n);const aT=new Float32Array(n).fill(9);
- list.forEach((l,i)=>{im.setMatrixAt(i,leafMatrix(l.p,l.d,l.s,l.roll));if(l.col!=null)im.setColorAt(i,_c.set(l.col));aT[i]=l.t});
- geo.setAttribute('aT',new THREE.InstancedBufferAttribute(aT,1));im.customDepthMaterial=depth;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;im.raycast=()=>{};return im}
+function instLeaves(list,geo,mat,U){const depth=growMat(mat,U),n=Math.max(1,list.length);const im=new THREE.InstancedMesh(geo,mat,n);const aT=new Float32Array(n).fill(9),aE=new Float32Array(n).fill(9);
+ list.forEach((l,i)=>{im.setMatrixAt(i,leafMatrix(l.p,l.d,l.s,l.roll));if(l.col!=null)im.setColorAt(i,_c.set(l.col));aT[i]=l.t;if(l.e!=null)aE[i]=l.e});
+ geo.setAttribute('aT',new THREE.InstancedBufferAttribute(aT,1));geo.setAttribute('aE',new THREE.InstancedBufferAttribute(aE,1));im.customDepthMaterial=depth;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;im.raycast=()=>{};return im}
 const mkU=(young,yk)=>({p:{value:0},young:{value:new THREE.Color(young)},yk:{value:yk},dry:{value:0}});
 
 const TREE={
@@ -551,27 +551,31 @@ function makeFruit(kind,plot,slot){const m=new THREE.Mesh(FRUIT_GEO[kind],new TH
 function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
  const bark=new THREE.MeshStandardMaterial({color:c.stem,roughness:.9}),thornM=new THREE.MeshStandardMaterial({color:0x52602a,roughness:.6});const parts=[],nodes=[];
  const thorns=(m,len,rad,n)=>{if(!c.thorn)return;for(let k=0;k<n;k++){const t=new THREE.Mesh(THORN,thornM),a=R()*TAU;t.position.set(Math.cos(a)*rad*.8,len*(.2+R()*.7),Math.sin(a)*rad*.8);t.quaternion.setFromUnitVectors(UP,new V3(Math.cos(a),.6,Math.sin(a)).normalize());t.raycast=()=>{};m.add(t)}};
- const seg=(s,d,len,rad,t0,t1)=>{const geo=new THREE.CylinderGeometry(rad*.68,rad,len,7,1);geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);parts.push({m,t0,t1});return m};
+ const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const geo=new THREE.CylinderGeometry(rad*.68,rad,len,7,1);geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
  const tilt=(axis,ang,az)=>{const u=new V3().crossVectors(axis,Math.abs(axis.y)>.95?new V3(1,0,0):UP).normalize(),v=new V3().crossVectors(axis,u);return axis.clone().multiplyScalar(Math.cos(ang)).addScaledVector(u,Math.sin(ang)*Math.cos(az)).addScaledVector(v,Math.sin(ang)*Math.sin(az)).normalize()};
- const branch=(s,d,len,rad,depth,t0)=>{const t1=t0+c.seg,m=seg(s,d,len,rad,t0,t1);thorns(m,len,rad,depth?2:1);const e=s.clone().addScaledVector(d,len);nodes.push({p:e,s:s.clone(),d:d.clone(),len,t:t1,depth});if(depth>=c.depth)return;
+ const branch=(s,d,len,rad,depth,t0,par=-1)=>{const t1=t0+c.seg,m=seg(s,d,len,rad,t0,t1,par,depth),pi=parts.length-1;thorns(m,len,rad,depth?2:1);const e=s.clone().addScaledVector(d,len);nodes.push({p:e,s:s.clone(),d:d.clone(),len,t:t1,t0,depth,pi});if(depth>=c.depth)return;
   const n=depth===0?c.split0:(R()<.35?3:2),a0=R()*TAU;
-  for(let i=0;i<n;i++){const nd=tilt(d,c.spread*(.75+R()*.5),a0+i/n*TAU+(R()-.5)*.6);nd.y+=c.up;nd.normalize();branch(e,nd,len*c.lenK*(.85+R()*.3),rad*.62,depth+1,t1-c.seg*.35)}};
+  for(let i=0;i<n;i++){const nd=tilt(d,c.spread*(.75+R()*.5),a0+i/n*TAU+(R()-.5)*.6);nd.y+=c.up;nd.normalize();branch(e,nd,len*c.lenK*(.85+R()*.3),rad*.62,depth+1,t1-c.seg*.35,pi)}};
  branch(new V3(),new V3((R()-.5)*.12,1,(R()-.5)*.12).normalize(),c.trunk,c.rad,0,.02);
  const tips=nodes.filter(n=>n.depth===c.depth),cen=tips.reduce((a,n)=>a.add(n.p),new V3()).multiplyScalar(1/tips.length);cen.y-=.4;
  const leaves=[],ends=[];
- const L=(p,d,t,s=1)=>leaves.push({p,d,s:s*(.85+R()*.3),roll:(R()-.5)*.8,t:Math.max(.02,t),col:c.cols[Math.floor(R()*c.cols.length)]});
+ const L=(p,d,t,s=1,an=null,e=null)=>leaves.push({p,d,s:s*(.85+R()*.3),roll:(R()-.5)*.8,t:Math.max(.02,t),col:c.cols[Math.floor(R()*c.cols.length)],an,e});
+ // когда верхушка побега дорастает до доли f его длины
+ const tAt=(pi,f)=>{const q=parts[pi];return q.t0+(q.t1-q.t0)*(1-Math.cbrt(1-Math.min(.999,f)))};
  // манго растёт «рывками»: на конце побега — розетка листьев одного возраста
- const rosette=(p,axis,n,t,droop,sz)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const d=tilt(axis,.9+R()*.5,a0+j*2.4);d.y-=droop;L(p.clone(),d.normalize(),t+j*.004,sz)}};
+ const rosette=(p,axis,n,t,droop,sz,an=null,e=null)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const d=tilt(axis,.9+R()*.5,a0+j*2.4);d.y-=droop;L(p.clone(),d.normalize(),t+j*.004,sz,an,e==null?null:e+R()*.06)}};
  // у цитрусов листья очерёдные, по спирали вдоль побега
- const alternate=(s,axis,len,n,t0,t1)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const f=.15+.85*j/n,d=tilt(axis,.75+R()*.35,a0+j*2.4);d.y-=.15;L(s.clone().addScaledVector(axis,len*f),d.normalize(),lerp(t0,t1,f))}};
+ const alternate=(s,axis,len,n,t0,t1,pi=-1,e=null)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const f=.15+.85*j/n,d=tilt(axis,.75+R()*.35,a0+j*2.4);d.y-=.15;L(s.clone().addScaledVector(axis,len*f),d.normalize(),pi>=0?Math.max(lerp(t0,t1,f),tAt(pi,f)):lerp(t0,t1,f),1,pi>=0?{pi,f}:null,e==null?null:e+R()*.08)}};
  const st=nodes[0];
- if(kind==='mango'){rosette(st.s.clone().addScaledVector(st.d,st.len*.55),st.d,7,.11,.25,1.2);rosette(st.p,st.d,9,.17,.2,1.2)}else alternate(st.s,st.d,st.len,9,.05,.17);
- for(const nd of nodes)if(nd.depth>0&&nd.depth<c.depth){if(kind==='mango')rosette(nd.p,nd.d,6,nd.t-.02,.25,.9);else alternate(nd.s,nd.d,nd.len,5,nd.t-c.seg,nd.t)}
+ if(kind==='mango'){rosette(st.s.clone().addScaledVector(st.d,st.len*.28),st.d,5,tAt(st.pi,.28),.3,1.1,{pi:st.pi,f:.28},.44);rosette(st.s.clone().addScaledVector(st.d,st.len*.58),st.d,7,tAt(st.pi,.58),.25,1.2,{pi:st.pi,f:.58},.5);rosette(st.p,st.d,9,st.t0+.012,.2,1.2,{pi:st.pi,f:1},.56)}
+ else alternate(st.s,st.d,st.len,9,st.t0+.01,st.t,st.pi,.5);
+ for(const nd of nodes)if(nd.depth>0&&nd.depth<c.depth){if(kind==='mango')rosette(nd.p,nd.d,6,nd.t0+.015,.25,.9,{pi:nd.pi,f:1},nd.depth===1?.66:null);else alternate(nd.s,nd.d,nd.len,5,nd.t0,nd.t,nd.pi,nd.depth===1?.64:null)}
  for(const nd of tips)for(let k=0;k<c.twigs;k++){const d=nd.p.clone().sub(cen).normalize().add(rv(.9)).add(new V3(0,.35,0)).normalize(),len=c.tl*(.7+R()*.6),t0=nd.t-.03+R()*.04,t1=t0+.07;
-  const tw=seg(nd.p,d,len,.028,t0,t1);thorns(tw,len,.028,1);const e=nd.p.clone().addScaledVector(d,len);ends.push({p:e,d,t:t1});
-  if(kind==='mango'){rosette(nd.p.clone().addScaledVector(d,len*.45),d,6,t1-.04,.3,.9);rosette(e,d,11+Math.floor(R()*4),t1+R()*.06,.3,1)}
-  else{alternate(nd.p,d,len,c.alt,t0+.02,t1+.03);rosette(e,d,3,t1+.02,.1,.9)}}
- g.add(instLeaves(leaves,LEAF[kind](),new THREE.MeshStandardMaterial({roughness:c.rough,side:THREE.DoubleSide}),U));
+  const tw=seg(nd.p,d,len,.028,t0,t1,nd.pi,c.depth+1),ti=parts.length-1;thorns(tw,len,.028,1);const e=nd.p.clone().addScaledVector(d,len);ends.push({p:e,d,t:t1});
+  if(kind==='mango'){rosette(nd.p.clone().addScaledVector(d,len*.45),d,6,tAt(ti,.45),.3,.9,{pi:ti,f:.45});rosette(e,d,11+Math.floor(R()*4),t0+.01+R()*.03,.3,1,{pi:ti,f:1})}
+  else{alternate(nd.p,d,len,c.alt,t0+.02,t1+.03,ti);rosette(e,d,3,t0+.02,.1,.9,{pi:ti,f:1})}}
+ const leafIM=instLeaves(leaves,LEAF[kind](),new THREE.MeshStandardMaterial({roughness:c.rough,side:THREE.DoubleSide}),U);g.add(leafIM);
+ const cs=parts.map(()=>new V3()),lk=parts.map(()=>1);let lastP=-1;
  const fl=[];for(const e of ends){if(kind==='mango')fl.push({p:e.p,d:e.d.clone().add(new V3(0,1.3,0)).normalize(),s:.8+R()*.5,roll:R()*6,t:R()*.3});
   else for(let k=0;k<3;k++)fl.push({p:e.p.clone().add(rv(.2)),d:tilt(e.d,.7,R()*TAU),s:1+R()*.4,roll:R()*6,t:R()*.3})}
  g.add(instLeaves(fl,(kind==='mango'?PANICLE:FLOWER).clone(),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,side:THREE.DoubleSide,emissive:0x332211,emissiveIntensity:.3}),UB));
@@ -580,7 +584,13 @@ function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.
  for(let i=pool.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
  const fruits=[];for(let i=0;i<8;i++){const a=pool[i%pool.length].p.clone().add(new V3(0,-.05,0)),sm=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,c.hang,4).translate(0,-c.hang/2,0),new THREE.MeshStandardMaterial({color:0x5a6a2a}));
   sm.position.copy(a);sm.raycast=()=>{};g.add(sm);const f=makeFruit(kind,plot,i);f.position.copy(a).add(new V3(0,-c.hang,0));f.rotation.y=R()*TAU;g.add(f);fruits.push({m:f,st:sm})}
- return{kind,g,fruits,h:c.h,update(p,dry){const s=.42+.58*ease(p/.8);g.scale.setScalar(s);for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}
+ return{kind,g,fruits,h:c.h,update(p,dry){const s=.42+.58*ease(p/.8);g.scale.setScalar(s);
+  if(Math.abs(p-lastP)>1e-6){lastP=p;
+   // побег вытягивается от текущей верхушки родителя; толщина нарастает всю жизнь, ствол сначала тонкий
+   parts.forEach((q,i)=>{const k=smooth(q.t0,q.t1,p);lk[i]=ease(k);if(q.par<0)cs[i].copy(q.s0);else{const pq=parts[q.par];cs[i].copy(cs[q.par]).addScaledVector(pq.d,pq.len*lk[q.par])}
+    const th=(q.dep>c.depth?.55:.16+.04*q.dep)+(q.dep>c.depth?.45:.84-.04*q.dep)*Math.pow(smooth(q.t0,1,p),.8);
+    q.m.visible=k>0;q.m.position.copy(cs[i]);q.m.scale.set(th,Math.max(1e-4,lk[i]),th)});
+   leaves.forEach((l,i)=>{if(!l.an)return;const q=parts[l.an.pi];_v.copy(cs[l.an.pi]).addScaledVector(q.d,q.len*Math.min(l.an.f,lk[l.an.pi]));leafIM.setMatrixAt(i,leafMatrix(_v,l.d,l.s,l.roll))});leafIM.instanceMatrix.needsUpdate=true}
   bark.color.set(c.stem).lerp(_c2.set(c.bark),smooth(.08,.45,p));U.p.value=p;U.dry.value=dry;UB.p.value=smooth(.6,.66,p)*(1-smooth(.8,.88,p))*1.35;return s}}}
 
 function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d86a,.6);const H=5.6,lx=(R()-.5)*1.8,lz=(R()-.5)*1.8;
