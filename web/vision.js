@@ -59,7 +59,7 @@ const VLI = { ru: 0, kk: 1, en: 2 };
 
 class Vision {
   constructor(j) {
-    this.ops = j.ops; this.mean = j.mean; this.std = j.std; this.scales = j.scales; this.biases = j.biases;
+    this.ops = j.ops; this.mean = j.mean; this.std = j.std; this.ctxL = j.ctx; this.outL = j.out; this.scales = j.scales; this.biases = j.biases;
     const raw = Uint8Array.fromBase64 ? Uint8Array.fromBase64(j.w) : Uint8Array.from(atob(j.w), c => c.charCodeAt(0));
     const q = new Int8Array(raw.buffer); this.W = []; let off = 0;
     // веса каждого слоя сразу переводим во float32: сеть маленькая (2 млн чисел), так быстрее считать
@@ -75,6 +75,8 @@ class Vision {
       if (op[0] === "res" && (op[1] === l || op[2] === l)) return op[3] * op[3] * 9;
       if (op[0] === "fc" && op[1] === l) return op[2] * op[3];
     }
+    if (l === this.ctxL) return 128 * 128;
+    if (l === this.outL) return 256;
   }
   // свёртка 3×3 с отступом 1 + ReLU; x: [cin][h][w]
   conv(x, cin, h, w, l, cout) {
@@ -122,6 +124,74 @@ class Vision {
     }
     return x;
   }
+}
+
+// «Где предмет, а где фон»: карта 16×16 по всему кадру (сеть из objectness.py)
+class ObjMap extends Vision {
+  map(img) {
+    const N = 64, cv = document.createElement("canvas"); cv.width = cv.height = N;
+    const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, N, N);   // весь кадр, сжатый в квадрат
+    return this.mapRGBA(g.getImageData(0, 0, N, N).data);
+  }
+  mapRGBA(d) {   // d: RGBA 64×64
+    const N = 64, out = new Float32Array(256);
+    for (const flip of [false, true]) {
+      let x = new Float32Array(3 * N * N), c = 3, h = N, w = N;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const p = (i * N + (flip ? N - 1 - j : j)) * 4;
+        for (let k = 0; k < 3; k++) x[k * N * N + i * N + j] = (d[p + k] / 255 - this.mean[k]) / this.std[k];
+      }
+      for (const op of this.ops) {
+        if (op[0] === "conv") { x = this.conv(x, c, h, w, op[1], op[3]); c = op[3]; }
+        else if (op[0] === "res") { const a = this.conv(x, c, h, w, op[1], c), b = this.conv(a, c, h, w, op[2], c); for (let i = 0; i < x.length; i++) b[i] += x[i]; x = b; }
+        else if (op[0] === "pool") { x = this.pool(x, c, h, w); h >>= 1; w >>= 1; }
+      }
+      const hw = h * w, mean = new Float32Array(c);
+      for (let k = 0; k < c; k++) { let s = 0; for (let i = 0; i < hw; i++) s += x[k * hw + i]; mean[k] = s / hw; }
+      const Wc = this.W[this.ctxL], Bc = this.biases[this.ctxL], gctx = new Float32Array(c);
+      for (let o = 0; o < c; o++) { let s = Bc[o]; for (let i = 0; i < c; i++) s += Wc[o * c + i] * mean[i]; gctx[o] = Math.max(0, s); }
+      const Wo = this.W[this.outL], bo = this.biases[this.outL][0];
+      let gsum = bo; for (let k = 0; k < c; k++) gsum += Wo[c + k] * gctx[k];
+      for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) {
+        let s = gsum; for (let k = 0; k < c; k++) s += Wo[k] * x[k * hw + i * w + j];
+        out[i * w + (flip ? w - 1 - j : j)] += 0.5 / (1 + Math.exp(-s));
+      }
+    }
+    return out;   // 16×16, вероятность «здесь предмет»
+  }
+}
+// самое крупное пятно «предмет» → рамка в долях кадра
+function objectBox(m, thr) {
+  const G = 16, seen = new Uint8Array(256); let best = null;
+  for (let s0 = 0; s0 < 256; s0++) {
+    if (m[s0] < thr || seen[s0]) continue;
+    const st = [s0], cells = []; seen[s0] = 1; let mass = 0;
+    while (st.length) {
+      const a = st.pop(); cells.push(a); mass += m[a];
+      const i = a >> 4, j = a & 15;
+      for (const [u, v] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]])
+        if (u >= 0 && u < G && v >= 0 && v < G && m[u * G + v] >= thr && !seen[u * G + v]) { seen[u * G + v] = 1; st.push(u * G + v); }
+    }
+    if (!best || mass > best.mass) best = { mass, cells };
+  }
+  if (!best) return null;
+  const ys = best.cells.map(a => a >> 4), xs = best.cells.map(a => a & 15);
+  return { x0: Math.min(...xs) / G, y0: Math.min(...ys) / G, x1: (Math.max(...xs) + 1) / G, y1: (Math.max(...ys) + 1) / G, cells: best.cells };
+}
+// где на кадре: «в центре», «слева вверху»…
+function wherePhrase(b, lang) {
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, area = (b.x1 - b.x0) * (b.y1 - b.y0);
+  const h = cx < 0.38 ? 0 : cx > 0.62 ? 2 : 1, v = cy < 0.38 ? 0 : cy > 0.62 ? 2 : 1;
+  const P = {
+    ru: [["в левом верхнем углу", "вверху", "в правом верхнем углу"], ["слева", "в центре", "справа"], ["в левом нижнем углу", "внизу", "в правом нижнем углу"]],
+    kk: [["сол жақ жоғарғы бұрышында", "жоғарғы жағында", "оң жақ жоғарғы бұрышында"], ["сол жағында", "ортасында", "оң жағында"],
+         ["сол жақ төменгі бұрышында", "төменгі жағында", "оң жақ төменгі бұрышында"]],
+    en: [["in the top left", "at the top", "in the top right"], ["on the left", "in the centre", "on the right"], ["in the bottom left", "at the bottom", "in the bottom right"]],
+  }[lang] || [];
+  const part = Math.max(1, Math.round(area * 100));
+  if (lang === "kk") return ` Ол кадрдың ${P[v][h]}, кадрдың шамамен ${part}%-ын алады, қалғаны — фон.`;
+  if (lang === "en") return ` It's ${P[v][h]} of the frame and takes up about ${part}% of it; the rest is background.`;
+  return ` Находится ${P[v][h]} и занимает примерно ${part}% кадра, остальное — фон.`;
 }
 
 // картинка → несколько вырезов 32×32 (весь кадр, центр, отражения): ответ по ним усредняем
@@ -254,4 +324,4 @@ function captionCheck(res, caption, lang) {
   return T[rank === 0 ? 0 : rank > 0 ? 1 : 2];
 }
 
-if (typeof module !== "undefined") module.exports = { Vision, SEEN, describeSeen, colorName, captionNames, captionCheck };
+if (typeof module !== "undefined") module.exports = { Vision, ObjMap, objectBox, wherePhrase, SEEN, describeSeen, colorName, captionNames, captionCheck };
