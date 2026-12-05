@@ -971,8 +971,11 @@ const chin=(()=>{const g=new THREE.Group(),rig=new THREE.Group(),body=new THREE.
   // большие блестящие глазки с двумя бликами
   const eye=new THREE.Group();eye.position.set(s*.142,.04,.15);eye.rotation.y=s*.5;head.add(eye);
   eye.add(mk(new THREE.SphereGeometry(.054,24,18).scale(.9,.85,.75),new THREE.MeshPhysicalMaterial({color:0x1a1210,roughness:.18,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1.4})));
-  // живой блеск вместо «наклеек»: один крошечный мягкий блик, остальное даёт глянец самого глаза
-  {const gl=new THREE.Mesh(new THREE.CircleGeometry(.0075,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false}));gl.position.set(s*-.012,.018,.0405);gl.rotation.set(-.35,s*-.25,0);eye.add(gl)}
+  // блики лежат прямо на поверхности глаза (а не висят шариками): большой сверху и маленький снизу
+  {const gm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+   for(const [x,y,r,op] of [[-.013,.017,.0145,.95],[.014,-.014,.0065,.85]]){const X=s*x,ex=.0486,ey=.0459,ez=.0405,k=1-(X/ex)**2-(y/ey)**2,z=ez*Math.sqrt(Math.max(.05,k));
+    const m=new THREE.Mesh(new THREE.CircleGeometry(r,20),op<.9?gm.clone():gm);m.material.opacity=op;m.position.set(X,y,z+.0008);
+    m.quaternion.setFromUnitVectors(new V3(0,0,1),new V3(X/(ex*ex),y/(ey*ey),z/(ez*ez)).normalize());eye.add(m)}}
   eyes.push(eye);
   
   const wg=new THREE.Group();wg.position.set(s*.05,-.005,.02);muz.add(wg);whisk.push(wg);
