@@ -104,7 +104,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .pending button:hover { color: var(--ink); background: var(--line); }
 .pending button svg { width: 16px; height: 16px; }
 .bubble img { display: block; max-width: 100%; max-height: 260px; border-radius: 12px; }
-.bubble img + span { display: block; margin-top: 6px; }
+.pic { position: relative; width: fit-content; max-width: 100%; border-radius: 12px; overflow: hidden; }
+.pic .objshade { position: absolute; inset: 0; width: 100%; height: 100%; animation: appear 0.5s both; }
+.pic .objbox { position: absolute; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,0.35); animation: appear 0.5s both; }
+.bubble .pic + span { display: block; margin-top: 6px; }
 .box.drop { border-color: var(--accent); border-style: dashed; }
 .send:disabled { opacity: 0.35; cursor: default; }
 .send svg { width: 18px; height: 18px; }
@@ -606,10 +609,24 @@ $("form").addEventListener("submit", async e => {
   busy = false; canSend(); setStatus("on", "на связи"); refocus();
 });
 // ---------- зрение ----------
-let vision = null, visionLoading = null;
-function loadVision() {   // сеть зрения маленькая (2 МБ): качаем в фоне после загрузки Аида
-  return visionLoading ||= fetch("vision.json").then(r => { if (!r.ok) throw new Error("vision.json: " + r.status); return r.json(); })
-    .then(j => (vision = new Vision(j))).catch(e => { visionLoading = null; throw e; });
+let vision = null, objmap = null, visionLoading = null;
+const OBJ_THR = 0.65;   // порог «здесь предмет» (подобран на фото Open Images с рамками)
+function loadVision() {   // сети зрения маленькие (2,7 МБ + 0,4 МБ): качаем в фоне после загрузки Аида
+  const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f + ": " + r.status); return r.json(); });
+  return visionLoading ||= Promise.all([get("vision.json"), get("objmap.json")])
+    .then(([j, o]) => { vision = new Vision(j); objmap = new ObjMap(o); }).catch(e => { visionLoading = null; throw e; });
+}
+// на картинке в чате: фон темнее, вокруг предмета рамка
+function showObject(pic, m, box) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 16; cv.className = "objshade"; cv.setAttribute("aria-hidden", "true");
+  const g = cv.getContext("2d"), px = g.createImageData(16, 16);
+  for (let i = 0; i < 256; i++) { px.data[i * 4 + 3] = Math.round(150 * Math.max(0, 1 - m[i] / OBJ_THR)); }
+  g.putImageData(px, 0, 0); pic.append(cv);
+  if (box) {
+    const r = document.createElement("div"); r.className = "objbox"; r.setAttribute("aria-hidden", "true");
+    Object.assign(r.style, { left: box.x0 * 100 + "%", top: box.y0 * 100 + "%", width: (box.x1 - box.x0) * 100 + "%", height: (box.y1 - box.y0) * 100 + "%" });
+    pic.append(r);
+  }
 }
 // выбранная картинка ждёт подписи: отправляется кнопкой «Отправить» вместе с текстом
 let pendingPic = null;
@@ -628,7 +645,8 @@ async function sendImage(file) {
   const caption = q.value.trim(); q.value = ""; fit();
   const url = URL.createObjectURL(file);
   const b = addRow("me", "");
-  const im = new Image(); im.alt = "картинка"; im.src = url; b.append(im);
+  const pic = document.createElement("div"); pic.className = "pic";
+  const im = new Image(); im.alt = "картинка"; im.src = url; pic.append(im); b.append(pic);
   if (caption) { const c = document.createElement("span"); c.textContent = caption; b.append(c); }
   let hint = null; for (let j = history.length - 2; j >= 0 && !hint; j -= 2) hint = langOf(history[j]);
   const lang = replyLang || (caption && langOf(caption)) || hint || "ru";
@@ -637,7 +655,9 @@ async function sendImage(file) {
     setStatus("busy", "смотрю на картинку");
     const bot = addRow("bot", "…");
     await loadVision();
-    const res = await lookAt(vision, im), text = describeSeen(res, lang) + (caption ? captionCheck(res, caption, lang) : "");
+    const res = await lookAt(vision, im), m = objmap.map(im), box = objectBox(m, OBJ_THR);
+    showObject(pic, m, box);
+    const text = describeSeen(res, lang) + (box ? wherePhrase(box, lang) : "") + (caption ? captionCheck(res, caption, lang) : "");
     bot.textContent = text;
     history.push(caption ? normalize(caption, lang) : PIC_Q[lang], text);
     renderCands(res.top.map(([i, p]) => ({ text: SEEN[i][VLI[lang]], score: p })));
