@@ -48,9 +48,13 @@ if __name__ == "__main__":
     REAL = os.environ.get("REAL")
     if REAL:   # настоящие фото 40×40; редкие категории повторяем, чтобы в эпохе было хотя бы 300 снимков
         d = np.load("data/vision/real_train.npz"); RX = torch.tensor(d["x"]).permute(0, 3, 1, 2).contiguous(); RY = torch.tensor(d["y"]).long()
+        for extra in filter(None, os.environ.get("EXTRA", "").split(",")):   # дополнительные категории, например шиншилла
+            d = np.load(f"data/vision/{extra}_train.npz")
+            RX = torch.cat([RX, torch.tensor(d["x"]).permute(0, 3, 1, 2)]); RY = torch.cat([RY, torch.tensor(d["y"]).long()])
         idx = []
         for c in RY.unique():
-            k = (RY == c).nonzero().view(-1); rep = max(1, int(np.ceil(300 / len(k)))); idx.append(k.repeat(rep))
+            k = (RY == c).nonzero().view(-1); want = int(os.environ.get("EXTRA_N", 300)) if c >= 155 else 300
+            rep = max(1, int(np.ceil(want / len(k)))); idx.append(k.repeat(rep))
         idx = torch.cat(idx); X = torch.cat([X, RX[idx]]); Y = torch.cat([Y, RY[idx]])
         d = np.load("data/vision/real_test.npz"); RTX = torch.tensor(d["x"][:, 4:36, 4:36]).permute(0, 3, 1, 2).contiguous(); RTY = torch.tensor(d["y"]).long()
     print("картинок в эпохе:", len(X))
@@ -58,10 +62,15 @@ if __name__ == "__main__":
     net = Net(); print("параметров:", sum(p.numel() for p in net.parameters()))
     if os.environ.get("VINIT"):   # свёртки берём из обученной сети, новую голову учим с нуля
         sd = torch.load(os.environ["VINIT"]); own = net.state_dict()
-        net.load_state_dict({k: v for k, v in sd.items() if own[k].shape == v.shape}, strict=False)
+        for k, v in sd.items():
+            if own[k].shape == v.shape: own[k] = v
+            elif k.startswith("head."):   # голова стала шире: старые категории сохраняем, новые учим с нуля
+                own[k][:len(v)] = v
+        net.load_state_dict(own)
     B = 128; steps = epochs * (len(X) // B); lim = int(os.environ.get("LIMIT", 0))
+    VLR = float(os.environ.get("VLR", 0.2))
     opt = torch.optim.SGD(net.parameters(), lr=0.1, momentum=0.9, nesterov=True, weight_decay=5e-4)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, 0.2, total_steps=steps, pct_start=0.25)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, VLR, total_steps=steps, pct_start=0.25)
     t0 = time.time(); s = 0
     for ep in range(epochs):
         perm = torch.randperm(len(X))
@@ -72,5 +81,8 @@ if __name__ == "__main__":
             if lim and s == lim: print(f"{lim} шагов: {time.time()-t0:.1f} с, эпоха ≈ {(time.time()-t0)/lim*len(X)/B/60:.1f} мин"); sys.exit()
         a1, a3 = evaluate(net, TX, TY)
         extra = " | фото top1 {:.3f} top3 {:.3f}".format(*evaluate(net, RTX, RTY)) if REAL else ""
+        for e in filter(None, os.environ.get("EXTRA", "").split(",")):
+            d = np.load(f"data/vision/{e}_test.npz"); ex = torch.tensor(d["x"][:, 4:36, 4:36]).permute(0, 3, 1, 2).contiguous()
+            extra += " | {} top1 {:.3f} top3 {:.3f}".format(e, *evaluate(net, ex, torch.tensor(d["y"]).long()))
         print(f"эпоха {ep+1}/{epochs} loss {loss.item():.3f} top1 {a1:.3f} top3 {a3:.3f}{extra} | {(time.time()-t0)/60:.0f} мин", flush=True)
         torch.save(net.state_dict(), os.environ.get("VOUT", "data/vision/net.pt"))
