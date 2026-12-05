@@ -449,7 +449,34 @@ const grassU={uTime:gTime,uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PL
 // колодец в центре
 const well=new THREE.Group();{const st=new THREE.MeshStandardMaterial({color:0xa39b8c,roughness:.95,flatShading:true});
  for(let i=0;i<14;i++){const a=i/14*TAU;for(let j=0;j<3;j++){const m=new THREE.Mesh(new THREE.BoxGeometry(.5,.26,.32),st);const aa=a+(j%2)*TAU/28;m.position.set(Math.cos(aa)*1,.15+j*.25,Math.sin(aa)*1);m.rotation.y=-aa;m.castShadow=m.receiveShadow=true;well.add(m)}}
- const wtr=new THREE.Mesh(new THREE.CircleGeometry(.85,32).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x1a6a8a,roughness:.1,metalness:.2}));wtr.position.y=.45;well.add(wtr);
+ // вода в колодце: отражает небо, рябь, блики солнца и круги от капель
+ const inner=new THREE.Mesh(new THREE.CylinderGeometry(.87,.87,.5,40,1,true),new THREE.MeshStandardMaterial({color:0x4a4640,roughness:1,side:THREE.BackSide}));inner.position.y=.55;well.add(inner);
+ const wellU={uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDrop:{value:[new THREE.Vector3(0,0,-99),new THREE.Vector3(0,0,-99),new THREE.Vector3(0,0,-99)]}};
+ const wtr=new THREE.Mesh(new THREE.CircleGeometry(.87,48).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:wellU,
+  vertexShader:`varying vec2 vP;varying vec3 vW;void main(){vP=position.xz;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform float uTime;uniform vec3 uSun,uSunCol,uHor,uTop;uniform vec3 uDrop[3];varying vec2 vP;varying vec3 vW;
+  void main(){vec2 p=vP;float r=length(p);
+   vec2 g=vec2(cos(p.x*9.+uTime*1.3)+cos((p.x+p.y)*13.-uTime*1.7)*.6+cos(p.x*31.-p.y*7.+uTime*3.1)*.25,cos(p.y*11.-uTime*1.1)+cos((p.x-p.y)*15.+uTime*2.1)*.5+cos(p.y*29.+p.x*9.-uTime*2.7)*.25)*.075;
+   for(int i=0;i<3;i++){vec3 d=uDrop[i];float age=uTime-d.z;if(age<0.||age>3.)continue;vec2 dv=p-d.xy;float dd=length(dv)+1e-3;float x=dd-age*.45;
+    float env=exp(-x*x*90.)*exp(-age*1.2);g+=dv/dd*sin(x*60.)*env*1.1;}
+   vec3 n=normalize(vec3(g.x,1.,g.y));vec3 v=normalize(cameraPosition-vW);
+   float lum=clamp(dot(uHor,vec3(.3,.5,.2))*1.5+.12,.12,1.2);
+   vec3 deep=vec3(.015,.075,.07)*lum;
+   float fr=.1+.9*pow(1.-max(dot(n,v),0.),4.);
+   vec3 rd=reflect(-v,n);
+   // в колодце отражаются тёмные камни, а небо видно только почти над головой
+   vec2 hit=p+rd.xz/max(rd.y,.05)*.35;float open=smoothstep(.95,.6,length(hit))*smoothstep(.25,.7,rd.y);
+   vec3 stone=vec3(.20,.19,.17)*lum*(.75+.25*sin(atan(hit.y,hit.x)*14.));
+   vec3 sky=mix(uHor,uTop,clamp(rd.y,0.,1.));
+   vec3 refl=mix(stone,sky,open);
+   vec3 c=mix(deep,refl,clamp(fr,0.,1.));
+   c+=vec3(.05,.12,.1)*lum*smoothstep(.2,1.,sin(p.x*22.+g.x*40.+uTime)*sin(p.y*19.-g.y*40.-uTime*.8))*.35;
+   c+=uSunCol*pow(max(dot(rd,normalize(uSun)),0.),220.)*4.*open;
+   c+=vec3(1.)*pow(max(0.,g.x+g.y),3.)*30.*lum*.04;
+   c*=1.-smoothstep(.72,.87,r)*.45;
+   c+=vec3(.8,.9,.95)*smoothstep(.835,.865,r)*(1.-smoothstep(.865,.87,r))*.18*lum;
+   gl_FragColor=vec4(c,1.);}`}));
+ wtr.position.y=.45;well.add(wtr);well.userData.drip=wellU.uDrop;
  const wd=new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.9});for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.14,2.3,.14),wd);p.position.set(s*1.02,1.15,0);p.castShadow=true;well.add(p)}
  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,2.3,8).rotateZ(Math.PI/2),wd);bar.position.y=1.75;well.add(bar);
  const roof=new THREE.Mesh(new THREE.ConeGeometry(1.75,.95,4),new THREE.MeshStandardMaterial({color:0xb24a2c,roughness:.8,flatShading:true}));roof.position.y=2.65;roof.rotation.y=Math.PI/4;roof.castShadow=true;well.add(roof);
@@ -1076,7 +1103,9 @@ function flyFruit(src,kind){const m=new THREE.Mesh(src.geometry,src.material.clo
   m.position.lerpVectors(from,goal,e);m.position.y+=Math.sin(Math.PI*e)*1.6;m.rotation.y+=dt*8;m.scale.setScalar(s0*(1+Math.sin(Math.PI*e)*.6)*(1-e*.7));
   if(Math.random()<.6)fxa.emit(m.position,rv(.4),0xffe9a8,.1,.5,0);if(t>=1){m.removeFromParent();m.material.dispose();return false}return true})}
 
+let wdI=0;function wellDrop(x,z){well.userData.drip.value[wdI++%3].set(x,z,gTime.value)}
 function updateGarden(dt){const t=gTime.value;
+ {const W=well.userData;W.dt=(W.dt??2)-dt;if(W.dt<0){W.dt=1.6+Math.random()*3;wellDrop((Math.random()-.5)*.5,(Math.random()-.5)*.5)}}
  plots.forEach((o,i)=>{const pl=S.plots[i];const wet=pl&&now()<pl.wet?1:0;o.mm.color.lerp(_c.set(wet?0x3a2616:0x6e4c2e),.05);
   const on=sel===i?1:hover===i?.6:0;o.ring.material.opacity=lerp(o.ring.material.opacity,on*(.65+.35*Math.sin(t*4)),.15);o.ring.visible=o.ring.material.opacity>.01;
   grassU.uTrees.value[i].z=0;
@@ -1379,7 +1408,7 @@ canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e
  if(mode==='eat'){if(!eater)return;const h=castAt(e,eatCam,eater.targets);if(h)eater.hit(h);return}
  if(skim)return;const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
- if(h.well){$('bWaterAll').click();return}
+ if(h.well){for(let k=0;k<3;k++)setTimeout(()=>wellDrop((Math.random()-.5)*.6,(Math.random()-.5)*.6),k*120);$('bWaterAll').click();return}
  if(h.booth){h.booth===2?openBooth2():openBooth();return}if(h.chin){if(chinHud.classList.contains('on'))petChin();else openChin();return}if(h.skim){startSkim();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
  if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
