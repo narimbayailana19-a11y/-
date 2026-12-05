@@ -517,11 +517,11 @@ let ground2,beach2,bridge,bridgeDeck;const bridgeParts=[];
  const near=(P,d)=>PLOT_POS.some(q=>Math.hypot(q.x-C2.x-P.x,q.z-C2.z-P.z)<d);
  // трава
  {const N=12000,im=new THREE.InstancedMesh(grassGeo,grassMat,N),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
-  for(let t=0;t<N*3&&k<N;t++){const a=R2()*TAU,r=Math.sqrt(R2())*12.7*K;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(near(P,1.45)||P.length()<1.6)continue;Q.setFromAxisAngle(UP,R2()*TAU);Sv.set(1,.6+R2()*.9,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
+  for(let t=0;t<N*3&&k<N;t++){const a=R2()*TAU,r=Math.sqrt(R2())*12.7*K;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(near(P,1.45)||P.length()<2.5)continue;Q.setFromAxisAngle(UP,R2()*TAU);Sv.set(1,.6+R2()*.9,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
   im.count=k;im.computeBoundingSphere();isl2.add(im)}
  // цветы
  {const N=480,im=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.075,0),new THREE.MeshStandardMaterial({roughness:.6,emissive:0x221100}),N),M=new THREE.Matrix4(),P=new V3(),cols=[0xff6fa8,0xffe066,0xffffff,0xb48cff,0xff8a3a,0x6fd0ff];let k=0;
-  for(let t=0;t<3000&&k<N;t++){const a=R2()*TAU,r=1.5+Math.sqrt(R2())*13.6;P.set(Math.cos(a)*r,.32+R2()*.12,Math.sin(a)*r);if(near(P,1.7))continue;M.makeTranslation(P.x,P.y,P.z);im.setMatrixAt(k,M);im.setColorAt(k++,new THREE.Color(cols[k%6]))}
+  for(let t=0;t<3000&&k<N;t++){const a=R2()*TAU,r=2.6+Math.sqrt(R2())*12.5;P.set(Math.cos(a)*r,.32+R2()*.12,Math.sin(a)*r);if(near(P,1.7))continue;M.makeTranslation(P.x,P.y,P.z);im.setMatrixAt(k,M);im.setColorAt(k++,new THREE.Color(cols[k%6]))}
   im.count=k;isl2.add(im)}
  // камни и кусты
  {const rm=new THREE.MeshStandardMaterial({color:0x8f8a80,roughness:.9,flatShading:true});for(let i=0;i<26;i++){const a=R2()*TAU,r=(13.4+R2()*2.4)*K;if(angNear(a,BANG2,.16))continue;const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.3+R2()*.7,0),rm);m.position.set(Math.cos(a)*r,-.2+R2()*.15,Math.sin(a)*r);m.rotation.set(R2()*3,R2()*3,R2()*3);m.scale.y=.6;m.castShadow=m.receiveShadow=true;isl2.add(m)}
@@ -764,11 +764,55 @@ const booth2=makeBooth({id:2,n:10,stripe:0x2f7fd0,t1:'Лавка Большог�
 {const a=BANG2-.36,r=13.6,x=Math.cos(a)*r,z=Math.sin(a)*r;booth2.position.set(x,.05,z);booth2.rotation.y=Math.atan2(x,z);isl2.add(booth2)}
 {const day=Math.floor(now()/864e5);S.booth2??=10;if(S.b2d==null)S.b2d=day;else if(S.b2d<day){S.booth2=Math.min(10,S.booth2+3*(day-S.b2d));S.b2d=day}}
 const _sq2=new V3();
+// ================= домик Пуши в центре Большого острова =================
+const HOUSE={};
+const gy2=(x,z)=>{const r=Math.hypot(x,z)/K2;return .05+Math.sin(x*.31+1)*Math.cos(z*.27)*.12*smooth(13,6,r)+.08*smooth(12.6,3,r)};
+{const g=new THREE.Group(),F=BDIR.clone().negate(),yaw=Math.atan2(F.x,F.z),SC=1.25;g.position.set(0,gy2(0,0)-.01,0);g.rotation.y=yaw;g.scale.setScalar(SC);isl2.add(g);
+ const W=1.4,D=1.2,Hw=1.0,Pk=.5,HR=.3,HY=.42;
+ const plank=ctex(256,256,(x,w,h)=>{for(let i=0;i<8;i++){x.fillStyle=['#b98a5a','#a97b4c','#c4966a','#b08150'][i%4];x.fillRect(0,i*32,w,32);x.fillStyle='rgba(60,35,15,.55)';x.fillRect(0,i*32+30,w,2);
+   for(let k=0;k<14;k++){x.fillStyle='rgba(90,55,25,.18)';x.fillRect(Math.random()*w,i*32+4+Math.random()*24,30+Math.random()*60,1.5)}}});plank.wrapS=plank.wrapT=THREE.RepeatWrapping;plank.repeat.set(1.6,1.6);
+ const wm=new THREE.MeshStandardMaterial({map:plank,roughness:.9}),trim=new THREE.MeshStandardMaterial({color:0x7a5232,roughness:.9}),
+  roofM=new THREE.MeshStandardMaterial({color:0x2f8f86,roughness:.75}),roofM2=new THREE.MeshStandardMaterial({color:0x267a72,roughness:.8});
+ const add=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+ const gable=hole=>{const s=new THREE.Shape();s.moveTo(-W/2,0);s.lineTo(W/2,0);s.lineTo(W/2,Hw);s.lineTo(0,Hw+Pk);s.lineTo(-W/2,Hw);s.closePath();
+  if(hole){const p=new THREE.Path();p.absarc(0,HY,HR,0,TAU,true);s.holes.push(p)}const e=new THREE.ExtrudeGeometry(s,{depth:.07,bevelEnabled:false,curveSegments:24});return e};
+ add(gable(true),wm,0,0,D/2-.07);add(gable(false),wm,0,0,-D/2);
+ for(const sx of[-1,1])add(new THREE.BoxGeometry(.07,Hw,D-.14),wm,sx*(W/2-.035),Hw/2,0);
+ add(new THREE.BoxGeometry(W,.06,D),trim,0,.03,0);
+ // тёмное нутро — видно через круглый вход
+ const inn=new THREE.Mesh(new THREE.BoxGeometry(W-.16,Hw+.3,D-.16),new THREE.MeshStandardMaterial({color:0x2a1b10,roughness:1,side:THREE.BackSide}));inn.position.y=(Hw+.3)/2;g.add(inn);
+ // крыша из двух скатов с черепицей-полосками
+ const sl=Math.hypot(W/2+.14,Pk+.06),ang=Math.atan2(Pk+.06,W/2+.14);
+ for(const sx of[-1,1]){const r=add(new THREE.BoxGeometry(sl,.07,D+.34),roofM,sx*(W/4+.07)*1,Hw+Pk/2-.0,0,0,0,-sx*ang);
+  for(let k=1;k<4;k++){const st=add(new THREE.BoxGeometry(.03,.02,D+.34),roofM2,sx*(W/2+.14)*(1-k/4),Hw-.03+(Pk+.06)*k/4+.05,0,0,0,-sx*ang)}}
+ add(new THREE.BoxGeometry(.1,.1,D+.38),trim,0,Hw+Pk+.03,0);
+ // круглый вход с рамкой, крылечко, табличка
+ add(new THREE.TorusGeometry(HR+.02,.04,8,28),trim,0,HY,D/2+.005);
+ add(new THREE.BoxGeometry(W*.55,.05,.34),trim,0,.03,D/2+.16);
+ const nt=ctex(256,80,(x,w,h)=>{x.fillStyle='#f6e6c4';x.fillRect(0,0,w,h);x.strokeStyle='#7a5232';x.lineWidth=8;x.strokeRect(0,0,w,h);x.fillStyle='#6e3a52';x.font='800 48px Rubik,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Пуша',w/2,h/2+3)});
+ add(new THREE.PlaneGeometry(.46,.15),new THREE.MeshStandardMaterial({map:nt,roughness:.8}),0,HY+HR+.17,D/2+.012);
+ // круглое окошко сбоку светится ночью
+ for(const sx of[-1,1]){const wn=add(new THREE.CircleGeometry(.13,20),lanternMat,sx*(W/2+.004),.55,0,0,sx*Math.PI/2,0);wn.castShadow=false;add(new THREE.TorusGeometry(.14,.03,8,20),trim,sx*(W/2+.01),.55,0,0,sx*Math.PI/2,0)}
+ // фонарик у входа
+ {add(new THREE.BoxGeometry(.03,.25,.03),trim,W/2-.12,Hw-.12,D/2+.08);const l=add(new THREE.SphereGeometry(.07,12,10),lanternMat,W/2-.12,Hw-.3,D/2+.08);l.castShadow=false}
+ // сено у входа и внутри
+ {const N=70,hm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.006,.006,.22,4).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({color:0xd8bc68,roughness:1}),N),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler();
+  for(let i=0;i<N;i++){const out=i<30,x=(Math.random()-.5)*(out?.6:1.1),z=out?D/2+.08+Math.random()*.25:(Math.random()-.5)*.9;E.set(Math.random()*.4,Math.random()*TAU,Math.random()*.3);Q.setFromEuler(E);M.compose(new V3(x,.07+Math.random()*.04,z),Q,new V3(1,1,1));hm.setMatrixAt(i,M)}
+  g.add(hm)}
+ // песочная ванна
+ const bowlL=new V3(1.0,0,.95),bX=new V3(F.z,0,-F.x).multiplyScalar(bowlL.x*SC).addScaledVector(F,bowlL.z*SC);bowlL.y=(gy2(bX.x,bX.z)-g.position.y)/SC-.03;{const bw=new THREE.Group();bw.position.copy(bowlL);g.add(bw);
+  const lg=new THREE.LatheGeometry([[.0,.02],[.36,.02],[.44,.06],[.47,.17],[.43,.19],[.38,.08],[.0,.07]].map(p=>new THREE.Vector2(p[0],p[1])),32);
+  const b=new THREE.Mesh(lg,new THREE.MeshStandardMaterial({color:0x9c8a76,roughness:.75,side:THREE.DoubleSide}));b.castShadow=b.receiveShadow=true;bw.add(b);
+  const sand=new THREE.Mesh(new THREE.CircleGeometry(.4,28).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xcdb487,roughness:1,bumpMap:texDimple,bumpScale:1.5}));sand.position.y=.12;sand.receiveShadow=true;bw.add(sand)}
+ const proxy=new THREE.Mesh(new THREE.BoxGeometry(W+.3,Hw+Pk+.2,D+.4).translate(0,(Hw+Pk)/2,0),new THREE.MeshBasicMaterial());proxy.visible=false;proxy.userData.house=true;g.add(proxy);
+ const X=new V3(F.z,0,-F.x),HW=C2.clone().setY(0);
+ Object.assign(HOUSE,{g,proxy,F,yaw,HW,door:HW.clone().addScaledVector(F,D/2*SC+.8),inside:HW.clone().addScaledVector(F,.12),bowl:HW.clone().add(bX)})}
+
 // пальмы на Большом острове
 {const R2=rnd(23),trM=new THREE.MeshStandardMaterial({color:0x8a6a4a,roughness:.95}),rM=new THREE.MeshStandardMaterial({color:0x6f8a2c,roughness:.7}),
   nutM=new THREE.MeshStandardMaterial({color:0x5a3a20,roughness:.8}),nutG=new THREE.MeshStandardMaterial({color:0x6f8a2a,roughness:.6}),lf=[];
- const spots=[];const avoid=(x,z)=>PLOT_POS.some(q=>Math.hypot(q.x-C2.x-x,q.z-C2.z-z)<2.6)||Math.hypot(x-booth2.position.x,z-booth2.position.z)<2.4;
- for(let t=0;t<400&&spots.length<11;t++){const a=R2()*TAU,r=spots.length<8?13.2+R2()*2.6:R2()*3.2;if(angNear(a,BANG2,.3))continue;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(avoid(x,z)||spots.some(s=>Math.hypot(s.x-x,s.z-z)<3))continue;spots.push({x,z,a,out:r>6})}
+ const spots=[];const avoid=(x,z)=>Math.hypot(x,z)<2.8||PLOT_POS.some(q=>Math.hypot(q.x-C2.x-x,q.z-C2.z-z)<2.6)||Math.hypot(x-booth2.position.x,z-booth2.position.z)<2.4;
+ for(let t=0;t<400&&spots.length<11;t++){const a=R2()*TAU,r=spots.length<8?13.2+R2()*2.6:2.9+R2()*.6;if(angNear(a,BANG2,.3))continue;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(avoid(x,z)||spots.some(s=>Math.hypot(s.x-x,s.z-z)<3))continue;spots.push({x,z,a,out:r>6})}
  for(const sp of spots){const H=3.6+R2()*2.4,lean=sp.out?.9+R2()*.9:.3+R2()*.4,la=sp.out?sp.a+(R2()-.5)*.6:R2()*TAU,ld=new V3(Math.cos(la),0,Math.sin(la)),base=new V3(sp.x,.05,sp.z);
   const cv=new THREE.CatmullRomCurve3([0,.3,.6,1].map(s=>base.clone().addScaledVector(ld,lean*s*s).add(new V3(0,H*s,0))));
   const T=40,RS=8,tg=new THREE.TubeGeometry(cv,T,.17,RS,false),p=tg.attributes.position;
@@ -787,6 +831,8 @@ const _sq2=new V3();
 {const by=new Map();for(const o of[...isl2.children])if(o.isMesh&&!o.isInstancedMesh&&o!==ground2&&o.material&&!o.material.vertexColors&&!Array.isArray(o.material)){o.updateMatrix();const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);for(const k of Object.keys(g.attributes))if(!['position','normal','uv'].includes(k))g.deleteAttribute(k);if(!g.attributes.uv)continue;
   if(!by.has(o.material))by.set(o.material,[]);by.get(o.material).push(g);o.removeFromParent();o.geometry.dispose()}
  for(const[m,gs]of by){const g=mergeGeometries(gs);if(!g)continue;const mm=new THREE.Mesh(g,m);mm.castShadow=mm.receiveShadow=true;isl2.add(mm)}}
+function openHouse(){modal({ico:'mango',title:'Домик Пуши',text:`Уютный домик с сеном и круглым входом. Ночью Пуша сама приходит сюда спать. Рядом — песочная ванна: шиншиллы чистят шёрстку, кувыркаясь в песке. Купаний: ${S.chin.baths||0}.`,
+ btns:[{label:'Песочная ванна',fn:chBath},{label:'Позвать домой',cls:'ghost',fn:chHomeCall},{label:'Закрыть',cls:'ghost'}]})}
 function openBooth2(){if(S.booth2>0)modal({ico:'fert',title:'Лавка Большого острова',text:`Своя лавка для нового сада. Сейчас здесь ${S.booth2} ${plural(S.booth2)} удобрения, бери бесплатно. Каждый день лавка пополняется на 3 мешка (до 10). Гранулы для шиншиллы тоже даром.`,
   btns:[{label:`Взять все (${S.booth2})`,fn:()=>takeFert(S.booth2,booth2,'booth2')},{label:'Взять 1',cls:'ghost',fn:()=>takeFert(1,booth2,'booth2')},{label:'Гранулы для шиншиллы',cls:'ghost',fn:takePel},{label:'Позже',cls:'ghost'}]});
  else modal({ico:'fert',title:'Лавка пока пуста',text:`Завтра здесь появятся новые мешки: +3 каждый день. А гранулы для шиншиллы есть всегда. Сейчас у тебя ${S.fert} ${plural(S.fert)}.`,btns:[{label:`Взять гранулы (у тебя ${S.pel})`,fn:takePel},{label:'Понятно',cls:'ghost'}]})}
@@ -888,7 +934,7 @@ function openBottle(){if(!btl)return;const p=bottle.position.clone();btl=null;bo
 // достижения
 const ACH=[{id:'sh1',n:'Первая ракушка',v:()=>S.col.shell.reduce((a,b)=>a+b,0),g:1,r:1},{id:'sh6',n:'Все виды ракушек',v:()=>S.col.shell.filter(Boolean).length,g:6,r:5},
  {id:'f3',n:'Рыбак: поймай 3 рыбки',v:()=>S.col.fish.reduce((a,b)=>a+b,0),g:3,r:2},{id:'f5',n:'Все виды рыбок',v:()=>S.col.fish.filter(Boolean).length,g:5,r:5},
- {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},{id:'ch1',n:'Покорми шиншиллу',v:()=>S.chin.meals,g:1,r:1},{id:'ch2',n:'Любимица: 20 любви Пуши',v:()=>S.chin.love,g:20,r:3},{id:'sk5',n:'Блинчики: 5 отскоков',v:()=>S.col.skip||0,g:5,r:2},{id:'sk10',n:'Мастер блинчиков: 10 отскоков',v:()=>S.col.skip||0,g:10,r:5},
+ {id:'b3',n:'Почтальон: 3 бутылки',v:()=>S.col.bottle,g:3,r:3},{id:'sp',n:'Брызгун: 50 всплесков',v:()=>S.col.spl,g:50,r:2},{id:'ch1',n:'Покорми шиншиллу',v:()=>S.chin.meals,g:1,r:1},{id:'ch2',n:'Любимица: 20 любви Пуши',v:()=>S.chin.love,g:20,r:3},{id:'chb',n:'Песочная ванна для Пуши',v:()=>S.chin.baths||0,g:1,r:2},{id:'sk5',n:'Блинчики: 5 отскоков',v:()=>S.col.skip||0,g:5,r:2},{id:'sk10',n:'Мастер блинчиков: 10 отскоков',v:()=>S.col.skip||0,g:10,r:5},
  {id:'p3',n:'Сад из 3 деревьев',v:()=>S.plots.filter(Boolean).length,g:3,r:2},{id:'p7',n:'Сад из 7 деревьев',v:()=>S.plots.filter(Boolean).length,g:7,r:4},{id:'is2',n:'Подними второй остров',v:()=>S.isl2?1:0,g:1,r:2},{id:'p15',n:'Большой сад: 15 деревьев',v:()=>S.plots.filter(Boolean).length,g:15,r:5},{id:'p24',n:'Все 24 грядки заняты',v:()=>S.plots.filter(Boolean).length,g:24,r:8},
  {id:'e5',n:'Гурман: съешь 5 фруктов',v:()=>KINDS.reduce((a,k)=>a+S.eaten[k],0),g:5,r:3},{id:'e4',n:'Попробуй все 4 фрукта',v:()=>KINDS.filter(k=>S.eaten[k]).length,g:4,r:5}];
 function checkAch(){for(const a of ACH)if(!S.ach[a.id]&&a.v()>=a.g){S.ach[a.id]=1;S.fert+=a.r;save();sfx.chime();renderBar(true,'fert');panelSig='';toast(`Достижение: ${a.n} · +${a.r} ${plural(a.r)} удобрения`)}}
@@ -1016,6 +1062,10 @@ const chHungry=()=>now()>S.chin.full;
 function chSqueak(n=2){for(let i=0;i<n;i++)tone({t:i*.09,f:1700+Math.random()*500,f2:2500+Math.random()*600,dur:.06,g:.07,type:'triangle'})}
 function chSpin(){if(ch.spin>0)return;ch.act=null;ch.spin=1;chSqueak(3);for(let k=0;k<16;k++)fxa.emit(chin.position.clone().setY(.3),rv(2).setY(.6),0xfff2d8,.1,.8,-1)}
 function chAct(type,dur){ch.act={type,t:0,dur};if(type==='pop')chSqueak(2)}
+let chGoal=null,chStay=null;
+function chHomeCall(){if(!S.isl2)return;ch.act=null;chGoal={tag:'home',pts:[HOUSE.door.clone()],then:()=>{chStay={p:HOUSE.HW,R:1.45,until:performance.now()+180000};chAct('sit',3);chSqueak(2)}};toast('Пуша бежит домой')}
+function chBath(){if(!S.isl2)return;ch.act=null;chStay=null;chGoal={tag:'bath',pts:[HOUSE.bowl.clone()],then:()=>{chAct('roll',4.5);chSqueak(2);S.chin.baths=(S.chin.baths||0)+1;S.chin.love++;save();checkAch();
+  for(let k=0;k<40;k++)setTimeout(()=>fx.emit(HOUSE.bowl.clone().setY(.25),rv(1.2).setY(.6+Math.random()*1.2),0xeadbb8,.05+Math.random()*.07,1.4,-1.2,1.6),k*80);chStay={p:HOUSE.HW,R:1.45,until:performance.now()+90000}}};toast('Пуша идёт купаться в песке')}
 const islOf=p=>Math.hypot(p.x-C2.x,p.z-C2.z)<Math.hypot(p.x,p.z)?1:0,_sg=new V3(),_sq=new V3();
 function chCross(C){if(!S.isl2)return null;const ci=islOf(chin.position);if(ci===islOf(C))return null;_sg.subVectors(BR1,BR0);const t=clamp(_sq.subVectors(chin.position,BR0).setY(0).dot(_sg)/_sg.lengthSq());_sq.copy(BR0).addScaledVector(_sg,t);
  const onB=Math.hypot(chin.position.x-_sq.x,chin.position.z-_sq.z)<.6;return onB?(ci?BR0:BR1):(ci?BR1:BR0)}
@@ -1023,9 +1073,18 @@ function chHome(){let best=-1,bd=1e9;if(sel>=0&&S.plots[sel])best=sel;else S.plo
 const chRay=new THREE.Raycaster(),_cl=new V3();
 const dmp=(a,b,k,dt)=>a+(b-a)*Math.min(1,k*dt);
 function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.act;
- const hi=chHome(),C=hi>=0?PLOT_POS[hi]:new V3(0,0,0),R=hi>=0?1.95:2.7,cross=chCross(C);
+ if(chStay&&(performance.now()>chStay.until||!S.isl2))chStay=null;
+ let hi=chHome(),C=hi>=0?PLOT_POS[hi]:new V3(0,0,0),R=hi>=0?1.95:2.7;
+ if(chStay){C=chStay.p;R=chStay.R}
+ if(chGoal&&S.isl2){C=chGoal.pts[0];R=0;if(Math.hypot(chin.position.x-C.x,chin.position.z-C.z)<.14){chGoal.pts.shift();if(!chGoal.pts.length){const g=chGoal;chGoal=null;g.then?.()}}}else chGoal=null;
+ const cross=chCross(C);
  // сон ночью
- const sleepy=nightK>.75&&!hun&&ch.pet<=0&&ch.eat<=0&&ch.spin<=0;if(sleepy&&(!A||A.type!=='sleep'))chAct('sleep',1e9);if(A&&A.type==='sleep'&&!sleepy)ch.act=null;
+ const sleepy=nightK>.75&&!hun&&ch.pet<=0&&ch.eat<=0&&ch.spin<=0,inHouse=S.isl2&&Math.hypot(chin.position.x-HOUSE.inside.x,chin.position.z-HOUSE.inside.z)<.3;
+ // ночью на Большом острове Пуша уходит спать в свой домик
+ if(sleepy&&S.isl2&&!inHouse&&!(A&&A.type==='sleep')){if(!chGoal||chGoal.tag!=='bed'){chStay=null;chGoal={tag:'bed',pts:[HOUSE.door.clone(),HOUSE.inside.clone()]}}}
+ else if(sleepy&&(!A||A.type!=='sleep')){chAct('sleep',1e9);if(chGoal&&chGoal.tag==='bed')chGoal=null}
+ if(A&&A.type==='sleep'&&!sleepy){ch.act=null;if(inHouse)chGoal={tag:'out',pts:[HOUSE.door.clone()]}}
+ if(inHouse&&A&&A.type==='sleep'){let dy=HOUSE.yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*3)}
  let rigX=0,rigY=0,rollZ=0,bodyY=0,headX=0,headY=0,headZ=0,earBack=0,eyeOpen=1,handK=0,walk=false,tailK=0;
  if(ch.spin>0){ch.spin-=dt/1.3;const e=1-Math.max(0,ch.spin);u.body.rotation.y=e*TAU*2;bodyY=Math.sin(Math.PI*e)*.35;rigX=-.2*Math.sin(Math.PI*e)}
  else{u.body.rotation.y=dmp(u.body.rotation.y%TAU,0,8,dt);
@@ -1042,7 +1101,7 @@ function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.
    else{walk=true;const sp=(hun?.5:1.15)*(cross||dist>6?2.2:1),goal=cross?cross.clone():Math.abs(dist-R)>.4?new V3(C.x+Math.cos(cur)*R,0,C.z+Math.sin(cur)*R):new V3(C.x+Math.cos(cur+.45)*R,0,C.z+Math.sin(cur+.45)*R);
     const d=goal.sub(chin.position).setY(0);if(d.length()>.05){d.setLength(Math.min(d.length(),sp*dt));chin.position.add(d);const yaw=Math.atan2(d.x,d.z);let dy=yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*8)}
     ch.hop+=dt*(hun?5:9);bodyY=Math.abs(Math.sin(ch.hop))*(hun?.04:.1);rigX=Math.cos(ch.hop)*.12;tailK=.5;
-    if(Math.random()<dt/6){const r=Math.random();if(hun)ch.pause=1.5+Math.random()*2;else if(r<.32)chAct('sit',2.6+Math.random()*1.5);else if(r<.58)chAct('groom',2.4+Math.random());else if(r<.72){chAct('pop',.75);ch.act.dir=Math.random()<.5?-1:1}else if(r<.84)chAct('roll',3);else if(r<.93)chSpin();else ch.pause=1.5+Math.random()*2}}}}
+    if(!chGoal&&Math.random()<dt/6){const r=Math.random();if(hun)ch.pause=1.5+Math.random()*2;else if(r<.32)chAct('sit',2.6+Math.random()*1.5);else if(r<.58)chAct('groom',2.4+Math.random());else if(r<.72){chAct('pop',.75);ch.act.dir=Math.random()<.5?-1:1}else if(r<.84)chAct('roll',3);else if(r<.93)chSpin();else ch.pause=1.5+Math.random()*2}}}}
  if(ch.pet>0){earBack=1;eyeOpen=.08;headZ=Math.sin(t*5)*.2;rigX=-.12;headX=-.15}
  if(ch.eat>0){rigX=-.6;handK=1;headX=.25;u.pel.visible=true;ch.tw+=dt*6}else u.pel.visible=false;
  // смотрит на тебя, когда камера рядом
@@ -1068,8 +1127,8 @@ const chinHud=document.createElement('div');chinHud.id='chin';chinHud.className=
 function renderChin(){const left=S.chin.full-now(),f=clamp(left/FULL);chinHud.innerHTML=`<div class="ch-h"><b>Шиншилла Пуша</b><button class="ghost sm" data-c="x">✕</button></div>
  <small>${chHungry()?'Проголодалась — хочет гранул':`Сыта ещё ${fmt(left)}`} · любовь ${S.chin.love}</small><div class="prog"><i style="width:${f*100}%"></i></div>
  <small>Гуляет вокруг ${sel>=0&&S.plots[sel]?'выбранного дерева':'ближайшего дерева или семечка'}. Выбери грядку — и она пойдёт туда.</small>
- <div class="btns"><button class="brown" data-c="feed">Покормить · гранул ${S.pel}</button><button class="green" data-c="pet">Погладить</button></div>`}
-chinHud.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;audio();const c=b.dataset.c;if(c==='x')chinHud.classList.remove('on');if(c==='feed')feedChin();if(c==='pet')petChin();renderChin()});
+ <div class="btns"><button class="brown" data-c="feed">Покормить · гранул ${S.pel}</button><button class="green" data-c="pet">Погладить</button>${S.isl2?'<button class="ghost" data-c="home">Домой</button><button class="ghost" data-c="bath">Песочная ванна</button>':''}</div>`}
+chinHud.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;audio();const c=b.dataset.c;if(c==='x')chinHud.classList.remove('on');if(c==='feed')feedChin();if(c==='pet')petChin();if(c==='home')chHomeCall();if(c==='bath')chBath();renderChin()});
 function openChin(){audio();chinHud.classList.add('on');renderChin();petChin(true)}
 function petChin(soft){if(ch.act&&ch.act.type!=='sleep')ch.act=null;ch.pet=1.6;ch.pause=Math.max(ch.pause,1.2);S.chin.pets++;if(S.chin.pets%5===0)S.chin.love++;save();chSqueak(soft?1:2);nz({dur:.35,f:900,q:.5,g:.05,type:'lowpass'});
  for(let k=0;k<(soft?3:7);k++)setTimeout(()=>fxa.emit(chin.position.clone().add(new V3((Math.random()-.5)*.5,1.1,(Math.random()-.5)*.5)),new V3((Math.random()-.5)*.4,.9,(Math.random()-.5)*.4),0xff7aa8,.22,1.3,0),k*90);
@@ -1361,7 +1420,7 @@ const STAGES={
 const stages=k=>STAGES[k==='mango'||k==='coconut'?k:'citrus'];
 const stageOf=(k,p)=>{let s=stages(k)[0];for(const st of stages(k))if(p>=st[0])s=st;return s};
 let panelSig='',digConfirm=0;
-function select(i){sel=i;panelSig='';lastInteract=performance.now();if(i>=0){const pl=S.plots[i];focusGoal={t:plots[i].g.position.clone().add(new V3(0,pl?lerp(1,3,prog(pl)):1,0)),d:(pl?lerp(11,17,prog(pl)):12)*camK()}}renderPanel()}
+function select(i){sel=i;if(i>=0&&chStay)chStay=null;if(i>=0&&chGoal&&chGoal.tag==='home')chGoal=null;panelSig='';lastInteract=performance.now();if(i>=0){const pl=S.plots[i];focusGoal={t:plots[i].g.position.clone().add(new V3(0,pl?lerp(1,3,prog(pl)):1,0)),d:(pl?lerp(11,17,prog(pl)):12)*camK()}}renderPanel()}
 function buildPanel(i){const pl=S.plots[i];
  if(!pl){const avail=KINDS.filter(k=>S.open[k]);const any=avail.some(k=>S.seeds[k]>0);
   return`<div class="ph"><span class="ico soil"></span><div><h3>Грядка ${i+1}</h3><small>Свободная земля</small></div><button class="ghost x" data-a="close" aria-label="Закрыть">✕</button></div>
@@ -1411,14 +1470,14 @@ function gardenHit(e){
  const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.booth?{booth:hb.object.userData.booth}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
  const hf=castAt(e,camera,fr);fr.forEach(p=>p.visible=false);if(hf)return{fruit:hf.object.userData};
- const h=castAt(e,camera,[...plots.filter(o=>o.g.visible).map(o=>o.proxy),well.userData.proxy,booth.userData.proxy,...(S.isl2?[booth2.userData.proxy]:[])]);if(!h)return null;if(h.object.userData.well)return{well:true};if(h.object.userData.booth)return{booth:h.object.userData.booth};return{plot:h.object.userData.plot}}
+ const h=castAt(e,camera,[...plots.filter(o=>o.g.visible).map(o=>o.proxy),well.userData.proxy,booth.userData.proxy,...(S.isl2?[booth2.userData.proxy,HOUSE.proxy]:[])]);if(h&&h.object.userData.house)return{house:true};if(!h)return null;if(h.object.userData.well)return{well:true};if(h.object.userData.booth)return{booth:h.object.userData.booth};return{plot:h.object.userData.plot}}
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};lastInteract=performance.now();audio()});
 canvas.addEventListener('pointerup',e=>{if(!down)return;const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y),dt=performance.now()-down.t;down=null;if(moved>8||dt>700)return;
  if(mode==='eat'){if(!eater)return;const h=castAt(e,eatCam,eater.targets);if(h)eater.hit(h);return}
  if(skim)return;const h=gardenHit(e);if(!h){if(!touchWater(e))select(-1);return}
  if(h.fruit){harvest(h.fruit.plot,h.fruit.slot);return}
  if(h.well){for(let k=0;k<3;k++)setTimeout(()=>wellDrop((Math.random()-.5)*.6,(Math.random()-.5)*.6),k*120);$('bWaterAll').click();return}
- if(h.booth){h.booth===2?openBooth2():openBooth();return}if(h.chin){if(chinHud.classList.contains('on'))petChin();else openChin();return}if(h.skim){startSkim();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
+ if(h.house){openHouse();return}if(h.booth){h.booth===2?openBooth2():openBooth();return}if(h.chin){if(chinHud.classList.contains('on'))petChin();else openChin();return}if(h.skim){startSkim();return}if(h.fish){catchFish();return}if(h.bottle){openBottle();return}if(h.shell!=null){takeShell(h.shell);return}
  if(h.bubble){const i=h.bubble.plot;if(h.bubble.need==='water'){waterPlot(i);sfx.water()}else feedPlot(i);select(i);return}
  if(sel===h.plot&&S.plots[h.plot])shake(h.plot);select(h.plot)});
 canvas.addEventListener('pointermove',e=>{if(mode!=='garden'||e.pointerType!=='mouse'||down)return;const h=gardenHit(e);hover=h&&h.plot!=null?h.plot:-1;canvas.style.cursor=h?'pointer':'grab'});
@@ -1467,7 +1526,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={scene,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={scene,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
