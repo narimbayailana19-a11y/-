@@ -115,6 +115,25 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
  #quest .dots{gap:4px}#quest .dots i{width:12px;height:12px}#brand .tools{gap:4px}#brand .tools button{padding-left:9px;padding-right:9px}
  .slot small{font-size:12px}
 }
+
+#panel .more-t{display:none}
+.mini{display:none;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin-top:6px}.mini .bad{color:#e0533a;font-weight:700}
+@media(max-width:640px){
+ #panel{bottom:max(10px,env(safe-area-inset-bottom));max-height:44vh;padding:10px 12px}
+ #panel .more-t{display:inline-flex}
+ #panel:not(.more) .kv,#panel:not(.more) .fact{display:none}
+ #panel:not(.more) .mini{display:flex}
+ #panel .ph{margin-bottom:6px;gap:8px}#panel h3{font-size:16px}#panel .ph small{font-size:12px}#panel .ph .ico{width:34px;height:34px}
+ #panel .ph .x{min-height:32px;padding:2px 10px}
+ #ppct{font-size:19px}.row{font-size:12px}
+ #panel .btns{gap:6px;margin-top:8px}#panel .btns button{min-height:38px;padding:6px 10px;font-size:14px}
+ #panel p{font-size:13px;margin:6px 0}
+ body.pnl #bar{display:none}
+ #chin{left:8px;right:8px;width:auto;bottom:max(84px,calc(env(safe-area-inset-bottom) + 74px));padding:8px 10px;gap:4px}
+ #chin b{font-size:15px}#chin small{font-size:12px}#chin small:nth-of-type(2){display:none}
+ #chin .btns{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:4px;scrollbar-width:none}#chin .btns button{flex:0 0 auto;min-height:34px;padding:4px 10px;font-size:13px}
+ #chin .ch-h button{min-height:28px;padding:2px 9px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1447,8 +1466,9 @@ function buildPanel(i){const pl=S.plots[i];
   <p>${any?'Что посадим? При хорошем уходе до первого урожая — ровно 7 дней.':'Семян пока нет. Съешь плод — получишь косточку.'}</p>
   <div class="btns">${avail.map(k=>`<button data-a="plant" data-k="${k}" ${S.seeds[k]?'':'disabled'}><span class="ico sm ${k}"></span>${INFO[k].name} · ${S.seeds[k]}</button>`).join('')}</div>`}
  const p=prog(pl),rc=ripeCount(pl),dig=digConfirm>performance.now(),st=stageOf(pl.k,p);
- return`<div class="ph"><span class="ico ${pl.k}"></span><div><h3>${INFO[pl.k].tree}</h3><small>${st[1]}</small></div><button class="ghost x" data-a="close" aria-label="Закрыть">✕</button></div>
+ return`<div class="ph"><span class="ico ${pl.k}"></span><div><h3>${INFO[pl.k].tree}</h3><small>${st[1]}</small></div><button class="ghost x more-t" data-a="more" aria-label="Подробнее">${panelMore?'▴':'▾'}</button><button class="ghost x" data-a="close" aria-label="Закрыть">✕</button></div>
  <div class="row"><span id="ppct"></span><span id="pleft" style="text-align:right"></span></div><div class="prog"><i id="pbar"></i></div>
+ <div class="mini" id="pmini"></div>
  <div class="kv"><span>Вода</span><span id="pwet"></span></div>
  <div class="kv"><span>Удобрение</span><span id="pfood"></span></div>
  <div class="kv"><span>Скорость роста</span><span id="prate"></span></div>
@@ -1456,13 +1476,15 @@ function buildPanel(i){const pl=S.plots[i];
  <div class="kv"><span>Урожай · ${slotsOf(pl)} плодов</span><span id="pfr"></span></div>
  <div class="btns"><button class="blue" data-a="water">Полить</button><button class="brown" data-a="feed">Удобрить · ${S.fert}</button>${rc?`<button class="green" data-a="harvest">Собрать (${rc})</button>`:''}<button class="${dig?'warn':'ghost'}" data-a="dig">${dig?'Точно выкопать?':'Выкопать'}</button></div>
  <p class="fact">${st[2]}</p>`}
-function renderPanel(){const P=$('panel');if(sel<0||mode!=='garden'){P.classList.add('hide');return}P.classList.remove('hide');const pl=S.plots[sel];
+let panelMore=false;
+function renderPanel(){const P=$('panel');if(sel<0||mode!=='garden'){P.classList.add('hide');document.body.classList.remove('pnl');return}P.classList.remove('hide');document.body.classList.add('pnl');P.classList.toggle('more',panelMore);const pl=S.plots[sel];
  const sig=sel+'|'+(pl?[pl.k,stageOf(pl.k,prog(pl))[1],ripeCount(pl),pl.love,digConfirm>performance.now(),slotsOf(pl),S.fert].join():KINDS.map(k=>S.seeds[k]+''+S.open[k]).join());
  if(sig!==panelSig){panelSig=sig;P.innerHTML=buildPanel(sel)}
  if(pl){const p=prog(pl);$('ppct').textContent=(p*100).toFixed(TURBO?2:4)+'%';$('pbar').style.width=p*100+'%';
   const rt=rateAt(pl,now()+1);$('pleft').innerHTML=p<1?`до урожая<br><b>${fmt((GROW-grownAt(pl,now()))/rt)}</b>`:'<b>взрослое дерево</b>';
   const pw=$('pwet');pw.textContent=!thirsty(pl)?`влажная ещё ${fmt(pl.wet-now())}`:now()>pl.wet+THIRST?'засыхает! полей скорее':`хочет пить · засохнет через ${fmt(pl.wet+THIRST-now())}`;pw.className=thirsty(pl)?'bad':'';
   const pf=$('pfood');pf.textContent=!hungry(pl)?`хватит ещё ${fmt(pl.food-now())}`:now()>pl.food+HUNGER?'голодает! подкорми':`просит подкормку · ещё ${fmt(pl.food+HUNGER-now())}`;pf.className=hungry(pl)?'bad':'';
+  {const m=$('pmini');if(m){const sh=s=>s.replace(/ \d+ с$/,'');m.innerHTML=`<span class="${pw.className}">💧 ${sh(pw.textContent)}</span><span class="${pf.className}">🌱 ${sh(pf.textContent)}</span>`}}
   const pr=$('prate');pr.textContent=p>=1?'взрослое':`${Math.round(rt*100)}%${rt<1?(now()>pl.wet+THIRST?' — от жажды':' — без подкормки'):''}`;pr.className=rt<1&&p<1?'bad':'';
   if(p<.78)$('pfr').textContent='ещё нет';else{const rc=ripeCount(pl);let nx=Infinity;for(let j=0;j<pl.sl.length;j++)if(pl.sl[j]!=null&&ripe(pl,j)<1)nx=Math.min(nx,pl.sl[j]-now());
    $('pfr').textContent=`${rc} спелых${nx<Infinity?` · след. через ${fmt(nx)}`:''}`}}}
@@ -1471,6 +1493,7 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(a==='plant'){plant(i,b.dataset.k);select(i)}
  if(a==='water')waterPlot(i),sfx.water();
  if(a==='feed')feedPlot(i);
+ if(a==='more'){panelMore=!panelMore;panelSig=''}
  if(a==='harvest'){const pl=S.plots[i];let n=0;pl.sl.forEach((_,j)=>{if(ripe(pl,j)>=1)setTimeout(()=>harvest(i,j,true),n++*140)});}
  if(a==='dig'){if(digConfirm>performance.now()){disposeTree(plots[i].tree);plots[i].tree=null;if(plots[i].seed){plots[i].seed.removeFromParent();plots[i].seed=null}S.plots[i]=null;digConfirm=0;save();sfx.plant();toast('Грядка свободна')}else digConfirm=performance.now()+3000}
  panelSig='';renderPanel()});
