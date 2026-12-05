@@ -970,8 +970,10 @@ const chin=(()=>{const g=new THREE.Group(),rig=new THREE.Group(),body=new THREE.
   furry(paint(new THREE.SphereGeometry(.05,12,8).scale(1.1,.7,.8),c=>c.copy(MID)),ear,0,.01,0);
   // большие блестящие глазки с двумя бликами
   const eye=new THREE.Group();eye.position.set(s*.142,.04,.15);eye.rotation.y=s*.5;head.add(eye);
-  eye.add(mk(new THREE.SphereGeometry(.054,24,18).scale(.9,.85,.75),new THREE.MeshPhysicalMaterial({color:0x120d10,roughness:.05,clearcoat:1,clearcoatRoughness:.05})));
-  eye.add(mk(new THREE.SphereGeometry(.016,10,8),M(0xffffff,{emissive:0xbbbbbb}),s*-.006,.026,.04),mk(new THREE.SphereGeometry(.008,8,6),M(0xffffff,{emissive:0x999999}),s*.016,-.016,.042));eye.add(mk(new THREE.TorusGeometry(.05,.008,8,24).scale(.9,.85,1),M(0xb9bcc0,{roughness:1}),0,0,.024));eyes.push(eye);
+  eye.add(mk(new THREE.SphereGeometry(.054,24,18).scale(.9,.85,.75),new THREE.MeshPhysicalMaterial({color:0x1a1210,roughness:.18,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1.4})));
+  // живой блеск вместо «наклеек»: один крошечный мягкий блик, остальное даёт глянец самого глаза
+  {const gl=new THREE.Mesh(new THREE.CircleGeometry(.0075,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthWrite:false}));gl.position.set(s*-.012,.018,.0405);gl.rotation.set(-.35,s*-.25,0);eye.add(gl)}
+  eyes.push(eye);
   
   const wg=new THREE.Group();wg.position.set(s*.05,-.005,.02);muz.add(wg);whisk.push(wg);
   for(let k=0;k<10;k++){const L=.4+Math.random()*.24,wh=new THREE.Mesh(new THREE.CylinderGeometry(.0009,.0003,L,4).translate(0,L/2,0).rotateZ(-s*Math.PI/2),M(k%3?0x232326:0xeeeeee));wh.rotation.set(0,s*(-.15-k*.045+Math.random()*.05),((k%5)-2)*.09*s-.06*s);wg.add(wh)}
@@ -993,6 +995,10 @@ const chin=(()=>{const g=new THREE.Group(),rig=new THREE.Group(),body=new THREE.
    const put=(geo,par,y)=>{const a=mk(geo,furM,0,y,0);par.add(a);for(const d of[.006,.012]){const sh=mk(shellGeo(geo,d),shellM,0,y,0);sh.castShadow=false;par.add(sh)}};
    for(const m of[bd,hd]){if(!m.geometry.attributes.color)return}
    procs.forEach(o=>o.visible=false);put(bd.geometry,torso,-.27);put(hd.geometry,head,0);
+      // глазки садятся ровно на поверхность головы из Blender (а не тонут в ней)
+      {const hm=new THREE.Mesh(hd.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),rc=new THREE.Raycaster();
+       eyes.forEach(e=>{const s=Math.sign(e.position.x),o=new V3(s*.02,e.position.y,.02),dir=e.position.clone().sub(o).normalize();rc.set(o,dir);rc.far=1;const hit=rc.intersectObject(hm,false).pop();
+        if(hit){const nrm=hit.face.normal.clone();e.position.copy(hit.point).addScaledVector(dir,-.016);e.rotation.set(0,Math.atan2(nrm.x,nrm.z)*.85,0);e.scale.setScalar(1.05)}})}
    // ушки и хвост из Blender
    if(meshes.ear&&meshes.ear.geometry.attributes.color){earM.vertexColors=true;earM.map=null;earM.emissiveIntensity=.12;earM.roughness=.6;earM.needsUpdate=true;const eg=meshes.ear.geometry;eg.computeVertexNormals();ears.forEach(e=>{e.children[0].geometry=eg})}
    const vc=o=>new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.9},o||{}));
