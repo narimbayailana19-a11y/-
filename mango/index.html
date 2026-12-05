@@ -1091,8 +1091,13 @@ function chSpin(){if(ch.spin>0)return;ch.act=null;ch.spin=1;chSqueak(3);for(let 
 function chAct(type,dur){ch.act={type,t:0,dur};if(type==='pop')chSqueak(2)}
 let chGoal=null,chStay=null;
 function chHomeCall(){if(!S.isl2)return;ch.act=null;chGoal={tag:'home',pts:[HOUSE.door.clone()],then:()=>{chStay={p:HOUSE.HW,R:1.45,until:performance.now()+180000};chAct('sit',3);chSqueak(2)}};toast('Пуша бежит домой')}
-function chBath(){if(!S.isl2)return;ch.act=null;chStay=null;chGoal={tag:'bath',pts:[HOUSE.bowl.clone()],then:()=>{chAct('roll',4.5);chSqueak(2);S.chin.baths=(S.chin.baths||0)+1;S.chin.love++;save();checkAch();
-  for(let k=0;k<40;k++)setTimeout(()=>fx.emit(HOUSE.bowl.clone().setY(.25),rv(1.2).setY(.6+Math.random()*1.2),0xeadbb8,.05+Math.random()*.07,1.4,-1.2,1.6),k*80);chStay={p:HOUSE.HW,R:1.45,until:performance.now()+90000}}};toast('Пуша идёт купаться в песке')}
+function chBath(quiet){if(!S.isl2)return;ch.act=null;chStay=null;const bw=HOUSE.bowl.clone(),dir=chin.position.clone().sub(bw).setY(0);if(dir.lengthSq()<.01)dir.copy(HOUSE.F);dir.normalize();
+ chGoal={tag:'bath',pts:[bw.clone().addScaledVector(dir,1.05)],then:()=>{chAct('bath',9);Object.assign(ch.act,{bowl:bw,from:chin.position.clone(),out:bw.clone().addScaledVector(dir,1.1),dir:Math.random()<.5?-1:1,sn:0});chSqueak(2);
+  S.chin.baths=(S.chin.baths||0)+1;S.chin.love++;save();checkAch();chStay={p:HOUSE.HW,R:1.45,until:performance.now()+90000}}};if(!quiet)toast('Пуша идёт купаться в песке')}
+// песчинки и пылевые облачка
+function sandFx(p,n,up=1,out=1){for(let k=0;k<n;k++){const a=Math.random()*TAU,s=.4+Math.random()*1.2;fx.emit(p.clone().add(new V3(Math.cos(a)*.15,.05,Math.sin(a)*.15)),new V3(Math.cos(a)*s*out,(1+Math.random()*1.6)*up,Math.sin(a)*s*out),[0xd9c49a,0xcdb487,0xe6d6b0][k%3],.022+Math.random()*.02,.9,-6,.4)}}
+function dustFx(p,n,spread=.5){for(let k=0;k<n;k++){const a=Math.random()*TAU;fx.emit(p.clone().add(new V3(Math.cos(a)*spread*Math.random(),.1+Math.random()*.25,Math.sin(a)*spread*Math.random())),new V3(Math.cos(a)*.35,.25+Math.random()*.35,Math.sin(a)*.35),[0xeadfc6,0xe2d3b2,0xf0e6d0][k%3],.06+Math.random()*.08,1.1+Math.random()*.6,.25,2.4)}}
+function sandSnd(g=.05){nz({dur:.28,f:2600,f2:1400,q:.8,g,type:'bandpass'})}
 const islOf=p=>Math.hypot(p.x-C2.x,p.z-C2.z)<Math.hypot(p.x,p.z)?1:0,_sg=new V3(),_sq=new V3();
 function chCross(C){if(!S.isl2)return null;const ci=islOf(chin.position);if(ci===islOf(C))return null;_sg.subVectors(BR1,BR0);const t=clamp(_sq.subVectors(chin.position,BR0).setY(0).dot(_sg)/_sg.lengthSq());_sq.copy(BR0).addScaledVector(_sg,t);
  const onB=Math.hypot(chin.position.x-_sq.x,chin.position.z-_sq.z)<.6;return onB?(ci?BR0:BR1):(ci?BR1:BR0)}
@@ -1126,6 +1131,25 @@ function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.
    else if(A.type==='groom'){rigX=-.5*inn;handK=inn;headX=.15*inn;eyeOpen=1-.75*inn;headZ=Math.sin(A.t*7)*.12*inn;u.hands.forEach((h,k)=>{h.position.y+=Math.sin(A.t*9+k*Math.PI)*.012*inn})}
    else if(A.type==='pop'){const e=p;bodyY=Math.sin(Math.PI*e)*.55;u.body.rotation.y=Math.sin(Math.PI*e)*1.2*(A.dir||1);rollZ=Math.sin(TAU*e)*.35;tailK=1}
    else if(A.type==='roll'){rollZ=Math.sin(Math.min(1,A.t/.5)*Math.PI/2)*(1.5+Math.sin(A.t*6)*.35)*inn;bodyY=.03;eyeOpen=1-.8*inn;if(Math.random()<dt*14)fx.emit(chin.position.clone().add(rv(.5)).setY(.12),rv(1).setY(.4+Math.random()*.6),0xe8dcc0,.04+Math.random()*.05,1,-.8,1.5)}
+   else if(A.type==='bath'){const T=A.t,B=A.bowl,lift=.09,bp=B.clone().setY(chin.position.y);
+    if(T<.8){// запрыгивает через бортик
+     const e=ease(T/.8);chin.position.lerpVectors(A.from,B,e);chin.position.y=bp.y;bodyY=Math.sin(Math.PI*e)*.32+lift*e;rigX=-.25*Math.sin(TAU*e*.5);tailK=.5;
+     let dy=Math.atan2(B.x-A.from.x,B.z-A.from.z)-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*10);if(T+dt>=.8)sandFx(B.clone().setY(chin.position.y+.15),14,.8)}
+    else if(T<2.3){// нюхает и копает передними лапками
+     chin.position.x=B.x;chin.position.z=B.z;const k=(T-.8)/1.5;bodyY=lift;rigX=.38;headX=.3;handK=.55;earBack=.2;ch.tw+=dt*10;
+     u.hands.forEach((hd,j)=>{hd.position.z+=Math.sin(T*22+j*Math.PI)*.025;hd.position.y+=Math.max(0,Math.sin(T*22+j*Math.PI))*.012});
+     A.sn-=dt;if(A.sn<0){A.sn=.16;const bk=new V3(-Math.sin(chin.rotation.y),0,-Math.cos(chin.rotation.y));for(let j=0;j<4;j++)fx.emit(chin.position.clone().setY(chin.position.y+.18),bk.clone().multiplyScalar(.8+Math.random()*.8).add(new V3((Math.random()-.5)*.6,1.2+Math.random(),(Math.random()-.5)*.6)),0xd9c49a,.025,.8,-6,.3);if(Math.random()<.5)sandSnd(.035)}}
+    else if(T<6.6){// кувыркается с боку на бок, почти на спинку, и крутится
+     chin.position.x=B.x;chin.position.z=B.z;const k=(T-2.3)/4.3,fl=Math.sin(k*Math.PI*5.5);rollZ=A.dir*fl*2.3;bodyY=lift-.02+.2*(1-Math.cos(u.rig.rotation.z));rigX=.1*Math.sin(T*9);headX=.25;eyeOpen=.25;earBack=.8;tailK=1;
+     chin.rotation.y+=dt*1.8*A.dir;handK=.3;
+     A.sn-=dt;if(A.sn<0){A.sn=.14;dustFx(B.clone().setY(chin.position.y+.1),2,.45);sandFx(B.clone().setY(chin.position.y+.15),5,.7,.8);if(Math.random()<.6)sandSnd(.06)}}
+    else if(T<7.9){// садится и отряхивается
+     chin.position.x=B.x;chin.position.z=B.z;const k=(T-6.6)/1.3,d=Math.sin(Math.PI*Math.min(1,k*1.4));rigX=-.45*d;handK=.35*d;bodyY=lift+.04*d;
+     u.body.rotation.y=Math.sin(T*48)*.32*d;headZ=Math.sin(T*48+1)*.25*d;earBack=-.3*d;tailK=1;
+     if(!A.shk&&k>.15){A.shk=1;dustFx(B.clone().setY(chin.position.y+.3),12,.7);sandFx(B.clone().setY(chin.position.y+.3),30,.9,1.3);sandSnd(.09);setTimeout(()=>sandSnd(.06),180);chSqueak(1)}}
+    else{// выпрыгивает из ванны
+     const e=ease(Math.min(1,(T-7.9)/.8));chin.position.lerpVectors(B,A.out,e);chin.position.y=bp.y;bodyY=Math.sin(Math.PI*e)*.3+lift*(1-e);rigX=-.2*Math.sin(TAU*e*.5);tailK=.5;
+     let dy=Math.atan2(A.out.x-B.x,A.out.z-B.z)-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*10);if(!A.land&&e>.95){A.land=1;sandFx(A.out.clone().setY(chin.position.y+.05),6,.4)}}}
    else if(A.type==='warm'){const k=Math.max(0,1-A.t/10);rigY=-.07;headX=.35;eyeOpen=.25+.15*Math.sin(t*.7);earBack=1;tailK=.2;u.torso.scale.y=1+Math.sin(t*1.8)*.03;rollZ=.12+Math.sin(t*50)*.02*k;
     if(Math.random()<dt*1.2)fxa.emit(chin.position.clone().add(new V3(0,.75,0)),new V3((Math.random()-.5)*.3,.6,(Math.random()-.5)*.3),0xffb070,.12,1.4,0);
     if(A.t>=A.dur-.05){ch.chill=false;ch.cold=0;toast('Пуша согрелась у дерева и снова бодрая');chSqueak(2)}}
@@ -1142,6 +1166,7 @@ function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.
     if(ph<ph0){ch.land=1;if(Math.random()<.35){const fw=new V3(Math.sin(chin.rotation.y),0,Math.cos(chin.rotation.y));for(let k=0;k<5;k++)fx.emit(chin.position.clone().addScaledVector(fw,.25).setY(chin.position.y+.04),rv(.5).setY(.25+Math.random()*.3),nearSea(chin.position)?0xe9d9b0:0xb9c48a,.03+Math.random()*.03,.6,-1.5,2)}}
     bodyY=air*(hun?.05:.15);rigX=-.2*Math.sin(TAU*ph);tailK=.3;
     if(!chGoal&&!chBeach&&!ch.chill&&!hun&&nightK<.4&&Math.random()<dt/80){chBeachWalk()}
+    else if(!chGoal&&!chBeach&&!ch.chill&&!hun&&nightK<.4&&S.isl2&&islOf(chin.position)&&Math.random()<dt/150)chBath(true);
     if(!chGoal&&Math.random()<dt/6){const r=Math.random();if(hun)ch.pause=1.5+Math.random()*2;else if(r<.32)chAct('sit',2.6+Math.random()*1.5);else if(r<.58)chAct('groom',2.4+Math.random());else if(r<.72){chAct('pop',.75);ch.act.dir=Math.random()<.5?-1:1}else if(r<.84)chAct('roll',3);else if(r<.93)chSpin();else ch.pause=1.5+Math.random()*2}}}}
  ch.wk=dmp(ch.wk||0,walk?1:0,8,dt);ch.land=Math.max(0,(ch.land||0)-dt*7);const wk=ch.wk,wa=walk?ch.wAir:0,wph=ch.wPh||0;
  const shiver=ch.chill&&!(A&&A.type==='warm')?1:(ch.cold>COLD_T*.7&&!ch.chill?.35:0);
@@ -1150,7 +1175,9 @@ function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.
  if(ch.eat>0){rigX=-.6;handK=1;headX=.25;u.pel.visible=true;ch.tw+=dt*6}else u.pel.visible=false;
  // смотрит на тебя, когда камера рядом
  if(!A||A.type!=='sleep'){_cl.copy(camera.position);chin.worldToLocal(_cl);const ly=Math.atan2(_cl.x,_cl.z),near=camera.position.distanceTo(chin.position)<9&&Math.abs(ly)<1.9;ch.look=dmp(ch.look,near&&!walk?clamp(ly,-.8,.8):0,4,dt);headY+=ch.look}
- const rg=u.rig;rg.rotation.x=dmp(rg.rotation.x,rigX,10,dt);rg.rotation.z=dmp(rg.rotation.z,rollZ,8,dt)+(shiver?Math.sin(t*58)*.035*shiver:0);rg.position.y=dmp(rg.position.y,.04+rigY+bodyY,ch.spin>0||(A&&A.type==='pop')||walk?30:14,dt);
+ const rg=u.rig;rg.rotation.x=dmp(rg.rotation.x,rigX,10,dt);rg.rotation.z=dmp(rg.rotation.z,rollZ,8,dt)+(shiver?Math.sin(t*58)*.035*shiver:0);
+ // в ванне катается вокруг середины тельца, а не вокруг лапок
+ rg.position.x=A&&A.type==='bath'?.2*Math.sin(rg.rotation.z):dmp(rg.position.x,0,10,dt);rg.position.y=dmp(rg.position.y,.04+rigY+bodyY,ch.spin>0||(A&&A.type==='pop')||walk?30:14,dt);
  u.head.rotation.x=dmp(u.head.rotation.x,headX+(ch.eat>0?Math.sin(t*22)*.06:0),8,dt);u.head.rotation.y=dmp(u.head.rotation.y,headY,6,dt);u.head.rotation.z=dmp(u.head.rotation.z,headZ+Math.sin(t*1.3)*.04,6,dt);
  // руки: к мордочке при умывании, стойке и еде
  u.hands.forEach((h,k)=>{const b=h.userData.base,up=handK;h.position.x=dmp(h.position.x,b.x*(1-.45*up),10,dt);h.position.y=dmp(h.position.y,b.y+up*.19+wk*wa*.035,walk?18:10,dt);h.position.z=dmp(h.position.z,b.z+up*.24+wk*(.08*Math.sin(Math.PI*Math.min(1,wph*1.25))-.02),walk?18:10,dt);h.scale.setScalar(1+up*.25);h.rotation.x=dmp(h.rotation.x,-up*1.2-wk*.5*wa,walk?18:10,dt)});
