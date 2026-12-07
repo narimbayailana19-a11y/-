@@ -1503,7 +1503,14 @@
   function loadMuxer() {
     if (window.Mp4Muxer) return Promise.resolve(true);
     if (muxP) return muxP;
-    muxP = new Promise(res => { const s = document.createElement('script'); s.src = 'mp4-muxer.js'; s.onload = () => res(!!window.Mp4Muxer); s.onerror = () => { const s2 = document.createElement('script'); s2.src = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js'; s2.onload = () => res(!!window.Mp4Muxer); s2.onerror = () => res(false); document.head.appendChild(s2); }; document.head.appendChild(s); });
+    const srcs = ['mp4-muxer.js', 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js', 'https://unpkg.com/mp4-muxer@5.2.2/build/mp4-muxer.js'];
+    muxP = (async () => {
+      for (const src of srcs) {
+        const ok = await new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = () => res(!!window.Mp4Muxer); s.onerror = () => res(false); document.head.appendChild(s); });
+        if (ok) return true;
+      }
+      muxP = null; return false;
+    })();
     return muxP;
   }
   async function pickVideoCodec(W, Hh, f, bitrate) {
