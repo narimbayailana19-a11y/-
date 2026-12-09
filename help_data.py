@@ -519,3 +519,7 @@ EXTRA = {
 for _i, _qs in EXTRA.items():
     for _lg, _q in _qs.items():
         HELP[_i][0][_lg].extend(q for q in _q if q not in HELP[_i][0][_lg])
+
+# рецепты и бытовая помощь (recipes_data.py)
+from recipes_data import RECIPES, LIFE  # noqa: E402
+HELP += RECIPES + LIFE

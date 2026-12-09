@@ -109,6 +109,8 @@ for step in range(1, STEPS + 1):
         msg = (f"шаг {step}/{STEPS} loss {loss.item():.3f} lr {lr_at(step):.2e} "
                f"| {el / 60:.1f} мин, осталось ~{el / step * (STEPS - step) / 60:.0f} мин")
         print(msg, flush=True)
+    if step % 100 == 0:   # контейнер может перезапуститься: сохраняемся почаще
+        save()
     if step % 500 == 0 or step == STEPS:
         res = evaluate()
         vl = sum(res.values()) / len(res)
