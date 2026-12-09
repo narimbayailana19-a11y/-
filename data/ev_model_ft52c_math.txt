@@ -1,0 +1,13 @@
+add ru: 19/20
+add kk: 17/20
+add en: 17/20
+sub ru: 18/20
+sub kk: 19/20
+sub en: 20/20
+mul ru: 20/20
+mul kk: 20/20
+mul en: 20/20
+div ru: 20/20
+div kk: 20/20
+div en: 20/20
+ВСЕГО: 230 / 240

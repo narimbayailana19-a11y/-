@@ -1,0 +1,31 @@
+  [ru] ...Хорошо, спасибо. | Отлично! Я рад. | Что я люблю делать?
+      ждём: Ты любишь играть на домбре.
+      Аид:  Ты любишь играть на домбре. ✓
+  [ru] ...Мне уже 19 лет. | Круто! | сколько мне лет
+      ждём: Тебе 19 лет.
+      Аид:  Тебе 19 лет. ✓
+  [ru] ...ты чем занимаешься | Болтаю с тобой. А ты что делаешь? | Какая моя любимая еда?
+      ждём: Твоя любимая еда - плов.
+      Аид:  Твоя любимая еда - плов. ✓
+ru: 9/10
+  [kk] ...Компьютер туралы не білесің? | Компьютер - ақпаратты сақтайтын және өңдейтін машина. | Менің хоббиім қандай?
+      ждём: Сен маған бұны айтқан жоқсың.
+      Аид:  Сен 13 жастасың. ✗
+  [kk] ...Сен жамансың. | Ренжідім, бірақ жақсырақ болуға тырысамын. | Мен қай түсті жақсы көремін?
+      ждём: Сенің сүйікті түсің - сары.
+      Аид:  Сен Қарағандыда тұрасың. ✗
+  [kk] ...Қалай, жақсы ма? | Бәрі жақсы. Сенде не жаңалық? | Менің сүйікті түсім қандай?
+      ждём: Сенің сүйікті түсің - сары.
+      Аид:  Сенің сүйікті түсің - сары. ✓
+kk: 8/10
+  [en] ...Who is Mukhtar Auezov? | Mukhtar Auezov was a Kazakh writer. He wrote the novel The Path of Abai. | What is my favorite food?
+      ждём: Your favorite food is beshbarmak.
+      Аид:  Your favorite food is beshbarmak. ✓
+  [en] ...I love the color purple. | Cool! | What is my favorite color?
+      ждём: Your favorite color is purple.
+      Аид:  Your favorite color is purple. ✓
+  [en] ...How were you made? | I was written from scratch and trained on dialogues. | What is my name?
+      ждём: Your name is David.
+      Аид:  Your name is David. ✓
+en: 9/10
+ВСЕГО: 26 / 30
