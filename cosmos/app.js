@@ -58,7 +58,7 @@
   const assets = {};
   let view = { z: 1, x: 0, y: 0 }, dirty = true, tlDirty = true, fastUntil = 0;
 
-  function newProject(name, aspect, dur) { return { v: 1, id: uid(), name, aspect: aspect || '9:16', dur: dur || 10, fps: 30, bg: { c1: '#03040c', c2: '#0b1030' }, cam: { props: { vignette: 0.35, grain: 0.12 }, keys: {} }, objs: [], audio: null, updated: Date.now() }; }
+  function newProject(name, aspect, dur) { return { v: 2, id: uid(), name, aspect: aspect || '9:16', dur: dur || 10, fps: 30, bg: { c1: C.BG0.c1, c2: C.BG0.c2 }, cam: { props: {}, keys: {} }, objs: [], audio: null, updated: Date.now() }; }
   function mk(type, props, extra) { const T0 = C.TYPES[type]; return Object.assign({ id: uid(), type, name: T0.l, props: Object.assign({}, props || {}), keys: {} }, extra || {}); }
   function key(o, k, list) { o.keys[k] = list.map(q => ({ t: q[0], v: q[1], e: q[2] || 'smooth' })); return o; }
   const fps = () => P.fps || 30;
@@ -69,74 +69,108 @@
   function uniqueName(base) { const names = new Set(P.objs.map(o => o.name)); if (!names.has(base)) return base; let i = 2; while (names.has(base + ' ' + i)) i++; return base + ' ' + i; }
 
   /* ---------- шаблоны ---------- */
-  const CRAWL = 'ГЛАВА ПЕРВАЯ\nТИХИЙ СИГНАЛ\n\nНа самом краю обжитой галактики маленький исследовательский корабль «Искра» поймал сигнал, которого не должно было быть.\n\nОн шёл из пустоты между звёздами, где карты молчат уже тысячу лет.\n\nЭкипаж из трёх человек меняет курс, ещё не зная, что ждёт их за горизонтом событий...';
+  const CRAWL = 'ГЛАВА ПЕРВАЯ\nТИХИЙ СИГНАЛ\n\nНа самом краю Солнечной системы маленькая ракета «Искра» поймала сигнал, которого не должно было быть.\n\nОн шёл из пустоты между звёздами, где карты молчат уже тысячу лет.\n\nПланеты переглянулись. Кажется, у них появился новый сосед...';
+  /* ключ без привязки к текущему проекту: для шаблонов */
+  function addK(o, k, t, v, e) {
+    const ks = o.keys[k] || (o.keys[k] = []), i = ks.findIndex(q => Math.abs(q.t - t) < 1e-3);
+    if (i >= 0) { ks[i].v = v; if (e) ks[i].e = e; } else { ks.push({ t: Math.round(t * 1000) / 1000, v, e: e || 'smooth' }); ks.sort((a, b) => a.t - b.t); }
+  }
+  function stepK(o, k, t, v, add) { if (!(o.keys[k] && o.keys[k].length) && t > 0.0001) add(o, k, 0, C.val(o, k, 0), 'step'); add(o, k, t, v, 'step'); }
+  const emoK = (o, list) => list.forEach(([t, v]) => stepK(o, 'emo', t, v, addK));
+  /* Реплика: пузырь с текстом, хвостик к герою, пузырь выскакивает, буквы печатаются, рот героя двигается.
+     at, whoPos, whoR — в единицах кадра; place — где пузырь окажется в мире (если камера сдвинута). */
+  function makeSay(who, t, text, at, whoPos, whoR, add, place, extra) {
+    const n = [...text].length, typeT = clamp(n * 0.045, 0.4, 3.2), life = Math.max(2.2, typeT + 1.6 + n * 0.012);
+    const b = mk('bubble', Object.assign({ text, pos: place ? place.pos : at.slice(), tin: t, tout: Math.round((t + life) * 1000) / 1000 }, extra || {}), { name: 'Реплика' + (who ? ': ' + who.name : '') });
+    if (place && place.scale) b.props.scale = place.scale;
+    if (whoPos) {
+      const PB = C.evalProps(b, t); PB.tailLen = 0;
+      const bx = C.TYPES.bubble.box(PB, b, t), hw = (bx[2] - bx[0]) / 2, hh = (bx[3] - bx[1]) / 2;
+      const dx = whoPos[0] - at[0], dy = whoPos[1] - at[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      const kb = 1 / Math.sqrt((ux * ux) / (hw * hw) + (uy * uy) / (hh * hh));
+      b.props.tail = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
+      b.props.tailLen = Math.round(clamp(d - kb - whoR * 1.06, 26, 520));
+    } else b.props.tailLen = 0;
+    const s = b.props.scale || 1;
+    add(b, 'scale', t, s * 0.2, 'back'); add(b, 'scale', t + 0.3, s); add(b, 'scale', t + life - 0.2, s, 'in'); add(b, 'scale', t + life - 0.02, s * 0.05);
+    add(b, 'reveal', t + 0.12, 0, 'linear'); add(b, 'reveal', t + 0.12 + typeT, 1);
+    if (who && C.TYPES[who.type].hasFace) { stepK(who, 'talk', t + 0.12, 'on', add); stepK(who, 'talk', t + 0.12 + typeT + 0.2, 'off', add); }
+    return b;
+  }
+  const radiusOf = o => { const p = o.props; return (p.radius || p.size || 100) * (p.scale || 1); };
+  const tplSay = (who, t, text, at, extra) => makeSay(who, t, text, at, who ? C.val(who, 'pos', t) : null, who ? radiusOf(who) : 0, addK, null, extra);
   const TEMPLATES = [
-    { name: 'Пролёт у планеты', note: 'вертикальное · 10 с', make() {
-      const p = newProject('Пролёт у планеты', '9:16', 10);
-      p.cam.props = { vignette: 0.4, grain: 0.12 };
-      key(p.cam, 'zoom', [[0, 1], [10, 1.16]]); key(p.cam, 'rot', [[0, 0], [10, -3]]); key(p.cam, 'pos', [[0, [0, 0]], [10, [30, -50]]]); key(p.cam, 'fade', [[0, 1], [1.2, 0], [9, 0], [10, 1]]);
-      const pl = mk('planet', { kind: 'gas', c1: '#e8c9a0', c2: '#b9774a', c3: '#f3e6d0', radius: 300, rings: true, ringColor: '#e9d6b3', ringSize: 2.05, ringTilt: 0.26, rot: -14, pos: [190, 420], depth: 1.7, atmo: 0.25, atmoColor: '#ffd9a0', clouds: 0, light: -130, shadow: 0.9, spin2: 5 }, { name: 'Кольцевая планета' });
-      const ship = mk('ship', { model: 'fighter', size: 170, rot: -52 }, { name: 'Истребитель' });
-      key(ship, 'pos', [[0, [-560, 760]], [4, [-80, 140]], [7.5, [380, -430]], [10, [660, -820]]]); key(ship, 'scale', [[0, 1.05], [10, 0.5]]); key(ship, 'thrust', [[0, 0.8], [3.6, 0.8], [4.2, 1.4], [10, 1.2]]);
-      const title = mk('text', { text: 'ГЛУБОКИЙ КОСМОС', size: 56, pos: [0, -600], spacing: 0.1, glow: 0.6 }, { name: 'Заголовок' });
-      key(title, 'reveal', [[0.8, 0, 'linear'], [2.4, 1]]); key(title, 'opacity', [[7.6, 1], [8.8, 0]]);
-      const sub = mk('text', { text: 'эпизод первый', font: 'Exo 2', size: 36, color: '#8fd3ff', spacing: 0.35, glow: 0.2, pos: [0, -525] }, { name: 'Подзаголовок' });
-      key(sub, 'opacity', [[2.2, 0], [3.2, 1], [7.6, 1], [8.8, 0]]);
-      p.objs = [mk('stars', { driftX: -8, density: 1.1 }), mk('nebula', { pos: [-160, -430], size: 950, depth: 6, rot: 20, opacity: 0.9 }), mk('galaxy', { pos: [300, -690], size: 110, depth: 14, tilt: 0.42, rot: -25 }),
-        mk('star', { pos: [-330, -640], radius: 34, color: '#ffe1a8', depth: 10, corona: 1.4, rays: 0.7 }, { name: 'Солнце' }), mk('flare', { pos: [-330, -640], depth: 10, power: 0.55 }), pl,
-        mk('planet', { kind: 'rock', c1: '#a09c94', c2: '#6d6a64', c3: '#cfcbc1', radius: 52, atmo: 0, clouds: 0, oR: 640, oTilt: 0.22, oSpeed: 22, oPhase: 190, light: -130, shadow: 0.9 }, { name: 'Спутник', parent: pl.id }),
-        mk('rocks', { pos: [0, 560], count: 12, spread: 700, flat: 0.35, size: 30, drift: 45, depth: 0.6, seed: 4 }, { name: 'Обломки' }), ship, title, sub];
+    { name: 'Разговор планет', note: 'вертикальное · 9 с', thumbT: 2.6, make() {
+      const p = newProject('Разговор планет', '9:16', 9);
+      key(p.cam, 'zoom', [[0, 1], [9, 1.06]]); key(p.cam, 'fade', [[0, 1, 'out'], [0.5, 0]]);
+      const sun = mk('star', { radius: 270, pos: [-560, -950], glow: 0.25, emo: 'sleep' }, { name: 'Солнце' });
+      const earth = mk('planet', { kind: 'terra', radius: 230, pos: [-170, 330], clouds: 0.45, lookX: 0.5, lookY: -0.45 }, { name: 'Земля' });
+      const mars = mk('planet', { kind: 'mars', c1: '#e0603a', c2: '#b8442a', c3: '#fbe9df', radius: 150, pos: [210, -260], lookX: -0.55, lookY: 0.5 }, { name: 'Марс' });
+      key(mars, 'rot', [[0, -4], [4.5, 4], [9, -4]]);
+      emoK(earth, [[0.5, 'happy'], [3.9, 'surprise'], [6.5, 'laugh'], [7.7, 'scared']]);
+      emoK(mars, [[1.5, 'surprise'], [3.6, 'smug'], [6.8, 'angry'], [7.7, 'scared']]);
+      emoK(sun, [[7.25, 'angry']]);
+      for (const [o, x, y] of [[earth, -0.65, -0.8], [mars, -0.8, -0.55]]) { addK(o, 'lookX', 7.3, C.val(o, 'lookX', 0)); addK(o, 'lookX', 7.55, x); addK(o, 'lookY', 7.3, C.val(o, 'lookY', 0)); addK(o, 'lookY', 7.55, y); }
+      key(earth, 'pos', [[6.55, [-170, 330], 'out'], [6.8, [-170, 250], 'in'], [7.05, [-170, 330]]]);
+      key(sun, 'scale', [[7.2, 1, 'out'], [7.35, 1.08], [7.6, 1]]);
+      const b1 = tplSay(earth, 0.6, 'Привет! Ты чего такой красный?', [140, 20]);
+      const b2 = tplSay(mars, 3.8, 'Я не красный. Я загорелый!', [-180, -585]);
+      const b3 = tplSay(sun, 7.4, 'Тише вы!', [-60, -620], { shape: 'shout', fill: '#ffe14a', size: 54 });
+      b3.props.tout = 0; b3.keys.scale = b3.keys.scale.slice(0, 2);
+      p.objs = [mk('stars', { density: 0.9 }), sun, mars, earth, b1, b2, b3];
       return p;
     } },
-    { name: 'Сверхновая', note: 'горизонтальное · 12 с', make() {
-      const p = newProject('Сверхновая', '16:9', 12);
-      p.cam.props = { vignette: 0.45, grain: 0.15, bars: 1 };
-      key(p.cam, 'zoom', [[0, 1.25], [5, 1.1], [12, 0.85]]); key(p.cam, 'shake', [[4.95, 0], [5.05, 0.9], [7, 0]]); key(p.cam, 'fade', [[0, 1], [1, 0], [11, 0], [12, 1]]);
-      const st = mk('star', { radius: 110, color: '#a9cfff', pulse: 1, corona: 2, rays: 0.8 }, { name: 'Звезда' });
-      key(st, 'radius', [[0, 110], [4.6, 140], [5, 90]]); key(st, 'opacity', [[4.9, 1], [5.05, 0, 'linear']]);
-      const fl = mk('flare', { color: '#cfe6ff' }); key(fl, 'power', [[0, 0.4], [4.9, 0.8], [5.1, 1.4], [6.5, 0]]);
-      const tx = mk('text', { text: 'СВЕРХНОВАЯ', size: 96, style: 'metal', color: '#cfe6ff', pos: [0, 330], spacing: 0.25, glow: 0.7 }, { name: 'Заголовок' }); key(tx, 'opacity', [[7.8, 0], [9, 1]]);
-      p.objs = [mk('stars', { density: 1.2 }), mk('nebula', { pos: [500, -200], size: 1100, c1: '#1a2a6c', c2: '#6a2c91', c3: '#ff9ad5', depth: 5 }), st, fl,
-        mk('boom', { kind: 'nova', start: 5, life: 2.6, size: 700, c3: '#9fd0ff', debris: 80 }, { name: 'Сверхновая' }),
-        mk('planet', { kind: 'rock', c1: '#5a5650', c2: '#3a3733', c3: '#7a756c', radius: 260, pos: [-640, 330], light: -10, shadow: 1.25, depth: 0.8, atmo: 0, clouds: 0 }, { name: 'Ближняя луна' }), tx];
+    { name: 'Ракета летит', note: 'горизонтальное · 7 с', thumbT: 3.3, make() {
+      const p = newProject('Ракета летит', '16:9', 7);
+      key(p.cam, 'fade', [[0, 1, 'out'], [0.4, 0], [6.4, 0, 'in'], [7, 1]]);
+      const moon = mk('planet', { kind: 'rock', c1: '#c9c6bd', c2: '#a19d93', c3: '#e3e0d8', radius: 160, pos: [-560, 230] }, { name: 'Луна' });
+      emoK(moon, [[1.4, 'surprise'], [4.4, 'happy']]);
+      key(moon, 'lookX', [[0, -0.7], [3.5, 0.3], [5.5, 1]]); key(moon, 'lookY', [[0, 0.4], [3.5, -0.3], [5.5, -0.6]]);
+      const gas = mk('planet', { kind: 'gas', c1: '#e7b47e', c2: '#c27a4c', c3: '#f6e3c6', radius: 380, pos: [760, 560], depth: 1.6, emo: 'sleep', faceY: -0.25 }, { name: 'Гигант' });
+      const rk = mk('ship', { model: 'rocket', size: 250 }, { name: 'Ракета' });
+      key(rk, 'pos', [[0, [-1150, 380]], [3.4, [-20, -30]], [7, [1250, -430]]]); key(rk, 'rot', [[0, -16], [3.4, -20], [7, -24]]);
+      const lines = mk('warp', { mode: 'flow', dir: 200, power: 0.45, density: 0.5 }, { name: 'Линии скорости' });
+      const b1 = tplSay(moon, 1.7, 'Ого! Куда так спешишь?', [-470, -150]);
+      const b2 = tplSay(null, 3.9, 'На Марс!', [330, -300], { shape: 'shout', fill: '#ffe14a' });
+      b2.props.tail = 160; b2.props.tailLen = 120;
+      const tt = mk('text', { text: 'ПРОДОЛЖЕНИЕ СЛЕДУЕТ…', size: 64, pos: [0, 390], tin: 5.4 }, { name: 'Титр' }); key(tt, 'reveal', [[5.4, 0, 'linear'], [6.2, 1]]);
+      p.objs = [mk('stars', { density: 1, driftX: -160 }), lines, gas, moon, rk, b1, b2, tt];
       return p;
     } },
-    { name: 'Чёрная дыра', note: 'вертикальное · 12 с', make() {
-      const p = newProject('Чёрная дыра', '9:16', 12);
-      p.cam.props = { vignette: 0.5, grain: 0.12 };
-      key(p.cam, 'zoom', [[0, 0.9], [12, 1.4]]); key(p.cam, 'rot', [[0, 4], [12, -4]]); key(p.cam, 'fade', [[0, 1], [1.5, 0], [11, 0], [12, 1]]);
-      const as = mk('astro', { size: 150, spin: -14 }, { name: 'Космонавт' });
-      key(as, 'pos', [[0, [420, 700]], [12, [60, 0]]]); key(as, 'scale', [[0, 1], [12, 0.12]]); key(as, 'opacity', [[10, 1], [12, 0]]);
-      const tx = mk('text', { text: 'ГОРИЗОНТ СОБЫТИЙ', size: 48, pos: [0, 640], spacing: 0.08 }, { name: 'Заголовок' });
-      key(tx, 'reveal', [[1.5, 0, 'linear'], [3, 1]]); key(tx, 'opacity', [[9, 1], [10, 0]]);
-      p.objs = [mk('stars', { density: 1.3 }), mk('nebula', { pos: [-100, -500], size: 1100, c1: '#2a1650', c2: '#7a2a6a', c3: '#ff9a5a', depth: 8, opacity: 0.7 }),
-        mk('blackhole', { pos: [0, -80], radius: 120, disk: 5.5, tilt: 0.2, turn: 45 }, { name: 'Чёрная дыра' }),
-        mk('rocks', { pos: [0, -80], count: 40, spread: 900, flat: 0.18, size: 10, drift: 120, seed: 9, color: '#9a8070' }, { name: 'Обломки на орбите' }), as, tx];
+    { name: 'Солнце и планеты', note: 'квадрат · 8 с', thumbT: 4.2, make() {
+      const p = newProject('Солнце и планеты', '1:1', 8);
+      key(p.cam, 'fade', [[0, 1, 'out'], [0.5, 0]]);
+      const sun = mk('star', { radius: 175, emo: 'sleep' }, { name: 'Солнце' });
+      emoK(sun, [[1.6, 'surprise'], [2.7, 'happy']]);
+      key(sun, 'scale', [[1.55, 1, 'out'], [1.75, 1.12], [2.1, 1]]);
+      const merc = mk('planet', { kind: 'rock', c1: '#b9ada0', c2: '#93877a', c3: '#d8cdc0', radius: 42, oR: 300, oTilt: 0.3, oSpeed: 42, oPhase: 20, emo: 'happy' }, { name: 'Меркурий', parent: sun.id });
+      const ven = mk('planet', { kind: 'cloudy', c1: '#f0c27a', c2: '#e2a24f', c3: '#fbe1a8', radius: 58, oR: 420, oTilt: 0.3, oSpeed: 26, oPhase: 210, emo: 'calm' }, { name: 'Венера', parent: sun.id });
+      emoK(ven, [[3.2, 'laugh']]);
+      const b1 = tplSay(sun, 3.0, 'Доброе утро, планеты!', [0, -350]);
+      p.objs = [mk('stars', { density: 0.8 }), sun, merc, ven, b1];
       return p;
     } },
-    { name: 'Гиперпрыжок', note: 'горизонтальное · 8 с', make() {
-      const p = newProject('Гиперпрыжок', '16:9', 8);
-      p.cam.props = { vignette: 0.4, grain: 0.12, bars: 1 };
-      key(p.cam, 'shake', [[2, 0], [3, 0.5], [5, 0.9], [5.4, 0]]); key(p.cam, 'zoom', [[0, 1], [5, 1.15]]); key(p.cam, 'fade', [[0, 1], [0.8, 0], [7.2, 0], [8, 1]]);
-      const stars = mk('stars', { density: 1 }); key(stars, 'driftX', [[0, -30], [4, -30], [5.2, -1600, 'in']]);
-      const w = mk('warp', {}); key(w, 'power', [[0, 0], [2, 0], [4.2, 1, 'in'], [6, 1], [6.6, 0]]);
-      const sh = mk('ship', { model: 'cruiser', size: 900, pos: [0, 40] }, { name: 'Крейсер' });
-      key(sh, 'thrust', [[0, 0.4], [2, 0.4], [3, 1.5]]); key(sh, 'scale', [[0, 1], [4.8, 1], [5.2, 0.02, 'in']]); key(sh, 'opacity', [[5.1, 1], [5.25, 0]]);
-      p.objs = [stars, mk('nebula', { pos: [-500, -150], size: 900, c1: '#0f3a5a', c2: '#1fb5a5', c3: '#c6ff9e', seed: 8, depth: 7 }), w, sh, mk('boom', { kind: 'flash', start: 5.15, life: 0.7, size: 700, c3: '#9fd8ff' }, { name: 'Вспышка' })];
+    { name: 'Столкновение', note: 'горизонтальное · 6 с', thumbT: 3.25, make() {
+      const p = newProject('Столкновение', '16:9', 6);
+      key(p.cam, 'shake', [[2.95, 0], [3.02, 0.9], [3.9, 0]]); key(p.cam, 'zoom', [[0, 1], [2.9, 1.08], [3.1, 1]]);
+      const pl = mk('planet', { kind: 'terra', radius: 250, pos: [430, 110], clouds: 0.4, lookX: -0.7, lookY: -0.2 }, { name: 'Земля' });
+      emoK(pl, [[1.3, 'scared'], [3.1, 'dizzy'], [4.6, 'angry']]);
+      key(pl, 'pos', [[2.98, [430, 110], 'out'], [3.15, [480, 130]], [3.7, [430, 110]]]);
+      const as = mk('rock', { size: 85, emo: 'angry', spin: 160, tout: 3.02 }, { name: 'Астероид' });
+      key(as, 'pos', [[0, [-1100, -330], 'in'], [3.0, [210, 40]]]);
+      const bm = mk('boom', { kind: 'blast', start: 3.0, life: 1.3, size: 330, pos: [200, 40] }, { name: 'Взрыв' });
+      const b1 = tplSay(pl, 3.7, 'Ай! Кто это кинул?!', [-80, -300], { shape: 'shout', fill: '#ffe14a' });
+      p.objs = [mk('stars', { density: 1 }), pl, as, bm, b1];
       return p;
     } },
-    { name: 'Титры', note: 'горизонтальное · 20 с', make() {
+    { name: 'Титры', note: 'горизонтальное · 20 с', thumbT: 6, make() {
       const p = newProject('Титры', '16:9', 20);
       key(p.cam, 'fade', [[0, 1], [1, 0], [19, 0], [20, 1]]);
       const cr = mk('crawl', { text: CRAWL, size: 50, width: 1100, tilt: 0.65 }, { name: 'Титры' }); key(cr, 'scroll', [[0.5, 0, 'linear'], [20, 1]]);
-      p.objs = [mk('stars', { density: 1 }), mk('planet', { kind: 'terra', radius: 900, pos: [0, 1150], light: -90, shadow: 0.45, depth: 2 }, { name: 'Планета' }), cr];
+      p.objs = [mk('stars', { density: 1 }), mk('planet', { kind: 'terra', radius: 900, pos: [0, 1150], face: false, clouds: 0.5 }, { name: 'Планета' }), cr];
       return p;
     } },
-    { name: 'Пустой космос', note: 'вертикальное · 10 с', make() {
-      const p = newProject('Мой мультфильм', '9:16', 10);
-      p.objs = [mk('stars', {}), mk('nebula', { pos: [0, -300], size: 1000, depth: 6, opacity: 0.6 })];
-      return p;
-    } },
+    { name: 'Пустой проект', note: 'вертикальное · 10 с', empty: true, make() { return newProject('Мой мультфильм', '9:16', 10); } },
   ];
 
   /* ---------- значения и ключи ---------- */
@@ -159,6 +193,8 @@
     } else o.props[k] = v;
     dirty = true; tlDirty = true;
   }
+  /* ключ «скачком» (эмоция, рот): до этого момента остаётся старое значение */
+  function stepKey(o, k, t, v) { t = snapT(t); if (!hasKeys(o, k) && t > 0.0001) setKey(o, k, 0, clone(getV(o, k)), 'step'); setKey(o, k, t, v, 'step'); dirty = tlDirty = true; }
   function delKey(o, k, t) { const i = keyAt(o, k, t); if (i < 0) return; const v = C.val(o, k, t), ks = o.keys[k]; ks.splice(i, 1); if (!ks.length) { delete o.keys[k]; o.props[k] = v; } }
   function toggleKey(o, k) { if (keyAt(o, k, T) >= 0) delKey(o, k, T); else setKey(o, k, T, clone(getV(o, k))); dirty = tlDirty = true; hapt(); commit(); }
   const keyState = (o, k) => (hasKeys(o, k) ? (keyAt(o, k, T) >= 0 ? 'on' : 'anim') : '');
@@ -249,6 +285,7 @@
     async function loadProject(id) { if (!(await init())) return null; const m = await col.doc('m-' + id).get(); if (!m.exists) return null; const md = m.data(), s = await read('p-' + id + '-', md.n || 1); return s ? { meta: md, json: s } : null; }
     const known = new Set();
     async function saveAsset(aid, a) {
+      if (!a || a.kind === 'video' || typeof a.data !== 'string') return true;
       if (!(await init()) || known.has(aid)) return true;
       const m = await col.doc('am-' + aid).get();
       if (!m.exists) { const n = await write('a-' + aid + '-', a.data, 200000); await col.doc('am-' + aid).set({ kind: 'asset', n, k: a.kind, name: a.name || '' }); }
@@ -296,7 +333,7 @@
   /* ---------- картинки и звук ---------- */
   const IMG = new Map();
   C.img = id => { const im = IMG.get(id); return im && im.complete && im.naturalWidth ? im : null; };
-  function ensureImg(id) { if (IMG.has(id) || !assets[id]) return; const im = new Image(); im.onload = () => { dirty = true; }; im.src = assets[id].data; IMG.set(id, im); }
+  function ensureImg(id) { if (IMG.has(id) || !assets[id] || typeof assets[id].data !== 'string' || assets[id].kind === 'video') return; const im = new Image(); im.onload = () => { dirty = true; }; im.src = assets[id].data; IMG.set(id, im); }
   const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
   async function loadAssetsFor(p) {
     for (const id of new Set([...p.objs.map(o => o.asset).filter(Boolean), ...(p.audio ? [p.audio.id] : [])])) {
@@ -305,8 +342,9 @@
       if (!a) a = await Cloud.loadAsset(id);
       if (a) { assets[id] = a; savedLocal.add(id); }
     }
-    p.objs.forEach(o => o.asset && ensureImg(o.asset));
+    p.objs.forEach(o => o.asset && ensureMedia(o.asset));
   }
+  const ensureMedia = id => { const a = assets[id]; if (!a) return; if (a.kind === 'video') ensureVid(id); else ensureImg(id); };
   let actx = null, abuf = null, abufId = null, peaks = null, asrc = null, aStartCtx = 0, aStartT = 0;
   function audioCtx() {
     if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { actx = new AC(); } catch (e) { return null; } }
@@ -316,9 +354,9 @@
   function decodeAudio(buf) { const a = audioCtx(); return new Promise((res, rej) => { try { const p = a.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } }); }
   async function dataToBuf(data) { const r = await fetch(data); return r.arrayBuffer(); }
   async function prepareAudio() {
-    if (!P.audio || !assets[P.audio.id]) { abuf = null; abufId = null; peaks = null; return; }
+    if (!P.audio || !assets[P.audio.id]) { abuf = null; abufId = null; peaks = null; aenv = null; return; }
     if (abufId === P.audio.id && abuf) return;
-    try { abuf = await decodeAudio(await dataToBuf(assets[P.audio.id].data)); abufId = P.audio.id; peaks = makePeaks(abuf); tlDirty = true; }
+    try { abuf = await decodeAudio(await dataToBuf(assets[P.audio.id].data)); abufId = P.audio.id; peaks = makePeaks(abuf); aenv = makeEnv(abuf); tlDirty = true; }
     catch (e) { abuf = null; toast('Не удалось прочитать звук'); }
   }
   function makePeaks(b) {
@@ -326,19 +364,101 @@
     for (let i = 0; i < n; i++) { let m = 0; const s = i * step; for (let j = 0; j < step; j += 4) { const v = Math.abs(d[s + j] || 0); if (v > m) m = v; } out[i] = m; }
     return out;
   }
-  function audioStop() { if (asrc) { try { asrc.src.stop(); } catch (e) { /* уже */ } asrc = null; } }
+  /* огибающая громкости — по ней двигается рот в режиме «Под звук» */
+  const ENV_HZ = 100;
+  let aenv = null;
+  function makeEnv(b) {
+    const d = b.getChannelData(0), d2 = b.numberOfChannels > 1 ? b.getChannelData(1) : null, step = Math.max(1, Math.round(b.sampleRate / ENV_HZ)), n = Math.ceil(d.length / step), raw = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let q = 0, c = 0; for (let j = i * step, e = Math.min(d.length, j + step); j < e; j += 3) { const v = d2 ? (d[j] + d2[j]) * 0.5 : d[j]; q += v * v; c++; } raw[i] = Math.sqrt(q / Math.max(1, c)); }
+    const loud = Array.from(raw).filter(v => v > 0.004).sort((a, b) => a - b), ref = loud.length ? loud[Math.floor(loud.length * 0.95)] : 1;
+    const out = new Float32Array(n); let y = 0;
+    for (let i = 0; i < n; i++) { const x = Math.min(1, raw[i] / (ref || 1)); y += (x - y) * (x > y ? 0.65 : 0.2); out[i] = y; }
+    return out;
+  }
+  /* все звуки ролика: музыка/озвучка + звук из видео-слоёв */
+  function audioClips() {
+    const out = [];
+    if (P.audio && abuf && abufId === P.audio.id) out.push({ main: true, buf: abuf, env: aenv, at: P.audio.start || 0, off: P.audio.trim || 0, rate: 1, vol: P.audio.vol == null ? 1 : P.audio.vol, end: 0 });
+    for (const o of P.objs) {
+      if (o.type !== 'video' || o.hidden) continue;
+      const vb = vbufs.get(o.asset); if (!vb) continue;
+      out.push({ buf: vb.buf, env: vb.env, at: o.props.tin || 0, off: C.val(o, 'trim', 0), rate: C.val(o, 'rate', 0), vol: C.val(o, 'vol', 0), end: o.props.tout || 0 });
+    }
+    return out;
+  }
+  C.audio = t => {
+    let m = 0;
+    for (const c of audioClips()) {
+      if (!c.env || t < c.at || (c.end && t >= c.end)) continue;
+      const i = Math.floor(((t - c.at) * c.rate + c.off) * ENV_HZ);
+      if (i >= 0 && i < c.env.length && c.env[i] > m) m = c.env[i];
+    }
+    return m < 0.12 ? 0 : (m - 0.12) / 0.88;
+  };
+  function audioStop() { if (asrc) { asrc.list.forEach(s => { try { s.stop(); } catch (e) { /* уже */ } }); asrc = null; } }
   function audioPlay(from) {
     audioStop();
-    if (!abuf || !P.audio) return;
+    const clips = audioClips(); if (!clips.length) return;
     const a = audioCtx(); if (!a) return;
-    const src = a.createBufferSource(), g = a.createGain();
-    src.buffer = abuf; g.gain.value = P.audio.vol == null ? 1 : P.audio.vol; src.connect(g); g.connect(a.destination);
-    const when = a.currentTime + 0.04, off = from - (P.audio.start || 0) + (P.audio.trim || 0);
-    try {
-      if (off >= 0) { if (off < abuf.duration) src.start(when, off); }
-      else src.start(when - off, P.audio.trim || 0);
-    } catch (e) { return; }
-    asrc = { src, g }; aStartCtx = when; aStartT = from;
+    const when = a.currentTime + 0.04, list = []; let mg = null;
+    for (const c of clips) {
+      if (c.end && from >= c.end) continue;
+      const off = (from - c.at) * c.rate + c.off;
+      if (from >= c.at && off >= c.buf.duration) continue;
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = c.buf; src.playbackRate.value = c.rate; g.gain.value = c.vol; src.connect(g); g.connect(a.destination);
+      try {
+        if (from >= c.at) src.start(when, off); else src.start(when + (c.at - from), c.off);
+        if (c.end) src.stop(when + (c.end - from));
+      } catch (e) { continue; }
+      list.push(src); if (c.main) mg = g;
+    }
+    if (!list.length) return;
+    asrc = { list, g: mg }; aStartCtx = when; aStartT = from;
+  }
+
+  /* ---------- видео-слои (монтаж) ---------- */
+  const VID = new Map(), vbufs = new Map();
+  C.video = o => { const r = VID.get(o.asset); return r && r.ready ? r.el : null; };
+  function ensureVid(id) {
+    const a = assets[id]; if (VID.has(id) || !a || !(a.blob instanceof Blob)) return;
+    const el = document.createElement('video'), r = { el, url: URL.createObjectURL(a.blob), ready: false, bad: false };
+    el.muted = true; el.playsInline = true; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); el.preload = 'auto';
+    el.addEventListener('loadeddata', () => { r.ready = true; dirty = true; });
+    el.addEventListener('seeked', () => { dirty = true; });
+    el.addEventListener('error', () => { r.bad = true; });
+    el.src = r.url; try { el.load(); } catch (e) { /* нет */ }
+    VID.set(id, r);
+    if (!vbufs.has(id)) a.blob.arrayBuffer().then(b => decodeAudio(b)).then(buf => { vbufs.set(id, { buf, env: makeEnv(buf) }); tlDirty = true; }).catch(() => { /* видео без звука */ });
+  }
+  const vidTime = (o, t) => Math.max(0, (t - (o.props.tin || 0)) * C.val(o, 'rate', 0) + C.val(o, 'trim', 0));
+  function syncVideos() {
+    for (const o of P.objs) {
+      if (o.type !== 'video') continue;
+      const r = VID.get(o.asset); if (!r || !r.ready) continue;
+      const el = r.el, dur = isFinite(el.duration) ? el.duration : 1e9, raw = vidTime(o, T), want = Math.min(raw, Math.max(0, dur - 0.04));
+      const on = playing && !recording && C.active(o, T) && !o.hidden && raw < dur - 0.05;
+      const rate = C.val(o, 'rate', 0); if (el.playbackRate !== rate) el.playbackRate = rate;
+      if (on) { if (el.paused) { el.currentTime = want; el.play().catch(() => {}); } else if (Math.abs(el.currentTime - want) > 0.3) el.currentTime = want; }
+      else { if (!el.paused) el.pause(); if (!el.seeking && Math.abs(el.currentTime - want) > 0.015) el.currentTime = want; }
+    }
+  }
+  /* для сборки видео: поставить каждый ролик точно на нужный кадр и дождаться его */
+  async function seekVideos(t) {
+    const waits = [];
+    for (const o of P.objs) {
+      if (o.type !== 'video' || o.hidden || !C.active(o, t)) continue;
+      const r = VID.get(o.asset); if (!r || !r.ready) continue;
+      const el = r.el, dur = isFinite(el.duration) ? el.duration : 1e9, want = Math.min(vidTime(o, t), Math.max(0, dur - 0.04));
+      if (!el.paused) el.pause();
+      if (Math.abs(el.currentTime - want) < 0.002 && !el.seeking) continue;
+      waits.push(new Promise(res => { let tm = 0; const done = () => { clearTimeout(tm); el.removeEventListener('seeked', done); res(); }; el.addEventListener('seeked', done); tm = setTimeout(done, 1500); el.currentTime = want; }));
+    }
+    if (waits.length) await Promise.all(waits);
+  }
+  async function videosReady() {
+    const list = P.objs.filter(o => o.type === 'video').map(o => VID.get(o.asset)).filter(r => r && !r.ready && !r.bad);
+    await Promise.all(list.map(r => new Promise(res => { const tm = setTimeout(res, 4000); r.el.addEventListener('loadeddata', () => { clearTimeout(tm); res(); }, { once: true }); })));
   }
 
   /* ---------- холст сцены ---------- */
@@ -362,6 +482,7 @@
     if (!P || !CW) return;
     C.fast = fastUntil > performance.now();
     VP = viewParams();
+    if (VID.size && !(EX && EX.running)) syncVideos();
     lastEnv = C.render(ctx, P, T, VP);
     overlay();
   }
@@ -1016,7 +1137,7 @@
     if (sp.t === 'color') return `<div class="row" data-k="${sp.k}"><div class="rl"><span class="lbl">${esc(sp.l)}</span><input type="color" data-k="${sp.k}" value="${esc(v)}" aria-label="${esc(sp.l)}">${kbtn(o, sp)}</div><div class="colr">${COLORS.map(c => `<button class="sw" data-act="col" data-k="${sp.k}" data-v="${c}" style="background:${c}" aria-label="${c}" aria-pressed="${c === v}"></button>`).join('')}</div></div>`;
     if (sp.t === 'choice') {
       const isFont = sp.k === 'font';
-      return `<div class="row" data-k="${sp.k}"><div class="rl"><span class="lbl">${esc(sp.l)}</span></div><div class="chipsw">${sp.o.map(([k, l]) => `<button class="chip" data-act="choice" data-k="${sp.k}" data-v="${esc(k)}" aria-pressed="${k === v}"${isFont ? ` style="font-family:'${esc(k)}'"` : ''}>${esc(l)}</button>`).join('')}</div></div>`;
+      return `<div class="row" data-k="${sp.k}"><div class="rl"><span class="lbl">${esc(sp.l)}</span>${kbtn(o, sp)}</div><div class="chipsw">${sp.o.map(([k, l]) => `<button class="chip" data-act="choice" data-k="${sp.k}" data-v="${esc(k)}" aria-pressed="${k === v}"${isFont ? ` style="font-family:'${esc(k)}'"` : ''}>${esc(l)}</button>`).join('')}</div></div>`;
     }
     if (sp.t === 'bool') return `<div class="row" data-k="${sp.k}"><div class="rl"><span class="lbl">${esc(sp.l)}</span><label class="sw2"><input type="checkbox" data-k="${sp.k}" ${v ? 'checked' : ''} aria-label="${esc(sp.l)}"><span></span></label></div></div>`;
     if (sp.t === 'text') return `<div class="row" data-k="${sp.k}"><textarea data-k="${sp.k}" rows="${sp.k === 'text' && o.type === 'crawl' ? 6 : 2}" aria-label="${esc(sp.l)}" enterkeyhint="enter">${esc(v)}</textarea></div>`;
@@ -1024,25 +1145,54 @@
   }
   let propsTarget = null, lastInput = { el: null, t: 0 };
   function rowsHTML(o, specs) { return specs.map(sp => propRow(o, sp)).join(''); }
-  const KIND_COL = { terra: ['#1f5fa8', '#3f8a4a', '#c8b27a', '#7cc4ff'], ocean: ['#1c6fd1', '#3fa36a', '#e8d6a0', '#8fd3ff'], gas: ['#e8c9a0', '#b9774a', '#f3e6d0', '#ffd9a0'], ice: ['#dff4ff', '#8ec5e8', '#4f86b5', '#bfe8ff'], lava: ['#3a2622', '#ff7a2a', '#ffb347', '#ff6a2a'], desert: ['#d9a066', '#a8643a', '#f2d3a0', '#ffc48a'], rock: ['#9a978f', '#6d6a64', '#c9c5bb', '#cfd8e6'], toxic: ['#4a7a20', '#a6d63a', '#e6ff8a', '#c6ff6a'] };
+  const KIND_COL = { terra: ['#3d8bfd', '#52c46a', '#ffffff'], mars: ['#e0603a', '#b8442a', '#fbe9df'], gas: ['#e7b47e', '#c27a4c', '#f6e3c6'], ice: ['#7fd6f5', '#a8e8fb', '#3f8fc7'], rock: ['#c9c6bd', '#a19d93', '#e3e0d8'], cloudy: ['#f0c27a', '#e2a24f', '#fbe1a8'], lava: ['#3b2b33', '#ff6a1f', '#ffd04a'], plain: ['#9b7bff', '#7b5ce0', '#ffffff'] };
+  const BGS = [['#0b0e24', 'Тёмный космос'], ['#000000', 'Чёрный'], ['#1a1238', 'Фиолетовый'], ['#0d2a5c', 'Синий'], ['#3b1d4a', 'Сливовый'], ['#00b140', 'Зелёный для хромакея'], ['#ffffff', 'Белый']];
+  const bgRow = inAdd => `<div class="row"><div class="rl"><span class="lbl">Цвет фона</span><input type="color" id="bg1" value="${esc(P.bg.c1)}" aria-label="Свой цвет фона"></div><div class="colr">${BGS.map(([c, l]) => `<button class="sw" data-act="bgcol" data-v="${c}" style="background:${c}" aria-label="${esc(l)}" aria-pressed="${c === P.bg.c1 && (!P.bg.c2 || P.bg.c2 === P.bg.c1)}"></button>`).join('')}</div><div class="hint2">Зелёный — если потом будешь вырезать фон в другом редакторе (хромакей).${inAdd ? ' Ниже — звёзды и своя картинка фоном.' : ' Звёзды и свою картинку фоном — «Добавить» → «Фон».'}</div></div>`;
 
   /* быстрые анимации от текущего времени */
+  const notBg = o => !C.TYPES[o.type].bg;
+  const hasFace = o => C.TYPES[o.type].hasFace && !!getV(o, 'face');
   const PRESETS = [
+    { id: 'jump', l: 'Подпрыгнуть', ok: notBg, fn: o => { const p = getV(o, 'pos').slice(), h = Math.max(60, Math.min(220, objR(o) * 0.6)); setKey(o, 'pos', T, p, 'out'); setKey(o, 'pos', T + 0.28, [p[0], p[1] - h], 'in'); setKey(o, 'pos', T + 0.56, p); } },
+    { id: 'shake', l: 'Трястись', ok: notBg, fn: o => { const p = getV(o, 'pos').slice(); for (let i = 0; i <= 8; i++) setKey(o, 'pos', T + i * 0.06, i === 8 ? p : [p[0] + (i % 2 ? 1 : -1) * 14 * (1 - i / 9), p[1]], 'linear'); } },
+    { id: 'nod', l: 'Кивнуть', ok: notBg, fn: o => { const p = getV(o, 'pos').slice(); [[0, 0], [0.15, 22], [0.3, 0], [0.45, 16], [0.6, 0]].forEach(q => setKey(o, 'pos', T + q[0], [p[0], p[1] + q[1]])); } },
+    { id: 'flip', l: 'Кувырок', ok: notBg, fn: o => { const r = getV(o, 'rot'); setKey(o, 'rot', T, r); setKey(o, 'rot', T + 0.7, r + 360); } },
+    { id: 'turn', l: 'Развернуться', ok: notBg, fn: o => { stepKey(o, 'flipX', T, !getV(o, 'flipX')); } },
     { id: 'in', l: 'Появление', ok: () => true, fn: o => { const v = getV(o, 'opacity') || 1; setKey(o, 'opacity', T, 0, 'out'); setKey(o, 'opacity', T + 0.8, v); } },
     { id: 'out', l: 'Исчезание', ok: () => true, fn: o => { setKey(o, 'opacity', T, getV(o, 'opacity'), 'in'); setKey(o, 'opacity', T + 0.8, 0); } },
-    { id: 'fl', l: 'Влёт слева', ok: o => !C.TYPES[o.type].bg, fn: o => flyIn(o, -1) },
-    { id: 'fr', l: 'Влёт справа', ok: o => !C.TYPES[o.type].bg, fn: o => flyIn(o, 1) },
-    { id: 'up', l: 'Улёт вверх', ok: o => !C.TYPES[o.type].bg, fn: o => { const p = getV(o, 'pos').slice(), FH = C.frameSize(P)[1]; setKey(o, 'pos', T, p, 'in'); setKey(o, 'pos', T + 1.2, [p[0], p[1] - FH]); } },
-    { id: 'pop', l: 'Выпрыгивание', ok: o => !C.TYPES[o.type].bg, fn: o => { const s = getV(o, 'scale'); setKey(o, 'scale', T, s * 0.15, 'back'); setKey(o, 'scale', T + 0.6, s); } },
-    { id: 'pulse', l: 'Пульс', ok: o => !C.TYPES[o.type].bg, fn: o => { const s = getV(o, 'scale'); setKey(o, 'scale', T, s); setKey(o, 'scale', T + 0.3, s * 1.15); setKey(o, 'scale', T + 0.6, s); } },
-    { id: 'wob', l: 'Покачивание', ok: o => !C.TYPES[o.type].bg, fn: o => { const r = getV(o, 'rot'); [[0, r], [0.4, r + 8], [0.8, r - 8], [1.2, r]].forEach(q => setKey(o, 'rot', T + q[0], q[1])); } },
-    { id: 'away', l: 'Улетает вдаль', ok: o => !C.TYPES[o.type].bg, fn: o => { const s = getV(o, 'scale'); setKey(o, 'scale', T, s, 'in'); setKey(o, 'scale', T + 2, s * 0.05); setKey(o, 'opacity', T + 1.6, getV(o, 'opacity')); setKey(o, 'opacity', T + 2, 0); } },
-    { id: 'type', l: 'Печать букв', ok: o => o.type === 'text', fn: o => { const n = [...String(getV(o, 'text'))].length; setKey(o, 'reveal', T, 0, 'linear'); setKey(o, 'reveal', T + Math.max(0.4, n * 0.06), 1); } },
+    { id: 'pop', l: 'Выпрыгивание', ok: notBg, fn: o => { const s = getV(o, 'scale'); setKey(o, 'scale', T, s * 0.15, 'back'); setKey(o, 'scale', T + 0.5, s); } },
+    { id: 'fl', l: 'Влёт слева', ok: notBg, fn: o => flyIn(o, -1) },
+    { id: 'fr', l: 'Влёт справа', ok: notBg, fn: o => flyIn(o, 1) },
+    { id: 'up', l: 'Улёт вверх', ok: notBg, fn: o => { const p = getV(o, 'pos').slice(), FH = C.frameSize(P)[1]; setKey(o, 'pos', T, p, 'in'); setKey(o, 'pos', T + 1.2, [p[0], p[1] - FH]); } },
+    { id: 'pulse', l: 'Пульс', ok: notBg, fn: o => { const s = getV(o, 'scale'); setKey(o, 'scale', T, s); setKey(o, 'scale', T + 0.3, s * 1.15); setKey(o, 'scale', T + 0.6, s); } },
+    { id: 'wob', l: 'Покачивание', ok: notBg, fn: o => { const r = getV(o, 'rot'); [[0, r], [0.4, r + 8], [0.8, r - 8], [1.2, r]].forEach(q => setKey(o, 'rot', T + q[0], q[1])); } },
+    { id: 'away', l: 'Улетает вдаль', ok: notBg, fn: o => { const s = getV(o, 'scale'); setKey(o, 'scale', T, s, 'in'); setKey(o, 'scale', T + 2, s * 0.05); setKey(o, 'opacity', T + 1.6, getV(o, 'opacity')); setKey(o, 'opacity', T + 2, 0); } },
+    { id: 'type', l: 'Печать букв', ok: o => o.type === 'text' || o.type === 'bubble', fn: o => { const n = [...String(getV(o, 'text'))].length; setKey(o, 'reveal', T, 0, 'linear'); setKey(o, 'reveal', T + clamp(n * 0.045, 0.4, 4), 1); } },
     { id: 'drawon', l: 'Прорисовка', ok: o => o.type === 'draw', fn: o => { setKey(o, 'reveal', T, 0, 'linear'); setKey(o, 'reveal', T + 1.5, 1); } },
     { id: 'boomnow', l: 'Взрыв сейчас', ok: o => o.type === 'boom', fn: o => { o.props.start = snapT(T); } },
     { id: 'shoot', l: 'Выстрел сейчас', ok: o => o.type === 'laser', fn: o => { if (getV(o, 'mode') === 'bolts') o.props.start = snapT(T); else { setKey(o, 'reach', T, 0, 'out'); setKey(o, 'reach', T + 0.25, 1); setKey(o, 'power', T + 0.6, 1); setKey(o, 'power', T + 0.9, 0); } } },
-    { id: 'jump', l: 'Прыжок в гипер', ok: o => o.type === 'warp', fn: o => { setKey(o, 'power', T, 0, 'in'); setKey(o, 'power', T + 1.5, 1); } },
+    { id: 'jump2', l: 'Линии нарастают', ok: o => o.type === 'warp', fn: o => { setKey(o, 'power', T, 0, 'in'); setKey(o, 'power', T + 1, 1); } },
   ];
+  const LOOKS = [['L', 'Влево', -1, 0], ['R', 'Вправо', 1, 0], ['U', 'Вверх', 0, -1], ['D', 'Вниз', 0, 1], ['C', 'На зрителя', 0, 0]];
+  function lookAt(o, x, y) { for (const [k, v] of [['lookX', x], ['lookY', y]]) { if (T > 0.0001 || hasKeys(o, k)) { setKey(o, k, T, getV(o, k)); setKey(o, k, T + 0.25, v); } else o.props[k] = v; } dirty = tlDirty = true; }
+  /* примерный радиус объекта в его собственных единицах, с учётом масштаба */
+  function objR(o) { const env = C.mkEnv(P, T, { cw: 1, ch: 1, cx: 0, cy: 0, s: 1 }), b = C.frameBox(o, T, env); return b ? Math.max(b[2] - b[0], b[3] - b[1]) / 2 * (getV(o, 'scale') || 1) : 100; }
+  /* «Сказать»: пузырь над героем на текущем кадре, хвостик к нему, рот двигается, пока печатаются буквы */
+  function sayNow(o, text) {
+    text = String(text || '').trim(); if (!text) { toast('Сначала напиши, что сказать'); return null; }
+    const t = snapT(T), env = C.mkEnv(P, t, { cw: 1, ch: 1, cx: 0, cy: 0, s: 1 }), m = C.objM(P, o, t, env), c = [m[4], m[5]];
+    const bx = C.frameBox(o, t, env), sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, r = bx ? (Math.max(bx[2] - bx[0], bx[3] - bx[1]) / 2) * sc : 100;
+    const [FW, FH] = C.frameSize(P);
+    let sx = c[0] + (c[0] > 0 ? -1 : 1) * r * 0.35, sy = c[1] - r - 170;
+    if (sy < -FH / 2 + 150) sy = c[1] + r + 170;
+    sx = clamp(sx, -FW / 2 + 270, FW / 2 - 270); sy = clamp(sy, -FH / 2 + 130, FH / 2 - 130);
+    const tmp = mk('bubble', {}), ps = C.parentSpace(P, tmp, t, Object.assign(env, { pc: new Map() })), inv = M.inv(ps), k = Math.sqrt(Math.abs(ps[0] * ps[3] - ps[1] * ps[2])) || 1;
+    const w = inv ? M.ap(inv, sx, sy) : [sx, sy];
+    const b = makeSay(o, t, text, [sx, sy], c, r, (q, kk, tt, v, e) => setKey(q, kk, tt, v, e), { pos: [Math.round(w[0]), Math.round(w[1])], scale: Math.round((1 / k) * 100) / 100 });
+    if (b.props.tout > P.dur) b.props.tout = 0;
+    P.objs.push(b);
+    return b;
+  }
   function flyIn(o, side) { const p = getV(o, 'pos').slice(), FW = C.frameSize(P)[0]; setKey(o, 'pos', T, [p[0] + side * FW, p[1]], 'out'); setKey(o, 'pos', T + 1.2, p); }
 
   function buildProps() {
@@ -1050,9 +1200,12 @@
     if (!o) { buildLayers(); return; }
     propsTarget = o;
     const specs = C.TYPES[o.type].specs, isBg = !!C.TYPES[o.type].bg;
-    const look = specs.filter(s => !s.g), pos = specs.filter(s => s.g === 'pos'), mov = specs.filter(s => s.g === 'move'), tim = specs.filter(s => s.g === 'time');
+    const face = hasFace(o), fsp = specs.filter(s => s.g === 'face' && s.k !== 'emo');
+    const txt = specs.find(s => s.t === 'text' && s.k === 'text');
+    const look = specs.filter(s => !s.g && s !== txt), pos = specs.filter(s => s.g === 'pos'), mov = specs.filter(s => s.g === 'move'), tim = specs.filter(s => s.g === 'time');
     const others = P.objs.filter(x => x !== o && !C.TYPES[x.type].bg && !isDesc(x, o));
     let h = `<input class="tin" id="oName" value="${esc(o.name)}" maxlength="40" aria-label="Название объекта" enterkeyhint="done" autocomplete="off">
+      ${txt ? `<div class="sec">Текст</div>${propRow(o, txt)}` : ''}
       <div class="acts">
         <button class="btn" data-act="dup">${icon('copy', 18)}Копия</button>
         <button class="btn" data-act="up">Выше</button>
@@ -1061,18 +1214,27 @@
         <button class="btn" data-act="lock">${o.locked ? 'Открепить' : 'Закрепить'}</button>
         ${isBg ? '' : '<button class="btn" data-act="rec" style="color:var(--pink)">Записать движение</button>'}
         ${o.type === 'draw' ? '<button class="btn" data-act="drawmode">Рисовать</button>' : ''}
-        ${o.type === 'image' ? '<button class="btn" data-act="reimg">Заменить</button>' : ''}
+        ${o.type === 'image' ? '<button class="btn" data-act="rmbg">Убрать фон</button><button class="btn" data-act="cover">На весь кадр</button><button class="btn" data-act="reimg">Заменить</button>' : ''}
+        ${o.type === 'video' ? '<button class="btn" data-act="cover">На весь кадр</button>' : ''}
+        ${o.type === 'planet' ? `<button class="btn" data-act="ptex">Своя текстура</button>${o.asset ? '<button class="btn" data-act="unptex">Убрать текстуру</button>' : ''}` : ''}
         <button class="btn" data-act="clear">Убрать анимацию</button>
         <button class="btn dan" data-act="del">${icon('trash', 18)}Удалить</button>
       </div>
-      <div class="sec">Быстрая анимация с ${fmt(T)}</div><div class="chipsw">${PRESETS.filter(p => p.ok(o)).map(p => `<button class="chip" data-act="preset" data-v="${p.id}">${esc(p.l)}</button>`).join('')}</div>`;
+      ${face ? `<div class="sec" data-tt="Эмоция с ">Эмоция с ${fmt(T)}</div><div class="chipsw" id="emoChips">${C.EMOS.map(([k, l]) => `<button class="chip" data-act="emo" data-v="${k}" aria-pressed="${k === getV(o, 'emo')}">${esc(l)}</button>`).join('')}</div>
+      <div class="sec">Сказать фразу</div><div class="row sayrow"><textarea id="sayTxt" rows="2" maxlength="200" placeholder="Например: Привет! Ты чего такой красный?" aria-label="Что сказать" enterkeyhint="done"></textarea><button class="btn pri" data-act="say" data-tt="Сказать с ">Сказать с ${fmt(T)}</button><div class="hint2">Появится облачко с текстом, а рот будет двигаться, пока печатаются буквы.</div></div>
+      <div class="sec">Смотреть</div><div class="chipsw">${LOOKS.map(([k, l]) => `<button class="chip" data-act="look" data-v="${k}">${esc(l)}</button>`).join('')}</div>` : ''}
+      <div class="sec" data-tt="Быстрая анимация с ">Быстрая анимация с ${fmt(T)}</div><div class="chipsw">${PRESETS.filter(p => p.ok(o)).map(p => `<button class="chip" data-act="preset" data-v="${p.id}">${esc(p.l)}</button>`).join('')}</div>`;
     if (look.length) h += `<div class="sec">Вид</div>${rowsHTML(o, look)}`;
+    if (fsp.length) h += `<details class="grp"${face ? '' : ' open'}><summary>Лицо: настройки</summary>${rowsHTML(o, face ? fsp : fsp.filter(s => s.k === 'face'))}${face ? '<p class="note">«Рот: Под звук» шевелит губами под музыку или голос из вкладки «Звук». Эмоцию и рот можно менять в любой момент ролика — ставится ключ.</p>' : '<p class="note">Включи лицо — появятся глаза, рот и эмоции.</p>'}</details>`;
     if (pos.length) h += `<details class="grp" open><summary>Положение</summary>${rowsHTML(o, pos)}</details>`;
     if (mov.length) h += `<details class="grp"${getV(o, 'oR') > 0 || o.parent || getV(o, 'spin') ? ' open' : ''}><summary>Вращение, орбита, привязка</summary>
       <div class="row"><div class="rl"><span class="lbl">Привязать к</span></div><select class="tin" id="oParent" aria-label="Привязать к объекту"><option value="">ни к чему</option>${others.map(x => `<option value="${esc(x.id)}"${o.parent === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><div class="hint2">Привязанный объект летит вместе с главным, а орбита крутится вокруг него.</div></div>
       ${rowsHTML(o, mov)}</details>`;
     h += `<details class="grp"><summary>Когда виден</summary>${rowsHTML(o, tim)}<div class="acts"><button class="btn" data-act="tin">Появится с ${fmt(T)}</button><button class="btn" data-act="tout">Исчезнет в ${fmt(T)}</button></div></details>`;
-    if (o.type === 'planet') h += `<p class="note">Тип планеты сразу меняет цвета; их можно поправить ниже. Свет и тень показывают, где местное солнце.</p>`;
+    if (o.type === 'planet') h += `<p class="note">Узор сразу ставит подходящие цвета — их можно поменять. «Своя текстура» натянет на планету любую картинку из Фото.</p>`;
+    if (o.type === 'bubble') h += `<p class="note">Реплику с движением рта проще делать у героя: выбери его → «Сказать фразу». Хвостик поворачивается ползунком «Хвостик: куда».</p>`;
+    if (o.type === 'image') h += `<p class="note">«Убрать фон» вырежет однотонный фон вокруг героя. Лицо можно включить в разделе «Лицо: настройки».</p>`;
+    if (o.type === 'video') h += `<p class="note">Видео играет с момента «Появляется». Звук видео попадёт в ролик; громкость — ползунком выше.</p>`;
     if (o.type === 'boom') h += `<p class="note">Взрыв срабатывает во время «Когда». Нажми «Взрыв сейчас», чтобы он грянул в текущий момент.</p>`;
     if (o.type === 'text' || o.type === 'crawl') h += `<p class="note">Шрифты с кириллицей. Перенос строки — кнопкой ввода на клавиатуре.</p>`;
     sb.innerHTML = h;
@@ -1137,24 +1299,91 @@
 
   /* --- библиотека --- */
   const LIB = [
-    ['Фон', [['Звёздное небо', 'stars', {}], ['Туманность', 'nebula', {}], ['Бирюзовая туманность', 'nebula', { c1: '#0f3a5a', c2: '#1fb5a5', c3: '#c6ff9e', seed: 8 }], ['Огненная туманность', 'nebula', { c1: '#5a1410', c2: '#ff6a2a', c3: '#ffd166', seed: 14, swirl: 1 }], ['Галактика', 'galaxy', {}], ['Рыжая галактика', 'galaxy', { c1: '#fff0d0', c2: '#ff9a5a', c3: '#ffd0f0', arms: 3, seed: 5 }]]],
-    ['Планеты', [['Земля', 'planet', { kind: 'terra' }], ['Газовый гигант', 'planet', { kind: 'gas', c1: '#e8c9a0', c2: '#b9774a', c3: '#f3e6d0', rings: true, radius: 260, atmo: 0.2, clouds: 0, atmoColor: '#ffd9a0' }], ['Ледяная', 'planet', { kind: 'ice', c1: '#dff4ff', c2: '#8ec5e8', c3: '#4f86b5', atmoColor: '#bfe8ff' }], ['Лавовая', 'planet', { kind: 'lava', c1: '#3a2622', c2: '#ff7a2a', c3: '#ffb347', atmo: 0.3, atmoColor: '#ff6a2a', clouds: 0 }], ['Пустыня', 'planet', { kind: 'desert', c1: '#d9a066', c2: '#a8643a', c3: '#f2d3a0', atmoColor: '#ffc48a', clouds: 0.15 }], ['Океан', 'planet', { kind: 'ocean', c1: '#1c6fd1', c2: '#3fa36a', c3: '#e8d6a0' }], ['Луна', 'planet', { kind: 'rock', c1: '#9a978f', c2: '#6d6a64', c3: '#c9c5bb', radius: 90, atmo: 0, clouds: 0 }], ['Ядовитая', 'planet', { kind: 'toxic', c1: '#4a7a20', c2: '#a6d63a', c3: '#e6ff8a', atmoColor: '#c6ff6a', rings: true, ringColor: '#b9d98a' }]]],
-    ['Звёзды', [['Солнце', 'star', {}], ['Голубой гигант', 'star', { color: '#9fc8ff', radius: 140, corona: 1.8 }], ['Красный карлик', 'star', { color: '#ff6a4a', radius: 50, rays: 0.2 }], ['Чёрная дыра', 'blackhole', {}], ['Комета', 'comet', {}]]],
-    ['Техника', C.SHIPS.map(([k, l]) => [l, 'ship', { model: k, size: k === 'cruiser' ? 500 : k === 'station' ? 320 : 200, c2: k === 'satellite' ? '#d9a441' : k === 'ufo' ? '#7affc9' : '#ff5c8a', thrust: k === 'ufo' || k === 'station' || k === 'satellite' ? 0 : 0.8, flame: k === 'ufo' ? '#7affc9' : '#6fd6ff' }]).concat([['Космонавт', 'astro', {}]])],
-    ['Камни', [['Астероид', 'rocks', { count: 1, spread: 0, size: 90, drift: 0, tumble: 20 }], ['Поле астероидов', 'rocks', {}], ['Пояс обломков', 'rocks', { count: 60, spread: 1400, flat: 0.12, size: 14, drift: 60 }]]],
-    ['Эффекты', [['Взрыв', 'boom', { kind: 'blast' }], ['Сверхновая', 'boom', { kind: 'nova', size: 600, life: 2.5, c3: '#9fd0ff' }], ['Вспышка', 'boom', { kind: 'flash', life: 0.6, size: 400 }], ['Гиперпрыжок', 'warp', {}], ['Лазерный луч', 'laser', { mode: 'beam' }], ['Выстрелы', 'laser', { mode: 'bolts', color: '#5cffb0', width: 6 }], ['Блик объектива', 'flare', {}]]],
-    ['Текст', [['Заголовок', 'text', {}], ['Подпись', 'text', { text: 'эпизод первый', font: 'Exo 2', size: 40, glow: 0.2, spacing: 0.3 }], ['Неон', 'text', { text: 'НЕОН', font: 'Russo One', size: 110, color: '#ffd1f0', glow: 1.2, glowColor: '#ff5c8a' }], ['Металл', 'text', { text: 'ГАЛАКТИКА', font: 'Russo One', size: 90, style: 'metal', color: '#cfe6ff', glow: 0.3 }], ['Пиксельный', 'text', { text: 'ИГРА ОКОНЧЕНА', font: 'Press Start 2P', size: 40, glow: 0.4, color: '#5cffb0', glowColor: '#5cffb0' }], ['Наклонные титры', 'crawl', { text: CRAWL }]]],
-    ['Своё', [['Картинка из Фото', 'image', null], ['Рисунок пальцем', 'draw', null]]],
+    ['Планеты', [
+      ['Земля', 'planet', { kind: 'terra' }],
+      ['Красная', 'planet', { kind: 'mars', c1: '#e0603a', c2: '#b8442a', c3: '#fbe9df', radius: 170, emo: 'smug' }],
+      ['Полосатый гигант', 'planet', { kind: 'gas', c1: '#e7b47e', c2: '#c27a4c', c3: '#f6e3c6', radius: 300, rings: true, emo: 'sleep' }],
+      ['Ледяная', 'planet', { kind: 'ice', c1: '#7fd6f5', c2: '#a8e8fb', c3: '#3f8fc7', radius: 180, emo: 'scared' }],
+      ['Облачная', 'planet', { kind: 'cloudy', c1: '#f0c27a', c2: '#e2a24f', c3: '#fbe1a8', radius: 190, emo: 'happy' }],
+      ['Лавовая', 'planet', { kind: 'lava', c1: '#3b2b33', c2: '#ff6a1f', c3: '#ffd04a', radius: 160, emo: 'angry' }],
+      ['Луна', 'planet', { kind: 'rock', c1: '#c9c6bd', c2: '#a19d93', c3: '#e3e0d8', radius: 100, emo: 'calm' }],
+      ['С кольцом', 'planet', { kind: 'plain', c1: '#46c7b0', c2: '#2f9c8a', c3: '#ffffff', radius: 170, rings: true, ringColor: '#ffd98a', emo: 'surprise' }],
+      ['Однотонная', 'planet', { kind: 'plain', c1: '#9b7bff', c2: '#7b5ce0', c3: '#ffffff', radius: 170 }],
+      ['Астероид', 'rock', {}],
+      ['Поле астероидов', 'rocks', {}],
+    ]],
+    ['Звёзды', [
+      ['Солнце', 'star', {}],
+      ['Голубая звезда', 'star', { c1: '#bfe6ff', c2: '#3f8cff', c3: '#7cc0ff', radius: 140, emo: 'smug' }],
+      ['Красный карлик', 'star', { c1: '#ff8a5c', c2: '#d8342a', c3: '#ff6a3d', radius: 80, emo: 'angry' }],
+      ['Чёрная дыра', 'blackhole', {}],
+      ['Комета', 'comet', {}],
+      ['Галактика', 'galaxy', {}],
+      ['Туманность', 'nebula', {}],
+      ['Искорка', 'flare', {}],
+    ]],
+    ['Техника', [
+      ['Ракета', 'ship', { model: 'rocket' }],
+      ['Остроносый', 'ship', { model: 'arrow', c1: '#e9ecf5', c2: '#7a5cff', c3: '#6fd3ff', flame: '#6fd6ff' }],
+      ['Тарелка', 'ship', { model: 'ufo', c1: '#c9d2e6', c2: '#5cffb0', c3: '#9ff3ff', thrust: 0 }],
+      ['Спутник', 'ship', { model: 'satellite', c2: '#ffd23f', thrust: 0 }],
+      ['Космонавт', 'astro', {}],
+    ]],
+    ['Реплики', [
+      ['Реплика', 'bubble', {}],
+      ['Мысли', 'bubble', { shape: 'think', text: 'Хм…', tail: 120, tailLen: 90 }],
+      ['Крик', 'bubble', { shape: 'shout', text: 'А-А-А!', fill: '#ffe066' }],
+      ['Табличка', 'bubble', { shape: 'box', text: 'Тем временем…', tailLen: 0 }],
+      ['Заголовок', 'text', {}],
+      ['Подпись', 'text', { text: 'Эпизод 1', font: 'Nunito', size: 56, style: 'shadow' }],
+      ['Пиксельный', 'text', { text: 'ИГРА ОКОНЧЕНА', font: 'Press Start 2P', size: 40, color: '#5cffb0' }],
+      ['Наклонные титры', 'crawl', { text: CRAWL }],
+    ]],
+    ['Эффекты', [
+      ['Взрыв', 'boom', { kind: 'blast' }],
+      ['Хлопок', 'boom', { kind: 'pop', size: 180, life: 0.6 }],
+      ['Искры', 'boom', { kind: 'sparks' }],
+      ['Ударная волна', 'boom', { kind: 'ring', size: 600, life: 1.4 }],
+      ['Вспышка', 'boom', { kind: 'flash', life: 0.6 }],
+      ['Линии скорости', 'warp', {}],
+      ['Поток', 'warp', { mode: 'flow' }],
+      ['Лазерный луч', 'laser', {}],
+      ['Выстрелы', 'laser', { mode: 'bolts', color: '#5cffb0', width: 8 }],
+    ]],
+    ['Фон', [
+      ['Звёзды', 'stars', {}],
+      ['Редкие звёзды', 'stars', { density: 0.45, sparkle: 0.25 }],
+      ['Картинка фоном', 'image', null, 'bg'],
+    ]],
+    ['Своё', [
+      ['Картинка из Фото', 'image', null, 'img'],
+      ['Видео', 'video', null, 'vid'],
+      ['Рисунок пальцем', 'draw', null, 'draw'],
+      ['Планета из картинки', 'planet', null, 'tex'],
+      ['Лицо', 'face', {}],
+      ['Круг', 'shape', {}],
+      ['Звезда', 'shape', { kind: 'star', fill: '#ffd23f' }],
+      ['Сердце', 'shape', { kind: 'heart', fill: '#ff4d6d' }],
+      ['Прямоугольник', 'shape', { kind: 'rect', w: 320, h: 180, fill: '#6fd3ff' }],
+    ]],
   ];
   const THUMBS = new Map();
-  let libCat = 0;
-  function buildAdd() {
-    sb.innerHTML = `<div class="cat">${LIB.map((c, i) => `<button class="chip" data-act="cat" data-v="${i}" aria-pressed="${i === libCat}">${esc(c[0])}</button>`).join('')}</div>
-      <div class="lib">${LIB[libCat][1].map((it, i) => `<button class="tile" data-act="addit" data-v="${i}"><i class="th" data-th="${libCat}-${i}"></i><span>${esc(it[0])}</span></button>`).join('')}</div>
-      ${LIB[libCat][0] === 'Своё' ? `<p class="note">Персонаж без фона: в «Фото» долго держи палец на герое, нажми «Скопировать», затем держи палец в поле ниже и выбери «Вставить».</p><div class="tin" id="pasteBox" contenteditable="true" role="textbox" aria-label="Вставить картинку" style="height:56px;display:flex;align-items:center;color:var(--mute)">Вставить картинку сюда</div>` : ''}`;
+  let libCat = 0, addTok = 0;
+  async function buildAdd() {
+    const tok = ++addTok, nm = LIB[libCat][0];
+    let h = `<div class="cat">${LIB.map((c, i) => `<button class="chip" data-act="cat" data-v="${i}" aria-pressed="${i === libCat}">${esc(c[0])}</button>`).join('')}</div>`;
+    if (nm === 'Фон') h += bgRow(true);
+    h += `<div class="lib">${LIB[libCat][1].map((it, i) => `<button class="tile" data-act="addit" data-v="${i}"><i class="th" data-th="${libCat}-${i}"></i><span>${esc(it[0])}</span></button>`).join('')}</div>`;
+    if (nm === 'Фон' || nm === 'Своё') {
+      const L = await myLib(); if (tok !== addTok || sheetName() !== 'add') return;
+      if (L.length) h += `<div class="sec">Мои картинки${nm === 'Фон' ? ' — нажми, чтобы сделать фоном' : ''}</div><div class="lib">${L.map(x => `<div class="tilew"><button class="tile" data-act="mylib" data-v="${esc(x.id)}" data-m="${nm === 'Фон' ? 'bg' : 'new'}"><i class="th mine" style="background-image:url(${/^data:image\//.test(x.thumb || '') ? x.thumb : ''})"></i><span>${esc(x.name)}</span></button><button class="tdel" data-act="mylibdel" data-v="${esc(x.id)}" aria-label="Убрать из моих картинок">${icon('x', 14)}</button></div>`).join('')}</div>`;
+    }
+    if (nm === 'Своё') h += `<p class="note">«Лицо» прилепится к выбранному объекту — например, к твоей картинке. Герой без фона: в «Фото» долго держи палец на герое → «Скопировать», затем вставь сюда:</p><div class="tin" id="pasteBox" contenteditable="true" role="textbox" aria-label="Вставить картинку" style="height:56px;display:flex;align-items:center;color:var(--mute)">Вставить картинку сюда</div>`;
+    if (nm === 'Планеты') h += `<p class="note">Лицо, эмоции и реплики настраиваются в «Свойствах» после добавления.</p>`;
+    sb.innerHTML = h;
     fillThumbs();
     const pb = $('#pasteBox');
-    if (pb) { pb.addEventListener('paste', e => { e.preventDefault(); const f = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.type.startsWith('image/')); if (f) importImage(f.getAsFile()); else toast('В буфере нет картинки'); pb.blur(); }); pb.addEventListener('input', () => { pb.textContent = 'Вставить картинку сюда'; }); }
+    if (pb) { pb.addEventListener('paste', e => { e.preventDefault(); const f = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.type.startsWith('image/')); if (f) { imgMode = { kind: 'new' }; importImage(f.getAsFile()); } else toast('В буфере нет картинки'); pb.blur(); }); pb.addEventListener('input', () => { pb.textContent = 'Вставить картинку сюда'; }); }
   }
   function fillThumbs() {
     const els = [...sb.querySelectorAll('[data-th]')];
@@ -1163,73 +1392,202 @@
       if (i >= els.length) return;
       const el = els[i++]; if (!el.isConnected) return;
       const key = el.dataset.th, [ci, ii] = key.split('-').map(Number), it = LIB[ci][1][ii];
-      if (!THUMBS.has(key)) THUMBS.set(key, thumbFor(it[1], it[2]));
+      if (!THUMBS.has(key)) THUMBS.set(key, thumbFor(it));
       el.style.backgroundImage = `url(${THUMBS.get(key)})`;
       setTimeout(next, THUMBS.size > 40 ? 0 : 16);
     };
     next();
   }
-  function thumbFor(type, props) {
+  function iconThumb(x, flag) {
+    x.fillStyle = '#141a3c'; x.fillRect(0, 0, 200, 200);
+    x.strokeStyle = '#8fd3ff'; x.fillStyle = '#8fd3ff'; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
+    const pic = (x0, y0, w, h) => { x.strokeRect(x0, y0, w, h); x.beginPath(); x.moveTo(x0 + w * 0.12, y0 + h * 0.86); x.lineTo(x0 + w * 0.42, y0 + h * 0.45); x.lineTo(x0 + w * 0.6, y0 + h * 0.68); x.lineTo(x0 + w * 0.72, y0 + h * 0.55); x.lineTo(x0 + w * 0.88, y0 + h * 0.86); x.stroke(); x.beginPath(); x.arc(x0 + w * 0.74, y0 + h * 0.28, Math.min(w, h) * 0.08, 0, Math.PI * 2); x.fill(); };
+    if (flag === 'img') pic(46, 58, 108, 84);
+    else if (flag === 'bg') { x.setLineDash([10, 10]); x.strokeRect(22, 34, 156, 132); x.setLineDash([]); pic(40, 52, 120, 96); }
+    else if (flag === 'vid') { x.beginPath(); x.roundRect ? x.roundRect(40, 56, 120, 88, 14) : x.rect(40, 56, 120, 88); x.stroke(); x.beginPath(); x.moveTo(88, 80); x.lineTo(120, 100); x.lineTo(88, 120); x.closePath(); x.fill(); }
+    else if (flag === 'draw') { x.beginPath(); x.moveTo(50, 140); x.bezierCurveTo(70, 60, 110, 160, 150, 60); x.stroke(); x.beginPath(); x.moveTo(140, 152); x.lineTo(156, 136); x.stroke(); }
+    else if (flag === 'tex') { x.beginPath(); x.arc(100, 100, 62, 0, Math.PI * 2); x.stroke(); x.save(); x.beginPath(); x.arc(100, 100, 58, 0, Math.PI * 2); x.clip(); x.lineWidth = 6; pic(58, 66, 84, 68); x.restore(); }
+  }
+  function thumbFor(it) {
+    const [, type, props, flag] = it;
     const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d');
-    const pj = { aspect: '1:1', dur: 10, fps: 30, bg: { c1: '#060a18', c2: '#0c1430' }, cam: { props: { vignette: 0.3, grain: 0 }, keys: {} }, objs: [] };
-    if (type !== 'stars') pj.objs.push(mk('stars', { density: 0.5 }));
+    if (flag) { iconThumb(x, flag); return c.toDataURL('image/png'); }
+    const pj = { aspect: '1:1', dur: 10, fps: 30, bg: { c1: '#141a3c', c2: '#141a3c' }, cam: { props: { vignette: 0, grain: 0 }, keys: {} }, objs: [] };
     let t = 2;
-    if (type === 'image' || type === 'draw') {
-      x.fillStyle = '#0c1430'; x.fillRect(0, 0, 200, 200); x.strokeStyle = '#8fd3ff'; x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round';
-      x.beginPath();
-      if (type === 'image') { x.strokeRect(50, 60, 100, 80); x.moveTo(60, 130); x.lineTo(95, 95); x.lineTo(115, 115); x.lineTo(128, 102); x.lineTo(142, 130); x.moveTo(132, 82); x.arc(126, 82, 6, 0, Math.PI * 2); }
-      else { x.moveTo(50, 140); x.bezierCurveTo(70, 60, 110, 160, 150, 60); x.moveTo(140, 150); x.lineTo(155, 135); }
-      x.stroke(); return c.toDataURL('image/png');
-    }
     const o = mk(type, Object.assign({}, props));
-    if (type === 'boom') { o.props.start = 0; t = (o.props.life || 1.6) * (o.props.kind === 'flash' ? 0.15 : 0.32); }
+    if (type === 'boom') { o.props.start = 0; const k = o.props.kind; t = C.val(o, 'life', 0) * (k === 'flash' ? 0.15 : k === 'pop' ? 0.22 : k === 'ring' ? 0.4 : 0.3); }
     if (type === 'crawl') { o.props.scroll = 0.05; o.props.size = 60; }
     if (type === 'laser' && o.props.mode === 'bolts') t = 0.6;
+    if (type === 'face') o.props.emo = 'happy';
+    if (type === 'stars') { o.props.size = (o.props.size || 1) * 2.4; o.props.density = (o.props.density || 1) * 1.4; }
     pj.objs.push(o);
     const view = { cw: 200, ch: 200, cx: 100, cy: 100, s: 0.2, q: 1 };
     const env = C.mkEnv(pj, t, view), b = C.frameBox(o, t, env);
     if (b && !C.TYPES[type].bg) {
-      const bw = b[2] - b[0], bh = b[3] - b[1], k = Math.min(780 / Math.max(1, bw), 780 / Math.max(1, bh), type === 'warp' || type === 'flare' ? 1 : 6);
+      const bw = b[2] - b[0], bh = b[3] - b[1], k = Math.min(840 / Math.max(1, bw), 840 / Math.max(1, bh), type === 'warp' || type === 'flare' ? 1 : 6);
       o.props.scale = k; o.props.pos = [-((b[0] + b[2]) / 2) * k, -((b[1] + b[3]) / 2) * k];
     }
     try { C.render(x, pj, t, view); } catch (e) { /* пусто */ }
-    return c.toDataURL('image/jpeg', 0.82);
+    return c.toDataURL('image/jpeg', 0.85);
   }
   function camCenter(depth) { const c = C.camAt(P, T), d = depth || 1; return [Math.round(c.x / d), Math.round(c.y / d)]; }
   function addItem(it) {
-    const [label, type, props] = it;
-    if (type === 'image') { $('#fImg').click(); return; }
-    if (type === 'draw') { closeSheet(); const o = drawObjSel(); if (o) select(null); enterDraw(); return; }
+    const [label, type, props, flag] = it;
+    if (flag === 'img' || flag === 'bg' || flag === 'tex') { imgMode = { kind: flag === 'img' ? 'new' : flag === 'bg' ? 'bg' : 'newtex' }; $('#fImg').click(); return; }
+    if (flag === 'vid') { $('#fVid').click(); return; }
+    if (flag === 'draw') { closeSheet(); const o = drawObjSel(); if (o) select(null); enterDraw(); return; }
     const o = mk(type, Object.assign({}, props), { name: uniqueName(label) });
-    const T0 = C.TYPES[type];
+    const T0 = C.TYPES[type], cur = selObj();
+    let msg = 'Добавлено: ' + o.name + '. Тяни пальцем, настройки — «Свойства»';
     if (!T0.bg && type !== 'flare') o.props.pos = camCenter(o.props.depth);
-    if (type === 'boom') o.props.start = snapT(T);
-    if (type === 'laser') o.props.start = snapT(T);
+    if (type === 'boom' || type === 'laser') o.props.start = snapT(T);
     if (type === 'crawl') { setKey(o, 'scroll', T, 0, 'linear'); setKey(o, 'scroll', P.dur, 1); }
+    if (type === 'bubble' && T > 0.05) { o.props.tin = snapT(T); setKey(o, 'scale', T, 0.2, 'back'); setKey(o, 'scale', T + 0.3, 1); }
+    if (type === 'face' && cur && !C.TYPES[cur.type].bg && cur.type !== 'face') {
+      o.parent = cur.id; o.props.pos = [0, 0]; o.props.size = Math.round(clamp((objR(cur) / (getV(cur, 'scale') || 1)) * 1.1, 30, 900));
+      msg = 'Лицо прилеплено к «' + cur.name + '» и двигается вместе с ним';
+    }
     if (T0.bg) P.objs.unshift(o);
-    else if (type === 'nebula' || type === 'galaxy') { let i = 0; while (i < P.objs.length && ['stars', 'nebula', 'galaxy'].includes(P.objs[i].type)) i++; P.objs.splice(i, 0, o); o.props.depth = o.props.depth || 5; }
+    else if (type === 'nebula' || type === 'galaxy') { let i = 0; while (i < P.objs.length && (C.TYPES[P.objs[i].type].bg || ['nebula', 'galaxy'].includes(P.objs[i].type))) i++; P.objs.splice(i, 0, o); o.props.depth = o.props.depth || 5; }
     else P.objs.push(o);
     closeSheet(); select(o.id); commit(); hapt(); dirty = tlDirty = true;
-    toast('Добавлено: ' + o.name + '. Тяни пальцем, настройки — «Свойства»', 2600);
+    toast(msg, 2600);
+  }
+
+  /* --- картинки: свои герои, фон, текстура планеты --- */
+  let imgMode = null;
+  async function readImage(file, max) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await loadImg(url), k = Math.min(1, (max || 1600) / Math.max(im.width, im.height));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function hasAlpha(c) {
+    try { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 7) if (d[i] < 250) return true; } catch (e) { return true; }
+    return false;
   }
   async function importImage(file) {
+    const md = imgMode || { kind: 'new' }; imgMode = null;
     if (!file) return;
     try {
-      const url = URL.createObjectURL(file), im = await loadImg(url), max = 1400, k = Math.min(1, max / Math.max(im.width, im.height));
-      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      const alpha = /png|webp|gif/.test(file.type || 'image/png');
+      const c = await readImage(file, md.kind === 'bg' ? 2200 : 1600), alpha = /png|webp|gif/.test(file.type || 'image/png') && hasAlpha(c);
       const data = c.toDataURL(alpha ? 'image/png' : 'image/jpeg', 0.9), id = 'a' + uid();
-      assets[id] = { kind: 'img', name: file.name || 'картинка', data }; ensureImg(id);
-      const kk = 420 / Math.max(c.width, c.height), rep = replaceImgFor;
-      replaceImgFor = null;
-      if (rep) { rep.asset = id; rep.iw = Math.round(c.width * kk); rep.ih = Math.round(c.height * kk); }
-      else { const o = mk('image', { pos: camCenter() }, { asset: id, iw: Math.round(c.width * kk), ih: Math.round(c.height * kk), name: uniqueName('Картинка') }); P.objs.push(o); select(o.id); }
-      closeSheet(); commit(); dirty = tlDirty = true; toast('Картинка добавлена');
-    } catch (e) { toast('Не удалось открыть картинку'); }
+      assets[id] = { kind: 'img', name: (file.name || 'картинка').replace(/\.[^.]+$/, '').slice(0, 40) || 'картинка', data }; ensureImg(id);
+      placeImage(id, c.width, c.height, md);
+      libAdd(id, c);
+    } catch (e) { console.warn(e); toast('Не удалось открыть картинку'); }
   }
-  let replaceImgFor = null;
-  $('#fImg').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importImage(f); });
+  function coverFrame(o, w, h) {
+    const [FW, FH] = C.frameSize(P), k = Math.max(FW / w, FH / h) * 1.04;
+    o.iw = Math.round(w * k); o.ih = Math.round(h * k); o.parent = null;
+    ['pos', 'scale', 'rot', 'depth'].forEach(q => delete o.keys[q]);
+    o.props.depth = 20; o.props.pos = camCenter(20); o.props.scale = 1; o.props.rot = 0;
+  }
+  function placeImage(id, w, h, md) {
+    const kk = 420 / Math.max(w, h), iw = Math.round(w * kk), ih = Math.round(h * kk);
+    let o = md.o && P.objs.includes(md.o) ? md.o : null, msg = 'Картинка добавлена. «Убрать фон» и лицо — в «Свойствах»';
+    if (md.kind === 'replace' && o) {
+      o.asset = id;
+      if (o.props.depth === 20 && !o.parent) coverFrame(o, w, h);
+      else { const k = Math.sqrt(((o.iw || iw) * (o.ih || ih)) / (iw * ih)); o.iw = Math.round(iw * k); o.ih = Math.round(ih * k); }
+      msg = 'Картинка заменена';
+    } else if (md.kind === 'tex' && o) { o.asset = id; msg = 'Картинка натянута на планету'; }
+    else if (md.kind === 'newtex') { o = mk('planet', { pos: camCenter(), kind: 'plain', radius: 180 }, { asset: id, name: uniqueName('Планета') }); P.objs.push(o); msg = 'Планета из картинки готова. «Узор крутится» вращает её'; }
+    else if (md.kind === 'bg') {
+      o = mk('image', {}, { asset: id, name: uniqueName('Фон'), locked: true }); coverFrame(o, w, h); P.objs.unshift(o);
+      msg = 'Фон готов и закреплён, чтобы не мешал. Двигать его — «Слои» → «Фон» → «Открепить»';
+    } else { o = mk('image', { pos: camCenter() }, { asset: id, iw, ih, name: uniqueName('Картинка') }); P.objs.push(o); }
+    if (o && !o.locked) select(o.id); else select(null);
+    closeSheet(); commit(); dirty = tlDirty = true; toast(msg, 3200);
+  }
+  /* «Мои картинки»: всё, что ты загружал, можно снова вставить в любой проект */
+  let MYLIB = null;
+  async function myLib() { if (!MYLIB) { const v = await Store.get('mylib'); MYLIB = Array.isArray(v) ? v : []; } return MYLIB; }
+  async function libAdd(id, c) {
+    try {
+      const L = await myLib(); if (L.some(x => x.id === id)) return;
+      const t = document.createElement('canvas'), k = 160 / Math.max(c.width, c.height); t.width = Math.max(1, Math.round(c.width * k)); t.height = Math.max(1, Math.round(c.height * k)); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+      if (!savedLocal.has(id)) { await Store.set('a:' + id, assets[id]); savedLocal.add(id); }
+      L.unshift({ id, name: assets[id].name, w: c.width, h: c.height, thumb: t.toDataURL('image/png') });
+      L.splice(40);
+      await Store.set('mylib', L);
+    } catch (e) { /* не критично */ }
+  }
+  async function useLib(id, kind) {
+    const L = await myLib(), it = L.find(x => x.id === id); if (!it) return;
+    if (!assets[id]) { const a = await Store.get('a:' + id); if (!a) { toast('Картинка не найдена на этом устройстве'); MYLIB = L.filter(x => x.id !== id); await Store.set('mylib', MYLIB); buildAdd(); return; } assets[id] = a; savedLocal.add(id); }
+    ensureImg(id); placeImage(id, it.w, it.h, { kind });
+  }
+  /* «Убрать фон»: однотонный фон вокруг героя становится прозрачным, картинка обрезается по герою */
+  async function removeBg(o) {
+    const im = C.img(o.asset); if (!im) { toast('Картинка ещё загружается'); return; }
+    const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    let d; try { d = x.getImageData(0, 0, w, h); } catch (e) { toast('Не получилось прочитать картинку'); return; }
+    const px = d.data, N = w * h, cnt = new Map(); let tr = 0, tot = 0;
+    const visit = p => { const k = p * 4; tot++; if (px[k + 3] < 24) { tr++; return; } const key = ((px[k] >> 4) << 8) | ((px[k + 1] >> 4) << 4) | (px[k + 2] >> 4); const e = cnt.get(key) || [0, 0, 0, 0]; e[0]++; e[1] += px[k]; e[2] += px[k + 1]; e[3] += px[k + 2]; cnt.set(key, e); };
+    for (let i = 0; i < w; i += 2) { visit(i); visit((h - 1) * w + i); }
+    for (let j = 0; j < h; j += 2) { visit(j * w); visit(j * w + w - 1); }
+    if (tr > tot * 0.6) { toast('У этой картинки фон уже прозрачный'); return; }
+    let best = null; cnt.forEach(e => { if (!best || e[0] > best[0]) best = e; });
+    const R = best[1] / best[0], G = best[2] / best[0], B = best[3] / best[0], tol = 58, tol2 = tol * tol;
+    const dist2 = p => { const k = p * 4; if (px[k + 3] < 24) return 0; const a = px[k] - R, b = px[k + 1] - G, cc = px[k + 2] - B; return a * a + b * b + cc * cc; };
+    const bg = new Uint8Array(N), st = new Int32Array(N); let sp = 0, removed = 0;
+    const push = p => { if (!bg[p] && dist2(p) <= tol2) { bg[p] = 1; st[sp++] = p; } };
+    for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i); }
+    for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1); }
+    while (sp) { const p = st[--sp], xx = p % w; removed++; if (xx > 0) push(p - 1); if (xx < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < N - w) push(p + w); }
+    if (removed < N * 0.01) { toast('Не нашёл однотонный фон вокруг героя'); return; }
+    if (removed > N * 0.985) { toast('Фон не отделяется: картинка почти однотонная'); return; }
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let p = 0; p < N; p++) {
+      const k = p * 4;
+      if (bg[p]) { px[k + 3] = 0; continue; }
+      const xx = p % w, yy = (p - xx) / w;
+      const edge = (xx > 0 && bg[p - 1]) || (xx < w - 1 && bg[p + 1]) || (yy > 0 && bg[p - w]) || (yy < h - 1 && bg[p + w]);
+      if (edge) { const f = clamp((Math.sqrt(dist2(p)) - tol) / (tol * 1.5), 0.25, 1); px[k + 3] = Math.round(px[k + 3] * f); }
+      if (px[k + 3] > 8) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+    }
+    if (x1 < 0) { toast('После удаления фона ничего не осталось'); return; }
+    x.putImageData(d, 0, 0);
+    const pad = 2; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1, out = document.createElement('canvas'); out.width = cw; out.height = ch; out.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+    const id = 'a' + uid(), old = assets[o.asset];
+    assets[id] = { kind: 'img', name: ((old && old.name) || 'картинка') + ' без фона', data: out.toDataURL('image/png') }; ensureImg(id);
+    const sx = (o.iw || w) / w, sy = (o.ih || h) / h, dx = (x0 + cw / 2 - w / 2) * sx, dy = (y0 + ch / 2 - h / 2) * sy;
+    const env = C.mkEnv(P, T, Object.assign({}, VP)), m = C.objM(P, o, T, env), ps = C.parentSpace(P, o, T, env), inv = M.inv(ps);
+    if (inv) { const a = M.ap(inv, ...M.ap(m, 0, 0)), b2 = M.ap(inv, ...M.ap(m, dx, dy)), ddx = b2[0] - a[0], ddy = b2[1] - a[1]; if (hasKeys(o, 'pos')) o.keys.pos.forEach(q => { q.v = [q.v[0] + ddx, q.v[1] + ddy]; }); else { const p0 = getV(o, 'pos'); o.props.pos = [Math.round(p0[0] + ddx), Math.round(p0[1] + ddy)]; } }
+    o.asset = id; o.iw = Math.round(cw * sx); o.ih = Math.round(ch * sy);
+    commit(); dirty = tlDirty = true; buildProps(); hapt(); toast('Фон убран. Вернуть — стрелкой назад', 2600);
+    libAdd(id, out);
+  }
+  /* --- видео из «Фото» --- */
+  async function importVideo(file) {
+    if (!file) return;
+    if (file.size > 400e6) { toast('Видео больше 400 МБ — обрежь его в «Фото»'); return; }
+    toast('Открываю видео…', 5000);
+    const id = 'v' + uid(); assets[id] = { kind: 'video', name: (file.name || 'видео').replace(/\.[^.]+$/, '').slice(0, 40), blob: file };
+    ensureVid(id); const r = VID.get(id);
+    const ok = r && (r.ready || await new Promise(res => { const tm = setTimeout(() => res(r.ready), 10000); r.el.addEventListener('loadeddata', () => { clearTimeout(tm); res(true); }, { once: true }); r.el.addEventListener('error', () => { clearTimeout(tm); res(false); }, { once: true }); }));
+    if (!ok) { if (r) { URL.revokeObjectURL(r.url); VID.delete(id); } delete assets[id]; toast('Это видео не открывается. Попробуй MP4 или MOV', 3500); return; }
+    const el = r.el, vw = el.videoWidth || 1280, vh = el.videoHeight || 720, [FW, FH] = C.frameSize(P), k = Math.min(FW / vw, FH / vh), t0 = snapT(T);
+    const o = mk('video', { pos: camCenter(), tin: t0 }, { asset: id, iw: Math.round(vw * k), ih: Math.round(vh * k), name: uniqueName('Видео') });
+    const len = isFinite(el.duration) ? el.duration : 0;
+    let msg = 'Видео добавлено с ' + fmt(t0) + '. Герои и реплики — поверх него';
+    if (len > 0) {
+      if (t0 + len > P.dur + 0.05) { const nd = Math.min(600, Math.ceil((t0 + len) * 10) / 10); if (nd > P.dur) { P.dur = nd; msg += '. Ролик удлинён до ' + fmt(nd); } }
+      else o.props.tout = Math.round((t0 + len) * 1000) / 1000;
+    }
+    let i = 0; while (i < P.objs.length && C.TYPES[P.objs[i].type].bg) i++;
+    while (i < P.objs.length && P.objs[i].type === 'image' && P.objs[i].props.depth === 20) i++;
+    P.objs.splice(i, 0, o);
+    select(o.id); closeSheet(); commit(); afterLoad(); tlFit(); dirty = tlDirty = true; toast(msg, 3600);
+  }
+  $('#fImg').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importImage(f); else imgMode = null; });
+  $('#fVid').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importVideo(f); });
   $('#fAud').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.size > 25e6) { toast('Файл больше 25 МБ — возьми покороче'); return; }
@@ -1239,7 +1597,7 @@
       const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
       const id = 'a' + uid(); assets[id] = { kind: 'audio', name: f.name, data };
       P.audio = { id, name: f.name.replace(/\.[^.]+$/, ''), start: 0, trim: 0, vol: 1 };
-      abuf = dec; abufId = id; peaks = makePeaks(dec);
+      abuf = dec; abufId = id; peaks = makePeaks(dec); aenv = makeEnv(dec);
       commit(); tlDirty = true; if (sheetName() === 'sound') buildSound();
       toast('Звук добавлен: ' + fmt(dec.duration));
     } catch (err) { toast('Этот файл не читается. Попробуй MP3 или M4A'); }
@@ -1254,7 +1612,7 @@
       <div class="row"><div class="rl"><span class="lbl">Формат кадра</span></div><div class="chipsw">${aspects.map(([k, l]) => `<button class="chip" data-act="aspect" data-v="${k}" aria-pressed="${P.aspect === k}">${k} ${l}</button>`).join('')}</div></div>
       <div class="row"><div class="rl"><span class="lbl">Длительность</span><button class="val" data-act="durnum">${P.dur} с</button></div><input type="range" id="pjDur" min="1" max="180" step="1" value="${P.dur}" style="--p:${(P.dur - 1) / 179 * 100}%" aria-label="Длительность"></div>
       <div class="row"><div class="rl"><span class="lbl">Кадров в секунду</span></div><div class="chipsw">${[12, 24, 30, 60].map(f => `<button class="chip" data-act="fps" data-v="${f}" aria-pressed="${P.fps === f}">${f}${f === 12 ? ' рисовка' : f === 24 ? ' кино' : ''}</button>`).join('')}</div></div>
-      <div class="row"><div class="rl"><span class="lbl">Фон: верх и низ</span><input type="color" id="bg1" value="${esc(P.bg.c1)}" aria-label="Цвет фона сверху"><input type="color" id="bg2" value="${esc(P.bg.c2)}" aria-label="Цвет фона снизу"></div></div>
+      ${bgRow()}
       <div class="sec">Мои проекты</div><div class="plist" id="plist"><p class="note">Загрузка…</p></div>
       <div class="sec">Приложение</div>
       ${sw('autoKey', 'Автоключи при перемещении', 'Сдвинул объект в другом времени — появилось движение')}
@@ -1285,7 +1643,7 @@
     const next = () => {
       if (i >= els.length) return; const el = els[i++]; if (!el.isConnected) return;
       const k = 'tpl' + el.dataset.tp;
-      if (!THUMBS.has(k)) { const p = TEMPLATES[+el.dataset.tp].make(), c = document.createElement('canvas'), [FW, FH] = C.frameSize(p), s = 240 / FW; c.width = 240; c.height = 150; C.render(c.getContext('2d'), p, p.dur * 0.45, { cw: 240, ch: 150, cx: 120, cy: 75, s: Math.max(s, 150 / FH), q: 1 }); THUMBS.set(k, c.toDataURL('image/jpeg', 0.8)); }
+      if (!THUMBS.has(k)) { const p = TEMPLATES[+el.dataset.tp].make(), c = document.createElement('canvas'), [FW, FH] = C.frameSize(p), s = 240 / FW; c.width = 240; c.height = 150; const tp = TEMPLATES[+el.dataset.tp]; C.render(c.getContext('2d'), p, tp.thumbT != null ? tp.thumbT : p.dur * 0.45, { cw: 240, ch: 150, cx: 120, cy: 75, s: Math.max(s, 150 / FH), q: 1 }); THUMBS.set(k, c.toDataURL('image/jpeg', 0.8)); }
       el.style.backgroundImage = `url(${THUMBS.get(k)})`; setTimeout(next, 20);
     };
     next();
@@ -1303,13 +1661,14 @@
     fixProject(P);
     T = 0; sel = null; selKey = null; playing = false; audioStop(); mode = 'edit'; app.classList.remove('drawing');
     hist.u.length = 0; hist.r.length = 0; snap = JSON.stringify(P); view = { z: 1, x: 0, y: 0 }; tlAuto = true; tlScroll = 0;
-    S.lastId = P.id; saveS(); abuf = null; abufId = null; peaks = null;
+    S.lastId = P.id; saveS(); abuf = null; abufId = null; peaks = null; aenv = null;
     afterLoad(); tlFit(); updPlay();
   }
   function fixProject(p) {
     p.objs = (p.objs || []).filter(o => o && C.TYPES[o.type]); p.objs.forEach(o => { o.props = o.props || {}; o.keys = o.keys || {}; o.id = o.id || uid(); o.name = o.name || C.TYPES[o.type].l; });
     p.cam = p.cam || { props: {}, keys: {} }; p.cam.props = p.cam.props || {}; p.cam.keys = p.cam.keys || {};
-    p.bg = p.bg || { c1: '#03040c', c2: '#0b1030' }; p.fps = p.fps || 30; p.dur = clamp(+p.dur || 10, 1, 600); p.aspect = p.aspect || '9:16'; p.name = p.name || 'Проект';
+    p.bg = p.bg || { c1: C.BG0.c1, c2: C.BG0.c2 };
+    p.objs.forEach(o => { if (o.props.flip != null) { o.props.flipX = !!o.props.flip; delete o.props.flip; } }); p.fps = p.fps || 30; p.dur = clamp(+p.dur || 10, 1, 600); p.aspect = p.aspect || '9:16'; p.name = p.name || 'Проект';
   }
   async function newFromTemplate(i) { await saveNow(); P = TEMPLATES[i].make(); resetAfterOpen(); closeSheet(); markChanged(); toast('Новый проект: ' + P.name); }
   async function deleteProject(id) {
@@ -1317,11 +1676,12 @@
     if (!(await confirmBox('Удалить проект?', '«' + (m ? m.name : '') + '» исчезнет с этого устройства и из облака.'))) return;
     await Store.del('p:' + id); const idx = ((await Store.get('index')) || []).filter(x => x.id !== id); await Store.set('index', idx);
     cloudMetas = cloudMetas.filter(x => x.id !== id); Cloud.delProject(id);
-    if (id === P.id) { const rest = (await allMetas()).filter(x => x.id !== id); if (rest.length) await openProject(rest[0].id); else { P = TEMPLATES[5].make(); resetAfterOpen(); markChanged(); } }
+    if (id === P.id) { const rest = (await allMetas()).filter(x => x.id !== id); if (rest.length) await openProject(rest[0].id); else { P = TEMPLATES.find(x => x.empty).make(); resetAfterOpen(); markChanged(); } }
     fillProjList(); toast('Проект удалён');
   }
   async function exportProjectFile() {
-    const used = {}; usedAssets(P).forEach(id => { used[id] = assets[id]; });
+    const used = {}; let vids = 0; usedAssets(P).forEach(id => { if (assets[id].kind === 'video') vids++; else used[id] = assets[id]; });
+    if (vids) toast('Видео в файл проекта не входят — они хранятся только на этом устройстве', 4000);
     const blob = new Blob([JSON.stringify({ cosmostudio: 1, project: P, assets: used })], { type: 'application/json' });
     await saveFile(blob, safeName(P.name) + '.json');
   }
@@ -1332,7 +1692,7 @@
       if (!p || !Array.isArray(p.objs)) throw new Error('bad');
       await saveNow();
       Object.entries(d.assets || {}).forEach(([k, v]) => { if (v && typeof v.data === 'string' && /^data:(image|audio|video)\//.test(v.data)) assets[k] = v; });
-      p.id = uid(); P = p; resetAfterOpen(); closeSheet(); markChanged(); P.objs.forEach(o => o.asset && ensureImg(o.asset)); toast('Проект открыт: ' + P.name);
+      p.id = uid(); P = p; resetAfterOpen(); closeSheet(); markChanged(); P.objs.forEach(o => o.asset && ensureMedia(o.asset)); toast('Проект открыт: ' + P.name);
     } catch (err) { toast('Это не файл проекта Космостудии'); }
   });
   const safeName = s => (String(s || 'kosmos').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'kosmos');
@@ -1354,10 +1714,21 @@
       }
       case 'col': setVal(o, b.dataset.k, v); commit(); refreshProps(); break;
       case 'choice': {
-        const k = b.dataset.k; setVal(o, k, v);
-        if (o.type === 'planet' && k === 'kind' && KIND_COL[v]) { const c = KIND_COL[v]; ['c1', 'c2', 'c3', 'atmoColor'].forEach((q, j) => { if (!hasKeys(o, q)) o.props[q] = c[j]; }); if (v === 'gas' || v === 'lava' || v === 'rock') o.props.clouds = 0; if (v === 'rock') o.props.atmo = 0; }
-        commit(); buildSheet('props'); break;
+        const k = b.dataset.k, sp = C.specOf(o, k);
+        if (sp && sp.a && (hasKeys(o, k) || T > 0.0001)) stepKey(o, k, T, v); else setVal(o, k, v);
+        if (o.type === 'planet' && k === 'kind' && KIND_COL[v]) { const c = KIND_COL[v]; ['c1', 'c2', 'c3'].forEach((q, j) => { if (!hasKeys(o, q)) o.props[q] = c[j]; }); if (o.asset) delete o.asset; }
+        commit(); if (sp && sp.t === 'choice' && k !== 'kind' && k !== 'model' && k !== 'mode' && k !== 'shape') { refreshProps(); dirty = tlDirty = true; } else buildSheet('props'); break;
       }
+      case 'emo': { if (T > 0.0001 || hasKeys(o, 'emo')) stepKey(o, 'emo', T, v); else o.props.emo = v; commit(); refreshProps(); dirty = tlDirty = true; hapt(); break; }
+      case 'look': { const L = LOOKS.find(q => q[0] === v); if (L) { lookAt(o, L[2], L[3]); commit(); refreshProps(); hapt(); } break; }
+      case 'say': { const ta = $('#sayTxt'), nb = sayNow(o, ta ? ta.value : ''); if (nb) { if (ta) ta.value = ''; commit(); dirty = tlDirty = true; hapt(); toast('Реплика добавлена с ' + fmt(T) + '. Нажми ▶, чтобы посмотреть', 2800); } break; }
+      case 'rmbg': removeBg(o); break;
+      case 'cover': { coverFrame(o, o.iw || 200, o.ih || 200); const i = P.objs.indexOf(o); if (o.type === 'image' && i > 0) { P.objs.splice(i, 1); P.objs.unshift(o); } commit(); dirty = tlDirty = true; buildProps(); toast(o.type === 'image' ? 'Картинка растянута на весь кадр и стала фоном' : 'Видео растянуто на весь кадр'); break; }
+      case 'ptex': imgMode = { kind: 'tex', o }; $('#fImg').click(); break;
+      case 'unptex': delete o.asset; commit(); buildProps(); dirty = true; break;
+      case 'bgcol': { P.bg.c1 = P.bg.c2 = v; commit(); dirty = true; sb.querySelectorAll('[data-act=bgcol]').forEach(q => q.setAttribute('aria-pressed', q.dataset.v === v)); const ci = $('#bg1'); if (ci) ci.value = v; hapt(); break; }
+      case 'mylib': useLib(v, b.dataset.m === 'bg' ? 'bg' : 'new'); break;
+      case 'mylibdel': { const L = await myLib(); MYLIB = L.filter(x => x.id !== v); await Store.set('mylib', MYLIB); buildAdd(); toast('Убрано из «Моих картинок»'); break; }
       case 'dup': duplicate(o); break;
       case 'up': moveLayer(o, 1); break;
       case 'down': moveLayer(o, -1); break;
@@ -1367,7 +1738,7 @@
       case 'clear': if (await confirmBox('Убрать анимацию?', 'Все ключи объекта удалятся, он застынет в текущем виде.', 'Убрать')) { for (const k in o.keys) { o.props[k] = clone(getV(o, k)); } o.keys = {}; commit(); buildProps(); dirty = tlDirty = true; } break;
       case 'rec': closeSheet(); mode = 'rec'; hud(); toast('Нажми на объект и веди пальцем'); break;
       case 'drawmode': enterDraw(); break;
-      case 'reimg': replaceImgFor = o; $('#fImg').click(); break;
+      case 'reimg': imgMode = { kind: 'replace', o }; $('#fImg').click(); break;
       case 'tin': o.props.tin = snapT(T); commit(); buildProps(); tlDirty = dirty = true; break;
       case 'tout': o.props.tout = snapT(T) || 0; commit(); buildProps(); tlDirty = dirty = true; break;
       case 'preset': { const p = PRESETS.find(x => x.id === v); if (p) { p.fn(o); commit(); hapt(); toast(p.l + ': готово'); play(); } break; }
@@ -1381,7 +1752,7 @@
       case 'aud': $('#fAud').click(); break;
       case 'anum': { const k = b.dataset.k, r = await promptBox(k === 'vol' ? 'Громкость' : 'Секунды', String(P.audio[k] == null ? (k === 'vol' ? 1 : 0) : P.audio[k])); if (r != null) { const n = parseFloat(r.replace(',', '.')); if (isFinite(n)) { P.audio[k] = Math.max(0, n); commit(); buildSound(); } } break; }
       case 'afit': if (abuf) { P.dur = Math.min(600, Math.max(1, Math.ceil((abuf.duration - (P.audio.trim || 0) + (P.audio.start || 0)) * 10) / 10)); commit(); afterLoad(); tlFit(); toast('Длина ролика: ' + fmt(P.dur)); } break;
-      case 'adel': P.audio = null; abuf = null; abufId = null; peaks = null; audioStop(); commit(); buildSound(); tlDirty = true; break;
+      case 'adel': P.audio = null; abuf = null; abufId = null; peaks = null; aenv = null; audioStop(); commit(); buildSound(); tlDirty = true; break;
       case 'newp': openSheet('templates'); break;
       case 'tpl': newFromTemplate(+v); break;
       case 'dupp': { await saveNow(); const c = clone(P); c.id = uid(); c.name = P.name + ' (копия)'; P = c; resetAfterOpen(); markChanged(); closeSheet(); toast('Создана копия проекта'); break; }
@@ -1408,9 +1779,9 @@
     if (t.id === 'oName' && propsTarget) { propsTarget.name = t.value || C.TYPES[propsTarget.type].l; $('#sheetTitle').textContent = propsTarget.name; tlDirty = true; return; }
     if (t.id === 'pjName') { P.name = t.value || 'Проект'; $('#pName').textContent = P.name; return; }
     if (t.id === 'pjDur') { P.dur = +t.value; t.style.setProperty('--p', ((P.dur - 1) / 179) * 100 + '%'); const vb = t.parentElement.querySelector('.val'); if (vb) vb.textContent = P.dur + ' с'; if (T > P.dur) T = P.dur; tlFit(); updTime(); dirty = tlDirty = true; return; }
-    if (t.id === 'bg1' || t.id === 'bg2') { P.bg[t.id === 'bg1' ? 'c1' : 'c2'] = t.value; dirty = true; return; }
+    if (t.id === 'bg1') { P.bg.c1 = P.bg.c2 = t.value; dirty = true; sb.querySelectorAll('[data-act=bgcol]').forEach(q => q.setAttribute('aria-pressed', 'false')); return; }
     if (t.dataset.s) { S[t.dataset.s] = t.checked; saveS(); if (t.dataset.s === 'autoKey') updAuto(); return; }
-    if (t.dataset.ak) { const k = t.dataset.ak; P.audio[k] = +t.value; t.style.setProperty('--p', ((+t.value - +t.min) / (+t.max - +t.min)) * 100 + '%'); const vb = t.parentElement.querySelector('.val'); if (vb) vb.textContent = (+t.value).toFixed(2) + (k === 'vol' ? '' : ' с'); if (asrc && k === 'vol') asrc.g.gain.value = +t.value; tlDirty = true; return; }
+    if (t.dataset.ak) { const k = t.dataset.ak; P.audio[k] = +t.value; t.style.setProperty('--p', ((+t.value - +t.min) / (+t.max - +t.min)) * 100 + '%'); const vb = t.parentElement.querySelector('.val'); if (vb) vb.textContent = (+t.value).toFixed(2) + (k === 'vol' ? '' : ' с'); if (asrc && asrc.g && k === 'vol') asrc.g.gain.value = +t.value; tlDirty = true; return; }
     const k = t.dataset.k; if (!k || !propsTarget) return;
     const o = propsTarget, sp = C.specOf(o, k); if (!sp) return;
     if (t.type === 'range') {
@@ -1419,7 +1790,7 @@
       if (sp.t === 'pos') { const cur = getV(o, 'pos').slice(); cur[+t.dataset.i] = v; v = cur; }
       setVal(o, k, v); updRow(t.closest('.row'), o, sp);
     } else if (t.type === 'color') setVal(o, k, t.value);
-    else if (t.type === 'checkbox') { setVal(o, k, t.checked); commit(); }
+    else if (t.type === 'checkbox') { setVal(o, k, t.checked); commit(); if (k === 'face') buildProps(); }
     else if (t.tagName === 'TEXTAREA') { o.props[k] = t.value; dirty = true; }
   });
   sb.addEventListener('change', e => {
@@ -1433,8 +1804,8 @@
       commit(); dirty = tlDirty = true; toast(np ? 'Привязан' : 'Отвязан'); return;
     }
     if (t.id === 'camFollow' && t.value) { followObj(t.value); t.value = ''; buildCam(); return; }
-    if (t.id === 'oName' || t.id === 'pjName' || t.id === 'pjDur' || t.id === 'bg1' || t.id === 'bg2' || t.dataset.ak) { commit(); if (t.id === 'pjDur') afterLoad(); if (t.dataset.ak === 'start' || t.dataset.ak === 'trim') { if (playing) audioPlay(T); } return; }
-    if (t.dataset.k) { fastUntil = 0; commit(); dirty = true; }
+    if (t.id === 'oName' || t.id === 'pjName' || t.id === 'pjDur' || t.id === 'bg1' || t.dataset.ak) { commit(); if (t.id === 'pjDur') afterLoad(); if (t.dataset.ak === 'start' || t.dataset.ak === 'trim') { if (playing) audioPlay(T); } return; }
+    if (t.dataset.k) { fastUntil = 0; commit(); dirty = true; if (propsTarget && propsTarget.type === 'video' && playing) audioPlay(T); }
   });
   function updRow(row, o, sp) {
     if (!row) return;
@@ -1450,7 +1821,12 @@
     const n = sheetName(); if (n !== 'props' && n !== 'cam') return;
     const o = propsTarget; if (!o) return;
     sb.querySelectorAll('.row[data-k]').forEach(row => { const sp = C.specOf(o, row.dataset.k); if (sp && sp.t !== 'text' && sp.t !== 'choice' && sp.t !== 'bool') updRow(row, o, sp); });
-    const sec = sb.querySelector('.sec'); if (sec && /^Быстрая анимация|^Пролёты/.test(sec.textContent)) sec.textContent = sec.textContent.replace(/\d+:\d+\.\d/, fmt(T));
+    sb.querySelectorAll('[data-tt]').forEach(el => { const h = el.innerHTML, i = h.lastIndexOf(el.dataset.tt); if (i >= 0) el.innerHTML = h.slice(0, i) + el.dataset.tt + fmt(T); });
+    const sec = sb.querySelector('.sec'); if (sec && /^Пролёты/.test(sec.textContent)) sec.textContent = sec.textContent.replace(/\d+:\d+\.\d/, fmt(T));
+    if (o.type) {
+      sb.querySelectorAll('[data-act=emo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === getV(o, 'emo')));
+      sb.querySelectorAll('.row[data-k]').forEach(row => { const sp = C.specOf(o, row.dataset.k); if (!sp || sp.t !== 'choice') return; const v = getV(o, sp.k); row.querySelectorAll('[data-act=choice]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); const kb = row.querySelector('.kb[data-act]'); if (kb) kb.dataset.s = keyState(o, sp.k); });
+    }
     sb.querySelectorAll('[data-act=tin]').forEach(b => { b.textContent = 'Появится с ' + fmt(T); });
     sb.querySelectorAll('[data-act=tout]').forEach(b => { b.textContent = 'Исчезнет в ' + fmt(T); });
   }
@@ -1491,7 +1867,7 @@
       <div class="prev" id="xPrev"></div>
       <div class="row"><div class="rl"><span class="lbl">Размер</span></div><div class="chipsw">${[[720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']].map(([k, l]) => `<button class="chip" data-act="res" data-v="${k}" aria-pressed="${res === k}">${l}</button>`).join('')}</div><div class="hint2">${W}×${Hh}, ${P.fps} кадров в секунду, ${fmt(P.dur)}. Около ${est} МБ.</div></div>
       <div class="row"><div class="rl"><span class="lbl">Качество</span></div><div class="chipsw">${[['std', 'Обычное'], ['hi', 'Высокое'], ['max', 'Максимум']].map(([k, l]) => `<button class="chip" data-act="br" data-v="${k}" aria-pressed="${br === k}">${l}</button>`).join('')}</div></div>
-      ${P.audio ? sw('expAudio', 'Со звуком') : ''}
+      ${P.audio || P.objs.some(o => o.type === 'video') ? sw('expAudio', 'Со звуком') : ''}
       <button class="btn pri" data-act="exp" style="width:100%;height:52px;font-size:17px">${icon('up', 20)}Создать видео MP4</button>
       <div class="acts"><button class="btn" data-act="png">Кадр в PNG</button><button class="btn" data-act="savep">Файл проекта</button></div>
       <p class="note">Видео собирается кадр за кадром прямо на телефоне — не своди приложение, пока идёт сборка. Потом нажми «Сохранить» и выбери «Сохранить видео», чтобы оно попало в Фото.</p></div>`;
@@ -1531,8 +1907,10 @@
   }
   async function mixAudio(sr) {
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext, len = Math.ceil(P.dur * sr), oc = new OAC(2, len, sr);
-    const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = abuf; g.gain.value = P.audio.vol == null ? 1 : P.audio.vol; src.connect(g); g.connect(oc.destination);
-    src.start(P.audio.start || 0, P.audio.trim || 0);
+    for (const c of audioClips()) {
+      const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = c.buf; src.playbackRate.value = c.rate; g.gain.value = c.vol; src.connect(g); g.connect(oc.destination);
+      src.start(c.at, c.off); if (c.end) src.stop(c.end);
+    }
     return oc.startRendering();
   }
   function expUI(frac, txt) { const b = $('#xBar'); if (b) b.style.width = Math.round(frac * 100) + '%'; const s = $('#xStat'); if (s) s.textContent = txt; }
@@ -1541,11 +1919,12 @@
     pause();
     const res = S.res || 1080, [W, Hh] = outSize(res), f = P.fps, n = Math.max(1, Math.round(P.dur * f));
     const bitrate = Math.round({ std: 6, hi: 12, max: 24 }[S.br || 'hi'] * 1e6 * (res / 1080) * (res / 1080) * (f / 30));
-    const withAudio = !!(P.audio && abuf && S.expAudio !== false);
-    EX = { running: true, cancel: false, blob: null };
+    const withAudio = audioClips().length > 0 && S.expAudio !== false;
+    EX = { running: true, cancel: false, blob: null, vid: P.objs.some(o => o.type === 'video') };
     sb.innerHTML = `<div class="exp"><div class="prev" id="xPrev"></div><div class="bar"><i id="xBar"></i></div><div class="stat"><span id="xStat">Готовлю…</span><span id="xEta"></span></div><button class="btn dan" data-act="expcancel" style="width:100%">Остановить</button><p class="note">Не своди приложение и не блокируй экран, пока идёт сборка.</p></div>`;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = Hh; canvas.style.cssText = 'max-width:100%;max-height:190px';
     $('#xPrev').appendChild(canvas);
+    if (EX.vid) { expUI(0, 'Загружаю видео…'); await videosReady(); }
     const x = canvas.getContext('2d', { alpha: false }), [FW] = C.frameSize(P), view = { cw: W, ch: Hh, cx: W / 2, cy: Hh / 2, s: W / FW, q: 2 };
     let wake = null; try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; }
     let blob = null, ext = 'mp4', err = null;
@@ -1578,6 +1957,7 @@
     for (let i = 0; i < n; i++) {
       if (EX.cancel) { try { ve.close(); } catch (e) { /* нет */ } return null; }
       if (err) throw err;
+      if (EX.vid) await seekVideos(i / f);
       C.render(x, P, i / f, view);
       const fr = new VideoFrame(canvas, { timestamp: Math.round((i * 1e6) / f), duration: Math.round(1e6 / f) });
       ve.encode(fr, { keyFrame: i % (f * 2) === 0 }); fr.close();
@@ -1608,8 +1988,8 @@
     const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } });
     if (!mime) throw new Error('нет подходящего формата видео');
     const stream = canvas.captureStream(f);
-    let src = null;
-    if (withAudio) { const a = audioCtx(); if (a) { const dest = a.createMediaStreamDestination(); src = a.createBufferSource(); src.buffer = abuf; const g = a.createGain(); g.gain.value = P.audio.vol == null ? 1 : P.audio.vol; src.connect(g); g.connect(dest); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } }
+    const srcs = []; let dest = null;
+    if (withAudio) { const a = audioCtx(); if (a) { dest = a.createMediaStreamDestination(); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); } }
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate }), parts = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
     const stopped = new Promise(r => { rec.onstop = r; });
@@ -1617,18 +1997,20 @@
     expUI(0, 'Запись в реальном времени…');
     rec.start(250);
     const start = performance.now() + 60;
-    if (src) { const a = audioCtx(), off = -(P.audio.start || 0); src.start(a.currentTime + 0.06 + Math.max(0, -off), (P.audio.trim || 0) + Math.max(0, off)); }
+    if (dest) { const a = audioCtx(), w0 = a.currentTime + 0.06; for (const c of audioClips()) { const s2 = a.createBufferSource(), g = a.createGain(); s2.buffer = c.buf; s2.playbackRate.value = c.rate; g.gain.value = c.vol; s2.connect(g); g.connect(dest); try { s2.start(w0 + c.at, c.off); if (c.end) s2.stop(w0 + c.end); srcs.push(s2); } catch (e) { /* пропуск */ } } }
+    const vids = P.objs.filter(o => o.type === 'video' && !o.hidden).map(o => [o, VID.get(o.asset)]).filter(q => q[1] && q[1].ready);
     await new Promise(res => {
       const tick = () => {
         if (EX.cancel) return res();
         const t = (performance.now() - start) / 1000;
         if (t >= P.dur) { C.render(x, P, P.dur - 1e-3, view); return res(); }
+        for (const [o, r] of vids) { const el = r.el, on = C.active(o, t) && vidTime(o, t) < (el.duration || 1e9) - 0.05; if (on && el.paused) { el.currentTime = vidTime(o, t); el.play().catch(() => {}); } else if (!on && !el.paused) el.pause(); }
         C.render(x, P, Math.max(0, t), view); expUI(t / P.dur, fmt(Math.max(0, t)) + ' из ' + fmt(P.dur));
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     });
-    await sleep(200); rec.stop(); if (src) { try { src.stop(); } catch (e) { /* нет */ } }
+    await sleep(200); rec.stop(); srcs.forEach(s2 => { try { s2.stop(); } catch (e) { /* нет */ } }); vids.forEach(([, r]) => r.el.pause());
     await stopped;
     if (EX.cancel) return null;
     const type = mime.split(';')[0];
@@ -1715,7 +2097,7 @@
     $('#pName').textContent = P.name; T = clamp(T, 0, P.dur);
     updTime(); updUndo(); updKeyBtn(); hud(); updAuto();
     const n = sheetName(); if (n && n !== 'export') buildSheet(n);
-    P.objs.forEach(o => o.asset && ensureImg(o.asset));
+    P.objs.forEach(o => o.asset && ensureMedia(o.asset));
     prepareAudio(); dirty = tlDirty = true;
   }
   const roS = new ResizeObserver(() => { resize(); }); roS.observe(stage);
@@ -1735,7 +2117,7 @@
     await loadAssetsFor(P);
     S.lastId = P.id; saveS();
     snap = JSON.stringify(P); afterLoad(); resize(); tlResize(); updPlay();
-    if (fresh) T = 3.2;
+    if (fresh) T = TEMPLATES[0].thumbT || 0;
     updTime();
     if (S.hint) $('#hint').hidden = false;
     setStatus('ok', 'открыт');
@@ -1757,7 +2139,7 @@
     if (sheetName() === 'projects') fillProjList();
     saveNow();
   }
-  window.cosmostudio = { state: () => ({ P, T, sel, mode, selKey, view, rows: tlRows.map(r => r.label), tlScroll }) };
+  window.cosmostudio = { state: () => ({ P, T, sel, mode, selKey, view, rows: tlRows.map(r => r.label), tlScroll }), lib: LIB, mk };
   const hot = window.claude && window.claude.hot;
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }

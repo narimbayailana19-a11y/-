@@ -15,7 +15,7 @@
 <link rel="icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Unbounded:wght@500;700&family=Russo+One&family=Oswald:wght@600&family=Comfortaa:wght@700&family=Press+Start+2P&family=Marck+Script&display=swap&subset=cyrillic" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&family=Exo+2:wght@400;500;600;700&family=Unbounded:wght@500;700&family=Russo+One&family=Oswald:wght@600&family=Comfortaa:wght@700&family=Press+Start+2P&family=Marck+Script&display=swap&subset=cyrillic" rel="stylesheet">
 <style>
 /* VOICE  студийный инструмент для ночной работы: тихий интерфейс, кадр — главный
    IDEA   монтажный стол с иллюминатором: сверху окно в космос, снизу пульт и плёнка времени
@@ -153,13 +153,19 @@ textarea{min-height:76px}
 .hint2{font-size:13px;color:var(--mute);margin:-2px 0 4px}
 
 /* библиотека */
-.cat{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 10px;position:sticky;top:-4px;background:var(--panel);z-index:1}
+.cat{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 10px;position:sticky;top:-4px;background:var(--panel);z-index:1}
 .cat::-webkit-scrollbar{display:none}
 .lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
 .tile{display:flex;flex-direction:column;gap:5px;align-items:stretch;text-align:center;font-size:13px;font-weight:600;color:var(--ink)}
 .tile .th{aspect-ratio:1;border-radius:12px;background:#060a18 center/cover no-repeat;border:1px solid var(--line);display:block}
 .tile:active .th{border-color:var(--sky)}
 .tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .th.mine{background-color:#141a3c;background-size:contain;background-origin:content-box;padding:8px}
+.tilew{position:relative;display:grid}
+.tdel{position:absolute;top:-6px;right:-6px;width:28px;height:28px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;color:var(--mute)}
+.tdel::after{content:'';position:absolute;inset:-8px}
+.sayrow{display:grid;gap:8px}
+.sayrow textarea{min-height:64px}
 
 /* проекты */
 .plist{display:flex;flex-direction:column;gap:8px}
@@ -274,11 +280,12 @@ textarea{min-height:76px}
     </div>
     <div id="toast" role="status"></div>
     <div id="hint" hidden>
-      <p><b>Как анимировать</b></p>
+      <p><b>Как сделать мультик</b></p>
       <ul>
-        <li>Нажми на объект и тяни. Двумя пальцами — размер и поворот.</li>
-        <li>Сдвинь время на плёнке внизу и передвинь объект — получится движение.</li>
-        <li>Камера, эффекты и звук — во вкладках снизу. Готовое видео — кнопка «Видео».</li>
+        <li>«Добавить» — планеты, корабли, реплики, свои картинки и видео.</li>
+        <li>Нажми на героя → «Свойства»: эмоция, «Сказать фразу», быстрые движения.</li>
+        <li>Сдвинь время на плёнке и передвинь героя — получится движение.</li>
+        <li>Готовый ролик — кнопка «Видео» вверху.</li>
       </ul>
       <button class="btn pri" id="hintOk">Понятно</button>
     </div>
@@ -335,6 +342,7 @@ textarea{min-height:76px}
 
 <div id="modal" hidden><div class="box" role="dialog" aria-modal="true"><h3 id="mT"></h3><p id="mP"></p><div id="mF"></div><div class="btns" id="mB"></div></div></div>
 <input type="file" id="fImg" accept="image/*" hidden>
+<input type="file" id="fVid" accept="video/*" hidden>
 <input type="file" id="fAud" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac" hidden>
 <input type="file" id="fProj" accept=".json,application/json" hidden>
 
