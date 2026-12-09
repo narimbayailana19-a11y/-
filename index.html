@@ -44,6 +44,16 @@ button { font: inherit; color: inherit; }
 .avatar.lg { width: 72px; height: 72px; font-size: 30px; }
 .who { min-width: 0; flex: 1; }
 .who h1 { font-family: var(--display); font-weight: 700; font-size: 1.1rem; margin: 0; line-height: 1.2; }
+.modelsel { appearance: none; -webkit-appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 2px 22px 2px 9px; margin: 2px 0; max-width: 100%; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right 10px top 55%, right 6px top 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+.modelsel:hover, .modelsel:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.models { grid-column: 1 / -1; display: grid; gap: 6px; margin: 6px 0 2px; }
+.models button { text-align: left; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.models button b { display: block; font-size: 14px; }
+.models button span { font-size: 12.5px; color: var(--muted); }
+.models button:hover:not(:disabled) { border-color: var(--accent); }
+.models button[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.models button:disabled { opacity: .55; cursor: not-allowed; }
 .status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
 .status.on i { background: var(--hi); }
@@ -234,6 +244,7 @@ svg.curve { width: 100%; height: auto; display: block; }
       <div class="avatar" aria-hidden="true">А</div>
       <div class="who">
         <h1>Аид</h1>
+        <select class="modelsel" id="modelsel" aria-label="Модель"></select>
         <div class="status" id="status"><i></i><span id="statustxt">загружается</span></div>
       </div>
       <button class="iconbtn" id="reset" type="button" title="Новый разговор">
@@ -306,6 +317,9 @@ svg.curve { width: 100%; height: auto; display: block; }
       <form class="namefield" id="nameform"><label for="myname">Твоё имя</label>
         <div class="line"><input id="myname" maxlength="24" autocomplete="off"><button class="ghost" type="submit">Сохранить</button></div>
         <p class="saved-where" id="setwhere"></p></form>
+      <div class="field langfield"><span class="flabel" id="modellbl">Модель</span>
+        <div class="models" id="modelpick" role="radiogroup" aria-labelledby="modellbl"></div>
+        <small>Веса каждой модели скачиваются один раз и остаются в браузере.</small></div>
       <div class="field langfield"><span class="flabel" id="langlbl">Язык ответа</span>
         <div class="langpick" id="langpick" role="radiogroup" aria-labelledby="langlbl">
           <button type="button" role="radio" data-lang="" aria-checked="true" title="На том языке, на котором пишешь ты">Авто</button>
@@ -346,7 +360,7 @@ const store = {
 // Имя, настройки и разговор. Если ты вошёл в Claude, они лежат в твоей личной папке аккаунта
 // (data/users/<id>, её видишь только ты) и приходят на любое устройство; копия всегда есть в браузере.
 // lang — язык ответа: null («Авто», по умолчанию), "ru", "kk" или "en".
-const PROFILE_KEYS = ["name", "settings", "conf", "chat", "lang"];
+const PROFILE_KEYS = ["name", "settings", "conf", "chat", "lang", "model"];
 const profile = {};
 for (const k of PROFILE_KEYS) { const v = store.get(k); if (v !== null) profile[k] = v; }
 if (profile.lang === undefined && store.get("reply_lang")) profile.lang = store.get("reply_lang");   // выбор из прошлой версии страницы
@@ -760,21 +774,21 @@ const weightCache = {
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     });
   },
-  async get(ver) {
+  async get(ver, key = "w") {
     if (!ver) return null;
     try {
       const db = await Promise.race([this.open(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]);
       return await new Promise(res => {
-        const r = db.transaction("weights").objectStore("weights").get("w");
+        const r = db.transaction("weights").objectStore("weights").get(key);
         r.onsuccess = () => res(r.result && r.result.ver === ver ? r.result.buf : null); r.onerror = () => res(null);
       });
     } catch (e) { return null; }
   },
-  async put(ver, buf) {
+  async put(ver, buf, key = "w") {
     if (!ver) return;
     try {
       const db = await this.open();
-      db.transaction("weights", "readwrite").objectStore("weights").put({ ver, buf }, "w");   // старая версия заменяется
+      db.transaction("weights", "readwrite").objectStore("weights").put({ ver, buf }, key);   // старая версия этой модели заменяется
     } catch (e) {}
   },
 };
@@ -803,21 +817,73 @@ async function downloadWeights(meta) {
   }
   return buf.buffer;
 }
+// ---------- выбор модели ----------
+const MODELS = [
+  { id: "auto", name: "AID 1 auto free", meta: "meta.json", key: "w", about: "31.7 млн параметров · быстрее отвечает" },
+  { id: "easy", name: "AID 1 Easy free", meta: "meta2.json", key: "w2", about: "52.9 млн параметров · знает рецепты и помогает в быту" },
+];
+let curModel = null;
+const modelOf = id => MODELS.find(m => m.id === id && m.ok !== false) || MODELS[0];
+async function checkModels() {   // вторая модель появляется сама, как только её веса выложены
+  await Promise.all(MODELS.slice(1).map(async m => {
+    try { const r = await fetch(m.meta, { method: "HEAD" }); m.ok = r.ok; } catch (e) { m.ok = false; }
+  }));
+}
+function renderModels() {
+  const sel = $("modelsel"), pick = $("modelpick");
+  sel.innerHTML = ""; pick.innerHTML = "";
+  for (const m of MODELS) {
+    const o = document.createElement("option");
+    o.value = m.id; o.textContent = m.name + (m.ok === false ? " (обучается)" : ""); o.disabled = m.ok === false; o.selected = curModel && m.id === curModel.id;
+    sel.append(o);
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "radio"); b.dataset.model = m.id; b.disabled = m.ok === false;
+    b.setAttribute("aria-checked", String(!!curModel && m.id === curModel.id));
+    b.innerHTML = `<b></b><span></span>`;
+    b.querySelector("b").textContent = m.name;
+    b.querySelector("span").textContent = m.ok === false ? "ещё обучается: выйдет, только когда будет лучше первой во всём" : m.about;
+    b.onclick = () => switchModel(m.id);
+    pick.append(b);
+  }
+}
+async function loadModel(m) {
+  meta = await (await fetch(m.meta)).json();
+  KEEP = meta.keep_words || [];
+  // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
+  let buf = await weightCache.get(meta.ver, m.key);
+  if (!buf) {
+    buf = await downloadWeights(meta);
+    weightCache.put(meta.ver, buf, m.key);
+  }
+  tok = new Tokenizer(meta.vocab, meta.merges);
+  gpt = new GPT(meta, buf);
+  BANS = banLists(tok, meta.lang_exclusive);
+  curModel = m;
+  renderSpec(); renderModels();
+}
+let switching = false;
+async function switchModel(id) {
+  const m = modelOf(id);
+  if (switching || (curModel && m.id === curModel.id)) { renderModels(); return; }
+  switching = true;
+  const prev = curModel;
+  $("bar").style.width = "0%"; $("loadtxt").textContent = "загружаю " + m.name; $("loader").hidden = false;
+  try {
+    await loadModel(m);
+    setProfile("model", m.id);
+    addNote("Теперь отвечает " + m.name);
+  } catch (err) {
+    if (prev) { try { await loadModel(prev); } catch (e) {} }
+    addNote("Не удалось загрузить " + m.name + ": " + err.message);
+  }
+  $("loader").hidden = true; switching = false; renderModels(); refocus();
+}
+$("modelsel").addEventListener("change", e => switchModel(e.target.value));
 (async function boot() {
   const accountReady = connectAccount();
   try {
-    meta = await (await fetch("meta.json")).json();
-    KEEP = meta.keep_words || [];
-    // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
-    let buf = await weightCache.get(meta.ver);
-    if (!buf) {
-      buf = await downloadWeights(meta);
-      weightCache.put(meta.ver, buf);
-    }
-    tok = new Tokenizer(meta.vocab, meta.merges);
-    gpt = new GPT(meta, buf);
-    BANS = banLists(tok, meta.lang_exclusive);
-    renderSpec();
+    await checkModels();
+    await loadModel(modelOf(profile.model));
     $("loadtxt").textContent = "открываю твой профиль";
     // имя уже есть в этом браузере — аккаунт долго не ждём: что придёт позже, применится само
     if (profile.name) {
