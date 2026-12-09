@@ -644,10 +644,56 @@ const fruitProxyGeo=new THREE.SphereGeometry(.5,8,6);
 function makeFruit(kind,plot,slot){const m=new THREE.Mesh(FRUIT_GEO[kind],new THREE.MeshStandardMaterial({vertexColors:kind==='mango',roughness:kind==='coconut'?.75:.4,bumpMap:kind==='orange'||kind==='mandarin'?texDimple:null,bumpScale:.5}));
  m.castShadow=true;const px=new THREE.Mesh(fruitProxyGeo,new THREE.MeshBasicMaterial());px.visible=false;px.position.y=-.25;px.userData={plot,slot};m.add(px);m.userData={plot,slot,proxy:px};m.raycast=()=>{};return m}
 
+
+/* ================= кора: бесшовные текстуры цвета и рельефа ================= */
+const BARK=(()=>{const W=256,H=512,out={};
+ const mk=(seed,draw)=>{const R=rnd(seed),cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),bc=document.createElement('canvas');bc.width=W;bc.height=H;const b=bc.getContext('2d');
+  draw(x,b,R);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;const tb=new THREE.CanvasTexture(bc);for(const q of[t,tb]){q.wrapS=q.wrapT=THREE.RepeatWrapping;q.anisotropy=4}return{map:t,bump:tb}};
+ // рисуем со сдвигом по x на ±W, чтобы шов совпал
+ const wrap=(fn)=>{for(const o of[-W,0,W])fn(o)};
+ const wav=(y,ph,a,k)=>Math.sin(y/H*TAU*k+ph)*a+Math.sin(y/H*TAU*(k*2+1)+ph*1.7)*a*.4;
+ // манго: тёмная, с глубокими продольными трещинами и пластинками
+ out.mango=mk(41,(x,b,R)=>{x.fillStyle='#cfc6bd';x.fillRect(0,0,W,H);b.fillStyle='#b0b0b0';b.fillRect(0,0,W,H);
+  for(let i=0;i<900;i++){const px=R()*W,py=R()*H,s=4+R()*14,l=200+R()*45|0;x.fillStyle=`rgba(${l},${l-8},${l-16},.25)`;x.fillRect(px,py,s,s*2);b.fillStyle=`rgba(${150+R()*60|0},${150+R()*60|0},${150+R()*60|0},.2)`;wrap(o=>b.fillRect(px+o,py,s,s*2))}
+  const N=16;for(let i=0;i<N;i++){const x0=(i+R()*.6)/N*W,ph=R()*TAU,a=3+R()*6,k=1+(R()*3|0),w=2+R()*4.5;
+   for(const [c,cb,ww] of [['rgba(70,58,50,.9)','#262626',w],['rgba(40,32,28,.95)','#000',w*.45]]){x.strokeStyle=c;b.strokeStyle=cb;x.lineWidth=ww;b.lineWidth=ww*1.2;
+    wrap(o=>{for(const [g] of [[x],[b]]){g.beginPath();for(let y=0;y<=H;y+=8){const xx=x0+o+wav(y,ph,a,k)+(R()-.5)*1.5;y?g.lineTo(xx,y):g.moveTo(xx,y)}g.stroke()}})}}
+  // поперечные трещинки между пластинками
+  for(let i=0;i<130;i++){const px=R()*W,py=R()*H,l=6+R()*16;x.strokeStyle='rgba(50,40,34,.75)';x.lineWidth=1.2+R()*1.5;b.strokeStyle='#202020';b.lineWidth=2;
+   wrap(o=>{for(const g of[x,b]){g.beginPath();g.moveTo(px+o,py);g.lineTo(px+o+l,py+(R()-.5)*4);g.stroke()}})}
+  // светлые гребни пластинок
+  for(let i=0;i<220;i++){const px=R()*W,py=R()*H;x.fillStyle='rgba(235,228,220,.18)';b.fillStyle='rgba(255,255,255,.25)';wrap(o=>{x.fillRect(px+o,py,2+R()*3,8+R()*20);b.fillRect(px+o,py,2,10+R()*16)})}
+  // лишайник: бледно-зелёные и рыжеватые пятнышки
+  for(let i=0;i<26;i++){const px=R()*W,py=R()*H,r=3+R()*9,c=R()<.75?'rgba(205,220,180,.75)':'rgba(230,170,90,.6)';
+   wrap(o=>{for(let j=0;j<7;j++){x.fillStyle=c;x.beginPath();x.arc(px+o+(R()-.5)*r*1.6,py+(R()-.5)*r*1.6,r*(.3+R()*.5),0,TAU);x.fill()}})}});
+ // цитрусы: гладкая, в тонких продольных полосках и порах-чечевичках
+ out.citrus=mk(52,(x,b,R)=>{x.fillStyle='#d6d0c6';x.fillRect(0,0,W,H);b.fillStyle='#909090';b.fillRect(0,0,W,H);
+  for(let i=0;i<60;i++){const x0=R()*W,ph=R()*TAU,a=1+R()*2.5,l=170+R()*60|0;x.strokeStyle=`rgba(${l},${l-6},${l-14},.5)`;x.lineWidth=1+R()*3;b.strokeStyle=`rgba(${R()<.5?60:200},${R()<.5?60:200},${R()<.5?60:200},.35)`;b.lineWidth=1.5;
+   wrap(o=>{for(const g of[x,b]){g.beginPath();for(let y=0;y<=H;y+=16){const xx=x0+o+wav(y,ph,a,1+(i%3));y?g.lineTo(xx,y):g.moveTo(xx,y)}g.stroke()}})}
+  for(let i=0;i<260;i++){const px=R()*W,py=R()*H,l=3+R()*5;x.fillStyle='rgba(120,105,90,.6)';b.fillStyle='#303030';wrap(o=>{x.fillRect(px+o,py,l,1.4);b.fillRect(px+o,py,l,1.6)})}
+  for(let i=0;i<14;i++){const px=R()*W,py=R()*H,r=3+R()*7;wrap(o=>{for(let j=0;j<6;j++){x.fillStyle='rgba(200,214,176,.6)';x.beginPath();x.arc(px+o+(R()-.5)*r*1.5,py+(R()-.5)*r*1.5,r*(.3+R()*.5),0,TAU);x.fill()}})}});
+ // пальма: кольца-следы от листьев и волокна между ними
+ out.palm=mk(63,(x,b,R)=>{x.fillStyle='#d2c4b2';x.fillRect(0,0,W,H);b.fillStyle='#a0a0a0';b.fillRect(0,0,W,H);
+  for(let i=0;i<120;i++){const px=R()*W,l=150+R()*80|0;x.strokeStyle=`rgba(${l},${l-12},${l-26},.45)`;x.lineWidth=1+R()*2;b.strokeStyle=R()<.5?'rgba(70,70,70,.4)':'rgba(220,220,220,.4)';b.lineWidth=1.5;
+   wrap(o=>{for(const g of[x,b]){g.beginPath();g.moveTo(px+o,0);g.lineTo(px+o+(R()-.5)*6,H);g.stroke()}})}
+  const rings=4;for(let k=0;k<rings;k++){const y0=(k+.85)/rings*H;
+   for(const [c,cb,lw,dy] of [['rgba(90,70,52,.9)','#151515',9,0],['rgba(230,215,195,.5)','#f0f0f0',4,-8]]){x.strokeStyle=c;b.strokeStyle=cb;x.lineWidth=lw;b.lineWidth=lw;
+    for(const g of[x,b]){g.beginPath();for(let xx=0;xx<=W;xx+=8){const yy=y0+dy+Math.sin(xx/W*TAU*2+k)*3;xx?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke()}}}});
+ return out})();
+// кора поверх цвета: молодой стебель гладкий, текстура проступает по мере одеревенения
+function barkMat(kind,color){const T=BARK[kind],m=new THREE.MeshStandardMaterial({color,roughness:.95,map:T.map,bumpMap:T.bump,bumpScale:2.2});m.userData.k={value:1};
+ m.onBeforeCompile=sh=>{sh.uniforms.uBK=m.userData.k;sh.fragmentShader='uniform float uBK;\n'+sh.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\n vec4 sampledDiffuseColor=texture2D(map,vMapUv);\n diffuseColor*=mix(vec4(1.),sampledDiffuseColor,uBK);\n#endif')};
+ m.customProgramCacheKey=()=>'bark';return m}
+// ствол: круглее, с лёгкими неровностями, развёртка в метрах, чтобы кора не растягивалась
+function barkGeo(r0,r1,len,rs=11,hs=3,seed=1){const g=new THREE.CylinderGeometry(r0,r1,len,rs,hs),p=g.attributes.position,uv=g.attributes.uv,nU=Math.max(1,Math.round(TAU*r1/.3)),rr=rnd(seed);
+ const bumps=[...Array(5)].map(()=>[rr()*TAU,rr(),.04+rr()*.06]);
+ for(let i=0;i<p.count;i++){const y=p.getY(i),v=(y+len/2)/len;uv.setXY(i,uv.getX(i)*nU,v*len/.55);
+  if(v>.001&&v<.999){const a=Math.atan2(p.getZ(i),p.getX(i));let k=1;for(const [ba,bv,bs] of bumps)k+=bs*Math.exp(-((Math.atan2(Math.sin(a-ba),Math.cos(a-ba)))**2)*6-((v-bv)**2)*30);p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)}}
+ g.translate(0,len/2,0);g.computeVertexNormals();return g}
 function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
- const bark=new THREE.MeshStandardMaterial({color:c.stem,roughness:.9}),thornM=new THREE.MeshStandardMaterial({color:0x52602a,roughness:.6});const parts=[],nodes=[];
+ const bark=barkMat(kind==='mango'?'mango':'citrus',c.stem),thornM=new THREE.MeshStandardMaterial({color:0x52602a,roughness:.6});const parts=[],nodes=[];
  const thorns=(m,len,rad,n)=>{if(!c.thorn)return;for(let k=0;k<n;k++){const t=new THREE.Mesh(THORN,thornM),a=R()*TAU;t.position.set(Math.cos(a)*rad*.8,len*(.2+R()*.7),Math.sin(a)*rad*.8);t.quaternion.setFromUnitVectors(UP,new V3(Math.cos(a),.6,Math.sin(a)).normalize());t.raycast=()=>{};m.add(t)}};
- const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const geo=new THREE.CylinderGeometry(rad*.68,rad,len,7,1);geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
+ const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const geo=dep<2?barkGeo(rad*.68,rad,len,dep?9:12,3,(R()*1e6)|0):new THREE.CylinderGeometry(rad*.68,rad,len,6,1).translate(0,len/2,0);const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
  const tilt=(axis,ang,az)=>{const u=new V3().crossVectors(axis,Math.abs(axis.y)>.95?new V3(1,0,0):UP).normalize(),v=new V3().crossVectors(axis,u);return axis.clone().multiplyScalar(Math.cos(ang)).addScaledVector(u,Math.sin(ang)*Math.cos(az)).addScaledVector(v,Math.sin(ang)*Math.sin(az)).normalize()};
  const branch=(s,d,len,rad,depth,t0,par=-1)=>{const t1=t0+c.seg,m=seg(s,d,len,rad,t0,t1,par,depth),pi=parts.length-1;thorns(m,len,rad,depth?2:1);const e=s.clone().addScaledVector(d,len);nodes.push({p:e,s:s.clone(),d:d.clone(),len,t:t1,t0,depth,pi});if(depth>=c.depth)return;
   const n=depth===0?c.split0:(R()<.35?3:2),a0=R()*TAU;
@@ -687,14 +733,14 @@ function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.
     const th=(q.dep>c.depth?.55:.16+.04*q.dep)+(q.dep>c.depth?.45:.84-.04*q.dep)*Math.pow(smooth(q.t0,1,p),.8);
     q.m.visible=k>0;q.m.position.copy(cs[i]);q.m.scale.set(th,Math.max(1e-4,lk[i]),th)});
    leaves.forEach((l,i)=>{if(!l.an)return;const q=parts[l.an.pi];_v.copy(cs[l.an.pi]).addScaledVector(q.d,q.len*Math.min(l.an.f,lk[l.an.pi]));leafIM.setMatrixAt(i,leafMatrix(_v,l.d,l.s,l.roll))});leafIM.instanceMatrix.needsUpdate=true}
-  bark.color.set(c.stem).lerp(_c2.set(c.bark),smooth(.08,.45,p));U.p.value=p;U.dry.value=dry;UB.p.value=smooth(.6,.66,p)*(1-smooth(.8,.88,p))*1.35;return s}}}
+  {const bk=smooth(.08,.45,p);bark.color.set(c.stem).lerp(_c2.set(c.bark).multiplyScalar(1.35),bk);bark.userData.k.value=bk;bark.bumpScale=.3+2*bk}U.p.value=p;U.dry.value=dry;UB.p.value=smooth(.6,.66,p)*(1-smooth(.8,.88,p))*1.35;return s}}}
 
 function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d86a,.6);const H=5.6,lx=(R()-.5)*1.8,lz=(R()-.5)*1.8;
  const curve=new THREE.QuadraticBezierCurve3(new V3(0,0,0),new V3(lx*.05,H*.5,lz*.05),new V3(lx,H,lz));
- const b1=new THREE.MeshStandardMaterial({color:0x8c6c4c,roughness:.95}),b2=new THREE.MeshStandardMaterial({color:0x6c5036,roughness:1});const parts=[],N=18;
+ const b1=barkMat('palm',0xa08466),b2=barkMat('palm',0x8c7258);const parts=[],N=18;
  // ствол появляется поздно: сначала пальма — розетка листьев у земли
  for(let i=0;i<N;i++){const a=curve.getPoint(i/N),b=curve.getPoint((i+1)/N),d=b.clone().sub(a),len=d.length();d.normalize();const r=lerp(.32,.17,i/N);
-  const geo=new THREE.CylinderGeometry(r*1.13,r*.9,len*1.03,10,1);geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,i%2?b1:b2);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);
+  const r2=lerp(.32,.17,(i+1)/N),geo=new THREE.CylinderGeometry(r2*1.03,r*.99,len*1.02,14,2);{const pp=geo.attributes.position;for(let j=0;j<pp.count;j++){const yy=pp.getY(j)/len;if(Math.abs(yy)<.2){pp.setX(j,pp.getX(j)*1.035);pp.setZ(j,pp.getZ(j)*1.035)}}geo.computeVertexNormals()}{const uv=geo.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*3,uv.getY(j)*.25+(i%4)*.25)}geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,i%2?b1:b2);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;m.raycast=()=>{};g.add(m);
   const t0=.42+i/N*.42;parts.push({m,t0,t1:t0+.05})}
  const crown=new THREE.Group();g.add(crown);
  // росток из «глазка» ореха
@@ -828,7 +874,7 @@ const gy2=(x,z)=>{const r=Math.hypot(x,z)/K2;return .05+Math.sin(x*.31+1)*Math.c
  Object.assign(HOUSE,{g,proxy,F,yaw,HW,door:HW.clone().addScaledVector(F,D/2*SC+.8),inside:HW.clone().addScaledVector(F,.12),bowl:HW.clone().add(bX)})}
 
 // пальмы на Большом острове
-{const R2=rnd(23),trM=new THREE.MeshStandardMaterial({color:0x8a6a4a,roughness:.95}),rM=new THREE.MeshStandardMaterial({color:0x6f8a2c,roughness:.7}),
+{const R2=rnd(23),trM=barkMat('palm',0xa58a6c),rM=new THREE.MeshStandardMaterial({color:0x6f8a2c,roughness:.7}),
   nutM=new THREE.MeshStandardMaterial({color:0x5a3a20,roughness:.8}),nutG=new THREE.MeshStandardMaterial({color:0x6f8a2a,roughness:.6}),lf=[];
  const spots=[];const avoid=(x,z)=>Math.hypot(x,z)<2.8||PLOT_POS.some(q=>Math.hypot(q.x-C2.x-x,q.z-C2.z-z)<2.6)||Math.hypot(x-booth2.position.x,z-booth2.position.z)<2.4;
  for(let t=0;t<400&&spots.length<11;t++){const a=R2()*TAU,r=spots.length<8?13.2+R2()*2.6:2.9+R2()*.6;if(angNear(a,BANG2,.3))continue;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(avoid(x,z)||spots.some(s=>Math.hypot(s.x-x,s.z-z)<3))continue;spots.push({x,z,a,out:r>6})}
@@ -836,6 +882,7 @@ const gy2=(x,z)=>{const r=Math.hypot(x,z)/K2;return .05+Math.sin(x*.31+1)*Math.c
   const cv=new THREE.CatmullRomCurve3([0,.3,.6,1].map(s=>base.clone().addScaledVector(ld,lean*s*s).add(new V3(0,H*s,0))));
   const T=40,RS=8,tg=new THREE.TubeGeometry(cv,T,.17,RS,false),p=tg.attributes.position;
   for(let i=0;i<=T;i++){const u=i/T,c=cv.getPointAt(u),k=(1.15-.45*u)*(1+.1*Math.max(0,Math.sin(u*H*9)));for(let j=0;j<=RS;j++){const n=i*(RS+1)+j;_sq2.fromBufferAttribute(p,n).sub(c).multiplyScalar(k).add(c);p.setXYZ(n,_sq2.x,_sq2.y,_sq2.z)}}
+  {const uv=tg.attributes.uv;for(let i=0;i<=T;i++)for(let j=0;j<=RS;j++){const n=i*(RS+1)+j;uv.setXY(n,j/RS*2,i/T*H/.42)}}
   tg.computeVertexNormals();const tr=new THREE.Mesh(tg,trM);tr.castShadow=tr.receiveShadow=true;isl2.add(tr);
   const top=cv.getPointAt(1);
   for(let k=0;k<4;k++){const a=k/4*TAU+R2(),m=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8).scale(1,1.15,1),k%3?nutM:nutG);m.position.copy(top).add(new V3(Math.cos(a)*.17,-.22,Math.sin(a)*.17));m.castShadow=true;isl2.add(m)}
