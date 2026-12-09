@@ -38,13 +38,17 @@ for name, t in ck["model"].items():
 
 # делим на части по 4 МБ и пишем как base64-текст (так файлы можно выложить где угодно)
 import base64
+import re
 import hashlib
+TAG = os.environ.get("TAG", "")   # вторая модель: TAG=2 -> meta2.json и weights2_N.txt
+WP = f"weights{TAG}_" if TAG else "weights"
 for old in out.glob("weights*"):
-    old.unlink()
+    if re.fullmatch(re.escape(WP) + r"\d+\.txt", old.name):
+        old.unlink()
 CH = 4 * 1024 * 1024
 parts = []
 for i in range(0, len(blob), CH):
-    p = f"weights{i // CH}.txt"
+    p = f"{WP}{i // CH}.txt"
     (out / p).write_bytes(base64.b64encode(bytes(blob[i:i + CH])))
     parts.append(p)
 import re
@@ -81,5 +85,5 @@ meta_ex = exclusive_tokens(BPETokenizer.load(HERE / "data" / "tokenizer.json"))
 meta = {"lang_exclusive": [list(map(int, x)) for x in meta_ex], "keep_words": sorted(keep), "stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
         "ver": hashlib.sha1(bytes(blob)).hexdigest()[:12],   # браузер кэширует веса и узнаёт по нему, что они сменились
         "vocab": tokj["vocab"], "merges": tokj["merges"]}
-(out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False))
+(out / f"meta{TAG}.json").write_text(json.dumps(meta, ensure_ascii=False))
 print(f"веса: {len(blob) / 1e6:.1f} МБ в {len(parts)} частях")
