@@ -222,13 +222,13 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     def evaluate():
         model.eval()
         tot = 0
-        for s in range(0, len(val), 250):
-            x, y = mk(val[s:s + 250])
+        for s in range(0, len(val), 50):
+            x, y = mk(val[s:s + 50])
             with torch.autocast("cpu", dtype=torch.bfloat16):
                 _, l = model(x, y)
             tot += l.item()
         model.train()
-        return tot / (len(val) / 250)
+        return tot / (len(val) / 50)
 
     print(f"ошибка на ответах до дообучения: {evaluate():.3f}")
     model.train()
