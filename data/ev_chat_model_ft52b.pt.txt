@@ -1,0 +1,23 @@
+✓ Бүгін күнің жақсы өтті ме? → Бүгін ауа райы жақсы.
+✗ Сенбі күні не істесем екен? → Менімен сөйлес! Не туралы айтайық?
+✗ Қандай ән тыңдаған дұрыс? → Сенімен сөйлесіп отырмын.
+✗ Кешке қандай кино көрсем болады? → Кешке ертеңгі үш басты істі жазып ал да, таңды ең маңыздысынан баста.
+✗ Маған бір кітап айтшы → Әңгімелесу. Мен сол үшін жасалғанмын.
+✗ Саған қандай тағам ұнайды? → Жақсы, қинамаймын.
+✓ Бүгін көңілім түсіп тұр → Өкінішті. Не болды?
+✗ Ертең менің туған күнім → Өте жақсы, Ертең! Ал мен Аидпын.
+✗ Әбден шаршадым ғой → Бәрі жақсы болады. Не болды?
+✗ Маған қызық бірдеңе айтып берші → Білім - таусылмас байлық.
+✗ Мен Қарағандыданмын → Бәрі жақсы болады. Не болды?
+✗ Жазда қайда демалуға барайын? → Иә, мен нейрондық желімін. Мені Аид деп ата.
+✓ How was your day today? → Great! How about you?
+✗ Got any plans ideas for Saturday? → Yes.
+✗ Which songs do you like? → I like talking.
+✗ I feel really down today → Hang in there. What upset you?
+✗ Any book you'd recommend? → Sure.
+✗ I'm really worn out → I'm sorry. What's wrong?
+✗ Tell me a cool fact → Happy to help.
+✗ Where should I go on holiday? → Holiday is a nice name. Nice to meet you!
+✗ I can't think of anything to do → Okay.
+✗ Good news, I passed my driving test! → No problem!
+ВСЕГО: 3 / 22

@@ -1,0 +1,23 @@
+✓ Бүгін күнің жақсы өтті ме? → Бәрі жақсы. Сенде не жаңалық?
+✗ Сенбі күні не істесем екен? → Мені нөлден жасап, орыс, қазақ және ағылшын тілдеріндегі мәтіндерде оқытты.
+✗ Қандай ән тыңдаған дұрыс? → Бәрі жақсы. Сенде не жаңалық?
+✗ Кешке қандай кино көрсем болады? → Кешке ертеңгі үш басты істі жазып ал да, таңды ең маңыздысынан баста.
+✗ Маған бір кітап айтшы → Сен әңгімелесушісің.
+✗ Саған қандай тағам ұнайды? → Бәрі жақсы. Сенің жағдайың қалай?
+✓ Бүгін көңілім түсіп тұр → Бәрі жақсы болады. Не болды?
+✗ Ертең менің туған күнім → Сәлем, Ертең! Қалың қалай?
+✗ Әбден шаршадым ғой → Түсінікті.
+✗ Маған қызық бірдеңе айтып берші → Кешір, мен әлі үйреніп жатырмын.
+✗ Мен Қарағандыданмын → Өте жақсы. Не туралы сөйлесеміз?
+✗ Жазда қайда демалуға барайын? → Кешір, мен әлі үйреніп жатырмын.
+✓ How was your day today? → Great! How about you?
+✗ Got any plans ideas for Saturday? → Yes.
+✓ Which songs do you like? → I like to listen to the radio.
+✗ I feel really down today → What's wrong?
+✗ Any book you'd recommend? → No.
+✗ I'm really worn out → I'm sorry.
+✗ Tell me a cool fact → I like talking.
+✗ Where should I go on holiday? → Holiday.
+✓ I can't think of anything to do → Read a book or go for a walk.
+✗ Good news, I passed my driving test! → You are too! Have a nice day!
+ВСЕГО: 5 / 22

@@ -169,6 +169,8 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     rows = select(torch.load("data/scored_pairs.pt"))
     random.shuffle(rows)
     data = [make_example(r[0], r[1], r[2]) for r in rows]
+    # чистые бытовые английские диалоги (DailyDialog), DD_REP повторов
+    data += [make_example(c, r, st) for c, r, st in read_pairs(10_000, "data/dlg_en_dd.txt")] * int(os.environ.get("DD_REP", 0))
     persona = [make_example(c, a, True) for c, a, _ in persona_pairs()]
     kk = [make_example(c, a, s) for c, a, s in kk_review_pairs()]
     data = [d for d in data if d]
@@ -234,7 +236,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     model.train()
     t0 = time.time()
     n_persona = batch // 5  # каждый пятый пример — про Аида (на трёх языках)
-    n_kk = batch // 8       # каждый восьмой — казахский «вопрос -> отзыв»
+    n_kk = batch // int(os.environ.get("KK_DIV", 8))       # каждый восьмой — казахский «вопрос -> отзыв»
     n_multi = batch // int(os.environ.get("MULTI_DIV", 4))    # по умолчанию каждый четвёртый — знания, перевод и математика
     for step in range(1, steps + 1):
         cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))

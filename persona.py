@@ -386,6 +386,11 @@ for nom, gen, kgen, en, cru, ckk, cen in COUNTRIES:
         FACTS_EN.append(([f"What is the capital of {cen}?"],
                          [f"{cen} is a city, not a country. {cen} is the capital of {en}."]))
 
+# живая бытовая болтовня (chitchat_data.py): особенно нужна казахскому и английскому
+from chitchat_data import RU_CHAT, KK_CHAT, EN_CHAT  # noqa: E402
+INTENTS_RU += RU_CHAT
+INTENTS_KK += KK_CHAT
+INTENTS_EN += EN_CHAT
 INTENTS = {"ru": INTENTS_RU, "kk": INTENTS_KK, "en": INTENTS_EN}
 FACTS = {"ru": FACTS_RU, "kk": FACTS_KK, "en": FACTS_EN}
 
