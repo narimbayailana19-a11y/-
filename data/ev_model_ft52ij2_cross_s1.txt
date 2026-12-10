@@ -1,0 +1,16 @@
+ru->kk: 6/6
+   ✗ [ru->en] Что я люблю есть? | ждём: Your favorite food is ice cream. | Аид: Your favorite food is beshbarmak.
+ru->en: 5/6
+kk->ru: 6/6
+   ✗ [kk->en] Мен не жегенді жақсы көремін? | ждём: You haven't told me that. | Аид: Your favorite food is ice cream.
+   ✗ [kk->en] менің мысығымның аты кім | ждём: Your cat's name is Қаракөз. | Аид: You haven't told me yet.
+   ✗ [kk->en] менің мысығымның аты кім | ждём: Your cat's name is Ақбас. | Аид: Your cat's name is I.
+kk->en: 3/6
+   ✗ [en->ru] What is my cat's name? | ждём: Ты мне ещё не рассказывал. | Аид: Твою кошку зовут Барс.
+   ✗ [en->ru] What do I like to do? | ждём: Ты любишь читать. | Аид: Ты любишь готовить.
+en->ru: 4/6
+   ✗ [en->kk] What is my favorite color? | ждём: Сен маған бұны айтқан жоқсың. | Аид: Сенің сүйікті түсің - көк.
+   ✗ [en->kk] What is my dog's name? | ждём: Сенің итіңнің аты Luna. | Аид: Сен маған әлі айтпадың.
+   ✗ [en->kk] What's my cat called? | ждём: Сенің мысығыңның аты Milo. | Аид: Сенің итіңнің аты жүріп.
+en->kk: 3/6
+ВСЕГО: 27 / 36
