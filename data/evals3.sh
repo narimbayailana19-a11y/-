@@ -1,7 +1,7 @@
 cd /home/user/neuro
 # все экзамены + советы, перевод и память ещё на двух зёрнах (суммы по трём)
 M=$1; T=$2
-bash data/evals.sh $M $T
+[ data/ev_${T}_chat.txt -nt data/$M ] || bash data/evals.sh $M $T   # уже проверено — не повторяем
 for s in 1 2; do
   SEED=$s MODEL=$M python3 eval_help.py > data/ev_${T}_help_s$s.txt 2>&1
   SEED=$s python3 eval_cross.py $M 6 > data/ev_${T}_cross_s$s.txt 2>&1

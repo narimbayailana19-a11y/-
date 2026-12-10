@@ -1,0 +1,23 @@
+✗ Бүгін күнің жақсы өтті ме? → Бүгін көп жұмыс істедің ғой. Өзіңе тынығуға уақыт бер.
+✓ Сенбі күні не істесем екен? → Саябақта серуендеуге, достарыңмен кездесуге, жақсы фильм көруге немесе жаңа тағам пісіруге болады.
+✓ Қандай ән тыңдаған дұрыс? → Мен үшін әр әннің сөзі маңызды. Сенің сүйікті әнің қандай?
+✗ Кешке қандай кино көрсем болады? → Сен үшін мен әрқашан боспын. Не туралы сөйлесеміз?
+✗ Маған бір кітап айтшы → Нейрондық желіден сұрапты: сен ақылдысың ба? Ол: бірнеше миллион қадам ойланайын деді.
+✓ Саған қандай тағам ұнайды? → Маған рецепт оқыған ұнайды. Сенің сүйікті тағамың қандай?
+✗ Бүгін көңілім түсіп тұр → Жақсы, қинамаймын.
+✓ Ертең менің туған күнім → Құттықтаймын! Қалай тойлайсың?
+✗ Әбден шаршадым ғой → Білім - таусылмас байлық.
+✗ Маған қызық бірдеңе айтып берші → Жақсы әңгіме - екеуі де тыңдайтын әңгіме.
+✓ Мен Қарағандыданмын → Керемет! Не істеп жатырсың?
+✓ Жазда қайда демалуға барайын? → Қазақстанда өте әдемі жерлер көп: Бурабай, Шарын шатқалы, Көлсай көлдері мен Алакөл. Тауды ұнатасың ба, әлде теңізді ме?
+✓ How was your day today? → I spent the day chatting with people and learning new things. How was yours?
+✗ Got any plans ideas for Saturday? → Yes, we'd like a window seat.
+✓ Which songs do you like? → I can't hear music, but I like reading song lyrics. What do you listen to?
+✗ I feel really down today → Hang in there. What upset you?
+✗ Any book you'd recommend? → Gladly. What interests you?
+✗ I'm really worn out → I understand. Maybe talking will help.
+✓ Tell me a cool fact → Honey never spoils: it was found edible in ancient tombs.
+✗ Where should I go on holiday? → Pick a place you've never been to and plan your route in advance.
+✓ I can't think of anything to do → Try something new.
+✗ Good news, I passed my driving test! → Thank you, that's so nice!
+ВСЕГО: 10 / 22
