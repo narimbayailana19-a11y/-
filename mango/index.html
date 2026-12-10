@@ -970,7 +970,9 @@ function shellMesh(k){const g=new THREE.Group(),M=(c,o={})=>new THREE.MeshStanda
  g.add(m);g.traverse(x=>{if(x.isMesh)x.castShadow=true});const px=new THREE.Mesh(new THREE.SphereGeometry(.55,8,6),new THREE.MeshBasicMaterial());px.visible=false;g.add(px);g.userData.px=px;return g}
 const beachY=r=>r<13.9?lerp(.06,-.04,(r-12.9)):lerp(-.04,-.38,(r-13.9)/1.1);
 let shellObjs=[];
-function placeShells(){shellObjs.forEach(o=>o.removeFromParent());shellObjs=S.shells.map((s,i)=>{const g=shellMesh(s.k);g.position.set(Math.cos(s.a)*s.r,beachY(s.r)+.02,Math.sin(s.a)*s.r);g.rotation.y=s.a*7;g.userData.px.userData.shell=i;scene.add(g);return g})}
+// ракушка на пляже: i=1 — Большой остров (его пляж в 1.3 раза шире)
+function newShell(isl){let a;do a=Math.random()*TAU;while(isl?angNear(a,BANG2,.18):angNear(a,BANG,.14)||angNear(a,PA,.1));return{a,r:13.3+Math.random()*1.1,k:pickW(SHELLS),i:isl?1:0}}
+function placeShells(){shellObjs.forEach(o=>o.removeFromParent());shellObjs=S.shells.map((s,i)=>{const g=shellMesh(s.k),two=s.i===1,k=two?K2:1,c=two?C2:ZERO3;g.visible=!two||S.isl2;g.position.set(c.x+Math.cos(s.a)*s.r*k,beachY(s.r)+.02,c.z+Math.sin(s.a)*s.r*k);g.rotation.y=s.a*7;g.userData.px.userData.shell=i;scene.add(g);return g})}
 placeShells();
 function takeShell(i){const s=S.shells[i];if(!s)return;const first=!S.col.shell[s.k];S.col.shell[s.k]++;S.shells.splice(i,1);const g=shellObjs[i];flyObj(g);placeShells();
  for(let k=0;k<14;k++)fxa.emit(g.position.clone().setY(.2),rv(2.4).setY(1+Math.random()*1.5),0xfff0c8,.09,.7,-3);sfx.pop();if(first)sfx.chime();
@@ -988,8 +990,8 @@ const bottle=(()=>{const g=new THREE.Group(),gl=new THREE.MeshStandardMaterial({
  const px=new THREE.Mesh(new THREE.SphereGeometry(1.1,8,6),new THREE.MeshBasicMaterial());px.visible=false;px.userData.bottle=true;g.add(px);const w=new THREE.Group();w.add(g);w.visible=false;w.userData.px=px;scene.add(w);return w})();
 let btl=null;
 function updateBeach(dt){const T=Date.now(),t=gTime.value;
- if(T>S.shT){S.shT=T+(10+Math.random()*8)*60000;if(S.shells.length<5){S.shells.push({a:Math.random()*TAU,r:13.3+Math.random()*1.1,k:pickW(SHELLS)});placeShells();save()}}
- shellObjs.forEach((g,i)=>{if(Math.random()<dt*.25)fxa.emit(g.position.clone().add(new V3(0,.18,0)),new V3(0,.2,0),0xffffff,.16,.5,0)});
+ if(T>S.shT){S.shT=T+(10+Math.random()*8)*60000;const n1=S.shells.filter(s=>s.i!==1).length,n2=S.shells.filter(s=>s.i===1).length,two=S.isl2&&(n2<n1||(n2===n1&&Math.random()<.5));if(two?n2<5:n1<5){S.shells.push(newShell(two));placeShells();save()}else if(S.isl2&&n2<5){S.shells.push(newShell(true));placeShells();save()}}
+ shellObjs.forEach((g,i)=>{if(g.visible&&Math.random()<dt*.25)fxa.emit(g.position.clone().add(new V3(0,.18,0)),new V3(0,.2,0),0xffffff,.16,.5,0)});
  if(!btl&&T>S.btT){const a=Math.random()*TAU;btl={a,r:20+Math.random()*5,life:150};bottle.visible=true;S.btT=T+(8+Math.random()*8)*60000;save()}
  if(btl){btl.life-=dt;btl.a+=dt*.012;const x=Math.cos(btl.a)*btl.r,z=Math.sin(btl.a)*btl.r;bottle.position.set(x,-.25+Math.sin(t*1.3)*.08,z);bottle.rotation.set(Math.sin(t*1.1)*.15,btl.a*3,Math.sin(t*.9)*.1);
   if(Math.random()<dt*.6)fxa.emit(bottle.position.clone().add(new V3(0,.4,0)),new V3(0,.3,0),0xfff6d0,.18,.7,0);
@@ -1590,7 +1592,7 @@ $('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').tex
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 function castAt(e,cam,list){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);return ray.intersectObjects(list,false)[0]}
 function gardenHit(e){
- {const L=shellObjs.map(g=>g.userData.px);L.push(chin.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);L.push(pile.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.chin)return{chin:true};if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};if(u.skim)return{skim:true};return{shell:u.shell}}}
+ {const L=shellObjs.filter(g=>g.visible).map(g=>g.userData.px);L.push(chin.userData.px);if(fishT>=0)L.push(fishPx);if(btl)L.push(bottle.userData.px);L.push(pile.userData.px);const hc=castAt(e,camera,L);if(hc){const u=hc.object.userData;if(u.chin)return{chin:true};if(u.fish)return{fish:true};if(u.bottle)return{bottle:true};if(u.skim)return{skim:true};return{shell:u.shell}}}
  const bs=plots.filter(o=>o.bub.visible).map(o=>o.bub);if(booth.userData.bub.visible)bs.push(booth.userData.bub);if(S.isl2&&booth2.userData.bub.visible)bs.push(booth2.userData.bub);
  const hb=castAt(e,camera,bs);if(hb)return hb.object.userData.booth?{booth:hb.object.userData.booth}:{bubble:hb.object.userData};
  const fr=[];plots.forEach((o,i)=>{if(o.tree)o.tree.fruits.forEach(f=>{if(f.m.visible){f.m.userData.proxy.visible=true;fr.push(f.m.userData.proxy)}})});
@@ -1642,8 +1644,8 @@ function raiseIsl(){if(S.isl2)return;S.isl2=true;S.b2d=Math.floor(now()/864e5);s
  gAnims.push(dt=>{t+=dt;const e=ease(Math.min(1,t/3.2)),y=-3.4*(1-e);isl2.position.y=y;P2.forEach(o=>o.g.position.y=y);
   if(t<3.4&&t>nx){nx=t+.22;const a=Math.random()*TAU,p=C2.clone().add(new V3(Math.cos(a)*19.6,-.3,Math.sin(a)*19.6));splashAt(p,1.2);for(let k=0;k<10;k++)fx.emit(p.clone().setY(0),rv(2).setY(2+Math.random()*3),0xe8f6ff,.08+Math.random()*.08,1.2,-7,.6)}
   while(t>2.6&&bi<bridgeParts.length&&bi<(t-2.6)*40){const o=bridgeParts[bi++];o.visible=true;const s0=o.scale.clone();o.scale.multiplyScalar(.01);let k=0;gAnims.push(d=>{k+=d/.25;o.scale.copy(s0).multiplyScalar(Math.max(.01,ease(Math.min(1,k))));return k<1});if(bi%3==0)sfx.tick()}
-  if(t>=3.2&&bi>=bridgeParts.length){isl2.position.y=0;P2.forEach(o=>o.g.position.y=0);sfx.chime();confetti();toast('Остров поднялся! 17 новых грядок ждут семян');setTimeout(checkAch,800);return false}return true})}
-showIsl2(!!S.isl2);
+  if(t>=3.2&&bi>=bridgeParts.length){isl2.position.y=0;P2.forEach(o=>o.g.position.y=0);sfx.chime();confetti();toast('Остров поднялся! 17 новых грядок ждут семян');if(!S.sh2){S.sh2=1;for(let k=0;k<3;k++)S.shells.push(newShell(true));placeShells();save()}setTimeout(checkAch,800);return false}return true})}
+showIsl2(!!S.isl2);if(S.isl2&&!S.sh2){S.sh2=1;for(let k=0;k<3;k++)S.shells.push(newShell(true));placeShells();save()}
 resize();updateSky();renderAll();requestAnimationFrame(loop);
 setTimeout(()=>{$('load').style.opacity=0;setTimeout(()=>$('load').remove(),700)},150);
 function showGame(){['top','bar'].forEach(id=>$(id).classList.remove('hide'))}
