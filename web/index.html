@@ -765,56 +765,90 @@ function renderSpec() {
 }
 
 // ---------- загрузка ----------
-// Кэш весов в IndexedDB: ключ — версия весов (meta.ver). Если хранилище недоступно, просто качаем заново.
+// Кэш весов в IndexedDB. Каждая часть весов хранится отдельно под ключом "<модель>:<номер>" вместе с версией (meta.ver):
+// оборванная загрузка продолжается с того места, где остановилась, а запись дожидается подтверждения от браузера.
 const weightCache = {
+  db: null,
   open() {
-    return new Promise((res, rej) => {
+    if (this.db) return this.db;
+    return this.db = new Promise((res, rej) => {
       const r = indexedDB.open("aid", 1);
       r.onupgradeneeded = () => r.result.createObjectStore("weights");
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-    });
+      r.onblocked = () => rej(new Error("blocked"));
+    }).catch(e => { this.db = null; throw e; });
   },
-  async get(ver, key = "w") {
-    if (!ver) return null;
+  async getMany(keys) {   // всё одним запросом; при любой ошибке — пусто, тогда просто качаем
     try {
-      const db = await Promise.race([this.open(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]);
+      const db = await Promise.race([this.open(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000))]);
       return await new Promise(res => {
-        const r = db.transaction("weights").objectStore("weights").get(key);
-        r.onsuccess = () => res(r.result && r.result.ver === ver ? r.result.buf : null); r.onerror = () => res(null);
+        const st = db.transaction("weights").objectStore("weights"), out = {};
+        let left = keys.length;
+        for (const k of keys) {
+          const r = st.get(k);
+          r.onsuccess = () => { out[k] = r.result; if (!--left) res(out); };
+          r.onerror = () => { if (!--left) res(out); };
+        }
       });
-    } catch (e) { return null; }
+    } catch (e) { return {}; }
   },
-  async put(ver, buf, key = "w") {
-    if (!ver) return;
+  async put(key, value) {   // ждём, пока транзакция действительно запишется на диск
     try {
       const db = await this.open();
-      db.transaction("weights", "readwrite").objectStore("weights").put({ ver, buf }, key);   // старая версия этой модели заменяется
-    } catch (e) {}
+      await new Promise((res, rej) => {
+        const tx = db.transaction("weights", "readwrite");
+        tx.objectStore("weights").put(value, key);
+        tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error);
+      });
+      return true;
+    } catch (e) { console.warn("кэш весов: не записалось", key, e); return false; }
+  },
+  async del(keys) {
+    try { const db = await this.open(); const st = db.transaction("weights", "readwrite").objectStore("weights"); for (const k of keys) st.delete(k); } catch (e) {}
   },
 };
-// первая загрузка: все части качаются одновременно
-async function downloadWeights(meta) {
-  const buf = new Uint8Array(meta.size), total = meta.size * 4 / 3;
-  const got = new Array(meta.parts.length).fill(0);
-  const show = () => {
-    const g = got.reduce((a, b) => a + b, 0);
-    $("bar").style.width = Math.min(100, g / total * 100).toFixed(1) + "%";
-    $("loadtxt").textContent = `${(Math.min(g / total, 1) * meta.size / 1e6).toFixed(1)} из ${(meta.size / 1e6).toFixed(1)} МБ · только при первом заходе`;
-  };
-  const texts = await Promise.all(meta.parts.map(async (p, k) => {
-    const r = await fetch(p);
-    if (!r.ok) throw new Error(`${p}: ${r.status}`);
-    const reader = r.body.getReader(), chunks = [];
-    for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got[k] += value.length; show(); }
-    return new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).trim();
-  }));
-  let off = 0;
-  for (const t of texts) {
-    let part;
-    if (Uint8Array.fromBase64) part = Uint8Array.fromBase64(t);
-    else { const bin = atob(t); part = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) part[i] = bin.charCodeAt(i); }
-    buf.set(part, off); off += part.length;
+// просим браузер не стирать сохранённые веса при нехватке места (иначе он вправе очистить их в любой момент)
+const persistOnce = (async () => { try { return navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; } catch (e) { return false; } })();
+const decode64 = t => {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t);
+  const bin = atob(t), part = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) part[i] = bin.charCodeAt(i);
+  return part;
+};
+// веса: что уже есть в браузере — берём оттуда, недостающие части качаем одновременно и сразу сохраняем
+async function getWeights(meta, key) {
+  const n = meta.parts.length, keys = meta.parts.map((_, k) => key + ":" + k);
+  const stored = await weightCache.getMany([key, ...keys]);
+  const whole = stored[key];   // кэш старого вида (вся модель одной записью) тоже годится
+  if (whole && whole.ver === meta.ver && whole.buf && whole.buf.byteLength === meta.size) return whole.buf;
+  const parts = keys.map(k => stored[k] && stored[k].ver === meta.ver ? stored[k].data : null);
+  const missing = parts.map((p, k) => p ? -1 : k).filter(k => k >= 0);
+  if (missing.length) {
+    const total = meta.size * 4 / 3, have = parts.reduce((a, p) => a + (p ? p.length * 4 / 3 : 0), 0);
+    const got = new Array(n).fill(0);
+    const show = () => {
+      const g = have + got.reduce((a, b) => a + b, 0);
+      $("bar").style.width = Math.min(100, g / total * 100).toFixed(1) + "%";
+      $("loadtxt").textContent = `${(Math.min(g / total, 1) * meta.size / 1e6).toFixed(1)} из ${(meta.size / 1e6).toFixed(1)} МБ · только при первом заходе`;
+    };
+    show();
+    const saves = [];
+    await Promise.all(missing.map(async k => {
+      const r = await fetch(meta.parts[k]);
+      if (!r.ok) throw new Error(`${meta.parts[k]}: ${r.status}`);
+      const reader = r.body.getReader(), chunks = [];
+      for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got[k] += value.length; show(); }
+      parts[k] = decode64(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).trim());
+      saves.push(weightCache.put(keys[k], { ver: meta.ver, data: parts[k] }));
+    }));
+    $("loadtxt").textContent = "сохраняю веса в браузере, чтобы больше не качать…";
+    const ok = (await Promise.all(saves)).every(Boolean);
+    if (ok && whole) weightCache.del([key]);   // старая запись другой версии больше не нужна
+    if (!ok) console.warn("кэш весов: браузер не дал сохранить, в следующий раз веса скачаются снова");
   }
+  const buf = new Uint8Array(meta.size);
+  let off = 0;
+  for (const p of parts) { buf.set(p, off); off += p.length; }
   return buf.buffer;
 }
 // ---------- выбор модели ----------
@@ -850,11 +884,7 @@ async function loadModel(m) {
   meta = await (await fetch(m.meta)).json();
   KEEP = meta.keep_words || [];
   // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
-  let buf = await weightCache.get(meta.ver, m.key);
-  if (!buf) {
-    buf = await downloadWeights(meta);
-    weightCache.put(meta.ver, buf, m.key);
-  }
+  const buf = await getWeights(meta, m.key);
   tok = new Tokenizer(meta.vocab, meta.merges);
   gpt = new GPT(meta, buf);
   BANS = banLists(tok, meta.lang_exclusive);
