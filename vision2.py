@@ -22,18 +22,32 @@ def nchw(x): return torch.tensor(x).permute(0, 3, 1, 2).contiguous()
 
 
 def load_all():
-    d = np.load("data/vision/train110.npz"); X = [up(d["x"])]; Y = [torch.tensor(d["y"]).long()]
-    parts = []
-    for f, rep_to in (("real72_train", 300), ("chin/chin72_train", 300), ("oi_train", 0)):
-        d = np.load(f"data/vision/{f}.npz"); x, y = nchw(d["x"]), torch.tensor(d["y"]).long()
-        if rep_to:   # редкие категории повторяем, чтобы за эпоху было хотя бы rep_to снимков
-            idx = []
-            for c in y.unique():
-                k = (y == c).nonzero().view(-1); idx.append(k.repeat(max(1, int(np.ceil(rep_to / len(k))))))
-            idx = torch.cat(idx); x, y = x[idx], y[idx]
-        X.append(x); Y.append(y); parts.append((f, len(y)))
-    print("картинок:", [("cifar", len(Y[0]))] + parts, flush=True)
-    return torch.cat(X), torch.cat(Y)
+    """Всё в один заранее выделенный массив uint8: без лишних копий (иначе на пике памяти вдвое больше)."""
+    srcs = [("real72_train", None, 300), ("chin/chin72_train", None, 300), ("oi_train", None, 0)]
+    plan = []
+    for f, _, rep_to in srcs:
+        if f == "cifar":
+            d = np.load("data/vision/train110.npz"); y = torch.tensor(d["y"]).long(); idx = torch.arange(len(y))
+        else:
+            d = np.load(f"data/vision/{f}.npz"); y = torch.tensor(d["y"]).long(); idx = torch.arange(len(y))
+            if rep_to:   # редкие категории повторяем, чтобы за эпоху было хотя бы rep_to снимков
+                idx = torch.cat([(y == c).nonzero().view(-1).repeat(max(1, int(np.ceil(rep_to / int((y == c).sum()))))) for c in y.unique()])
+        plan.append((f, idx, y[idx])); del d
+    n = sum(len(i) for _, i, _ in plan)
+    X = torch.empty((n, 3, S + 2 * PAD, S + 2 * PAD), dtype=torch.uint8); Y = torch.cat([y for _, _, y in plan]); o = 0
+    for f, idx, _ in plan:
+        if f == "cifar":
+            x = np.load("data/vision/train110.npz")["x"]
+            for k in range(0, len(idx), 5000):
+                ch = idx[k:k + 5000].numpy(); X[o + k:o + k + len(ch)] = up(x[ch])
+        else:
+            x = np.load(f"data/vision/{f}.npz")["x"]
+            for k in range(0, len(idx), 5000):
+                ch = idx[k:k + 5000].numpy(); X[o + k:o + k + len(ch)] = torch.from_numpy(x[ch]).permute(0, 3, 1, 2)
+        o += len(idx); del x
+    d = np.load("data/vision/train110.npz"); XC = torch.tensor(d["x"]).permute(0, 3, 1, 2).contiguous(); YC = torch.tensor(d["y"]).long()
+    print("картинок:", [("cifar", len(YC))] + [(f, len(i)) for f, i, _ in plan], flush=True)
+    return X, Y, XC, YC
 
 
 def tests():
@@ -74,7 +88,7 @@ def evaluate(net, X, Y, classes=None):
 if __name__ == "__main__":
     torch.set_num_threads(int(os.environ.get("THREADS", 2)))
     epochs = int(sys.argv[1]) if len(sys.argv) > 1 else 20; out = sys.argv[2] if len(sys.argv) > 2 else "data/vision/net2.pt"
-    X, Y = load_all(); T = tests()
+    X, Y, XC, YC = load_all(); T = tests(); NB = len(X) + len(XC)
     per_epoch = int(os.environ.get("PER_EPOCH", 120_000))   # эпоха — случайная выборка, иначе слишком долго
     net = Net().to(memory_format=torch.channels_last); print("параметров:", sum(p.numel() for p in net.parameters()), flush=True)
     B = 128; steps = epochs * (per_epoch // B)
@@ -86,9 +100,11 @@ if __name__ == "__main__":
         print("продолжаю с эпохи", start, flush=True)
     t0 = time.time()
     for ep in range(start, epochs):
-        perm = torch.randint(0, len(X), (per_epoch,))
+        perm = torch.randint(0, NB, (per_epoch,))
         for k in range(0, per_epoch - B + 1, B):
-            idx = perm[k:k + B]; x = norm(augment(X[idx])).contiguous(memory_format=torch.channels_last); y = Y[idx]
+            idx = perm[k:k + B]; a, c = idx[idx < len(X)], idx[idx >= len(X)] - len(X)
+            xb = torch.cat([X[a], up(XC[c].permute(0, 2, 3, 1).numpy())]) if len(c) else X[a]
+            x = norm(augment(xb)).contiguous(memory_format=torch.channels_last); y = torch.cat([Y[a], YC[c]])
             with torch.autocast("cpu", dtype=torch.bfloat16):
                 loss = F.cross_entropy(net(x).float(), y, label_smoothing=0.1)
             opt.zero_grad(); loss.backward(); opt.step(); sched.step()
