@@ -444,7 +444,7 @@ const ROCKT=(()=>{const R=rnd(77),W=256,bl=[],gr=[],cr=[];
   x.lineCap='round';for(const pts of cr)wrapD(x,w,h,()=>{x.strokeStyle=bump?'rgba(10,10,10,.85)':'rgba(60,52,46,.5)';x.lineWidth=bump?1.8:1.1;x.beginPath();pts.forEach(([a,b],k)=>k?x.lineTo(a,b):x.moveTo(a,b));x.stroke()})};
  return{map:ctex(W,W,draw(false)),bump:ctex(W,W,draw(true),false)}})();
 // трипланарная текстура: без швов и растяжек на любой форме
-function triMat(ts=1.4,bs=1.4){const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,map:ROCKT.map,bumpMap:ROCKT.bump,bumpScale:bs});
+function triMat(ts=1.4,bs=1.4,T=ROCKT){const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,map:T.map,bumpMap:T.bump,bumpScale:bs});
  m.onBeforeCompile=s=>{s.vertexShader='varying vec3 vTP;varying vec3 vTN;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 {mat4 mm=modelMatrix;
 #ifdef USE_INSTANCING
@@ -454,7 +454,7 @@ vTP=(mm*vec4(transformed,1.)).xyz*${ts.toFixed(3)};vTN=normalize(mat3(mm)*object
   s.fragmentShader='varying vec3 vTP;varying vec3 vTN;\nvec4 triS(sampler2D t){vec3 w=pow(abs(normalize(vTN)),vec3(4.));w/=w.x+w.y+w.z;return texture2D(t,vTP.zy)*w.x+texture2D(t,vTP.xz+.37)*w.y+texture2D(t,vTP.xy+.71)*w.z;}\n'+s.fragmentShader
    .replace('#include <map_fragment>','diffuseColor*=triS(map);')
    .replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('dHdxy_fwd()','vec2(dFdx(bumpScale*triS(bumpMap).x),dFdy(bumpScale*triS(bumpMap).x))'))};
- m.customProgramCacheKey=()=>'tri'+ts+'_'+bs;return m}
+ m.customProgramCacheKey=()=>'tri'+ts+'_'+bs+(T===ROCKT?'':'p');return m}
 const RN=(x,y,z)=>Math.sin(x*1.31+Math.sin(z*1.7+y))*Math.sin(z*1.13+Math.sin(y*2.3+x*.7))*.5+.5;
 // форма камня: шум + сколы (плоские грани) + приплюснутое дно
 function rockGeo(seed,det,flat){const R=rnd(seed),g0=new THREE.IcosahedronGeometry(1,det);g0.deleteAttribute('normal');g0.deleteAttribute('uv');const g=mergeVertices(g0),p=g.attributes.position,ph=[...Array(8)].map(()=>R()*TAU),
@@ -1172,9 +1172,21 @@ const ACH=[{id:'sh1',n:'Первая ракушка',v:()=>S.col.shell.reduce((a
 function checkAch(){for(const a of ACH)if(!S.ach[a.id]&&a.v()>=a.g){S.ach[a.id]=1;S.fert+=a.r;save();sfx.chime();renderBar(true,'fert');panelSig='';toast(`Достижение: ${a.n} · +${a.r} ${plural(a.r)} удобрения`)}}
 /* ================= блинчики: камешки по воде с пирса ================= */
 const PA=.2+.5/P1*TAU,PD=new V3(Math.cos(PA),0,Math.sin(PA));
-const stoneGeo=new THREE.SphereGeometry(.13,12,8).scale(1,.32,.85),stoneMats=[0x8d8a84,0x6f7478,0xa59a8a,0x5e5a56].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.55}));
+// камушки для блинчиков: плоская обкатанная галька, у каждого своя форма, оттенок и кварцевые прожилки
+const PEBT=(()=>{const R=rnd(66),gr=[...Array(3500)].map(()=>[R()*256,R()*256,.5+R()*1.2,R()]),bl=[...Array(40)].map(()=>[R()*256,R()*256,10+R()*30,R()<.5,.05+R()*.08]);
+ const draw=bump=>(x,w,h)=>{x.fillStyle=bump?'#808080':'#d8d3ca';x.fillRect(0,0,w,h);for(const[px,py,r,lt,a]of bl)wrapD(x,w,h,()=>{const c=lt?'255,252,246':'110,104,98',g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,`rgba(${c},${a})`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.fillRect(px-r,py-r,2*r,2*r)});
+  for(const[px,py,r,v]of gr){x.fillStyle=v<.5?`rgba(${bump?'60,60,60':'80,74,68'},${.2+v*.4})`:`rgba(${bump?'170,170,170':'255,252,246'},${.15+(v-.5)*.5})`;x.fillRect(px,py,r,r)}};
+ return{map:ctex(256,256,draw(false)),bump:ctex(256,256,draw(true),false)}})();
+const skipMat=triMat(9,.35,PEBT);skipMat.roughness=.45;
+const SKIP=[0x8d8a84,0x6f7478,0xa59a8a,0x5e5a56,0x9a8c7a,0x7c8078].map((tint,k)=>{const R=rnd(500+k),g0=new THREE.SphereGeometry(1,22,12);g0.deleteAttribute('uv');g0.deleteAttribute('normal');const g=mergeVertices(g0),p=g.attributes.position,v=new V3(),ph=[R()*TAU,R()*TAU,R()*TAU],
+  sc=new V3(.13*(.9+R()*.25),.13*(.26+R()*.1),.13*(.72+R()*.2)),vd=new V3(R()-.5,(R()-.5)*.6,R()-.5).normalize(),vo=(R()-.5)*.5,vw=.07+R()*.06,c=new Float32Array(p.count*3),base=new THREE.Color(tint),q=new THREE.Color(0xf1ece2),col=new THREE.Color();
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const d=1+.07*Math.sin(v.x*2.1+ph[0])*Math.sin(v.z*1.8+ph[1])+.03*Math.sin(v.x*4.7+v.z*3.1+ph[2]);
+  const t=Math.abs(v.dot(vd)-vo),vein=1-smooth(vw*.5,vw,t),y=v.y;col.copy(base).multiplyScalar(.85+.25*RN(v.x*3+k,v.y*3,v.z*3)).lerp(q,vein*.85);
+  if(k%3===1)col.lerp(base.clone().multiplyScalar(.7),(1-smooth(.1,.4,Math.abs(Math.sin(v.x*7+v.z*3+ph[0]))))*.5);
+  c.set([col.r,col.g,col.b],i*3);v.multiplyScalar(d);if(Math.abs(y)>.55)v.y=Math.sign(y)*(.55+(Math.abs(y)-.55)*.6);p.setXYZ(i,v.x*sc.x,v.y*sc.y,v.z*sc.z)}
+ g.setAttribute('color',new THREE.BufferAttribute(c,3));g.computeVertexNormals();return g});
 const pile=new THREE.Group();pile.position.copy(PD).multiplyScalar(20.1).setY(.25);
-for(let i=0;i<9;i++){const s=new THREE.Mesh(stoneGeo,stoneMats[i%4]);const a=i*2.4,r=i<6?.18:.08;s.position.set(Math.cos(a)*r,.04+(i<6?0:.06),Math.sin(a)*r);s.rotation.set((hash(i)-.5)*.4,a,(hash(i+3)-.5)*.4);s.castShadow=true;pile.add(s)}
+for(let i=0;i<9;i++){const s=new THREE.Mesh(SKIP[i%SKIP.length],skipMat);const a=i*2.4,r=i<6?.18:.08;s.position.set(Math.cos(a)*r,.04+(i<6?0:.06),Math.sin(a)*r);s.rotation.set((hash(i)-.5)*.4,a,(hash(i+3)-.5)*.4);s.castShadow=true;pile.add(s)}
 {const px=new THREE.Mesh(new THREE.SphereGeometry(.9,8,6),new THREE.MeshBasicMaterial());px.visible=false;px.userData.skim=true;pile.add(px);pile.userData.px=px}scene.add(pile);
 const skimHud=document.createElement('div');skimHud.id='skim';skimHud.className='card';skimHud.innerHTML='<b id="skN">Блинчики</b><small id="skT"></small><button class="ghost sm" id="skX">Выйти</button>';document.body.appendChild(skimHud);
 const aimL=new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,-.5),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}));aimL.visible=false;aimL.renderOrder=6;scene.add(aimL);
@@ -1192,7 +1204,7 @@ canvas.addEventListener('pointerdown',e=>{if(!skim||!e.isPrimary)return;skim.aim
 canvas.addEventListener('pointermove',e=>{if(!skim||!skim.aim)return;const v=skimVec(skim.aim,{x:e.clientX,y:e.clientY});if(!v||!v.ok){aimL.visible=false;return}
  const o=PD.clone().multiplyScalar(21).setY(-.2);aimL.visible=true;aimL.position.copy(o);aimL.rotation.y=Math.atan2(-v.d.x,-v.d.z);aimL.scale.set(.18+v.pw*.12,1,2+v.pw*12);aimL.material.color.setHSL(.33-v.pw*.33*(v.pw>.85?1:.6),.9,.6)});
 addEventListener('pointerup',e=>{if(!skim||!skim.aim)return;const v=skimVec(skim.aim,{x:e.clientX,y:e.clientY}),qk=performance.now()-skim.aim.t;skim.aim=null;aimL.visible=false;if(v&&v.ok)throwStone(v.d,v.pw,qk)});
-function throwStone(d,pw,qk){const m=new THREE.Mesh(stoneGeo,stoneMats[Math.floor(Math.random()*4)]);m.castShadow=true;scene.add(m);
+function throwStone(d,pw,qk){const m=new THREE.Mesh(SKIP[Math.floor(Math.random()*SKIP.length)],skipMat);m.castShadow=true;scene.add(m);
  // сила по длине свайпа; слишком сильный бросок «зарывается», лучший — 75–90%
  const sp=6+pw*14,flat=pw>.92?.4:.55+Math.random()*.35,p=PD.clone().multiplyScalar(20.8).setY(1.3);m.position.copy(p);
  stones.push({m,v:d.clone().multiplyScalar(sp).setY(1.4+pw*.8),n:0,flat,spin:20+Math.random()*10});tone({f:300,f2:700,dur:.12,g:.06,type:'triangle'});nz({dur:.15,f:2000,q:.6,g:.07})}
