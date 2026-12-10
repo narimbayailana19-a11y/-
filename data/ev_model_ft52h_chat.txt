@@ -1,0 +1,23 @@
+✓ Бүгін күнің жақсы өтті ме? → Жақсы өтті, көп адаммен әңгімелестім. Өзің ше?
+✗ Сенбі күні не істесем екен? → Мені нөлден жазып, диалогтар арқылы оқытты.
+✓ Қандай ән тыңдаған дұрыс? → Мен тыңдай алмаймын, бірақ ән сөздерін оқығанды ұнатамын. Ал сен не тыңдайсың?
+✗ Кешке қандай кино көрсем болады? → Сөйлесе аламын. Бірақ әлі кішкентаймын, көп нәрсені білмеймін.
+✗ Маған бір кітап айтшы → Мұңайма. Не болғанын айтып бересің бе?
+✓ Саған қандай тағам ұнайды? → Маған рецепт оқыған ұнайды. Сенің сүйікті тағамың қандай?
+✗ Бүгін көңілім түсіп тұр → Қайғырма. Не болғанын айтшы.
+✓ Ертең менің туған күнім → Құттықтаймын! Қалай тойлайсың?
+✗ Әбден шаршадым ғой → Бәрі жақсы. Сенде не жаңалық?
+✗ Маған қызық бірдеңе айтып берші → Жақсы әңгіме - екеуі де тыңдайтын әңгіме.
+✓ Мен Қарағандыданмын → Керемет қала! Онда саған не ұнайды?
+✗ Жазда қайда демалуға барайын? → Бұрын бармаған жерді таңдап, бағытыңды алдын ала жоспарла.
+✓ How was your day today? → I answered lots of questions, which is my favourite thing. What about you?
+✓ Got any plans ideas for Saturday? → Get some proper rest: sleep in, take a walk and do something you haven't had time for.
+✓ Which songs do you like? → I can't hear music, but I like reading song lyrics. What do you listen to?
+✓ I feel really down today → I understand. Do you want to tell me what happened?
+✗ Any book you'd recommend? → I'd love to, but I live inside a computer.
+✗ I'm really worn out → I understand. Maybe talking will help.
+✗ Tell me a cool fact → Practice makes perfect.
+✗ Where should I go on holiday? → Our body is more than half water.
+✓ I can't think of anything to do → Read a book or go for a walk.
+✗ Good news, I passed my driving test! → You did a lot today!
+ВСЕГО: 10 / 22
