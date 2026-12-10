@@ -1,0 +1,10 @@
+aid.pt s1 cross ВСЕГО: 24 / 36
+aid.pt s1 mem ВСЕГО: 25 / 30
+model_ft52i.pt s1 cross ВСЕГО: 26 / 36
+model_ft52i.pt s1 mem ВСЕГО: 25 / 30
+model_ft52i.pt s1 help ВСЕГО: 9 / 22
+aid.pt s2 cross ВСЕГО: 24 / 36
+aid.pt s2 mem ВСЕГО: 26 / 30
+model_ft52i.pt s2 cross ВСЕГО: 22 / 36
+model_ft52i.pt s2 mem ВСЕГО: 26 / 30
+model_ft52i.pt s2 help ВСЕГО: 8 / 22

@@ -14,7 +14,7 @@ from knowledge import KB, ask, desc  # noqa: E402
 from lang import lang_of  # noqa: E402
 
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 5
-rnd = random.Random(777)
+SEED = int(os.environ.get("SEED", 0)); rnd = random.Random(777 + SEED); chat.torch.manual_seed(SEED) if SEED else None
 
 
 def key(text, memory):

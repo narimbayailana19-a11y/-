@@ -1,0 +1,21 @@
+   ✗ [ru->kk] Какое у меня хобби? | ждём: Сен маған әлі айтпадың. | Аид: Сен 14 жастасың.
+ru->kk: 5/6
+   ✗ [ru->en] Где я живу? | ждём: You live in Moscow. | Аид: You live in Astana.
+   ✗ [ru->en] Ты помнишь, как меня зовут? | ждём: Your name is Денис. | Аид: You haven't told me that.
+   ✗ [ru->en] Какой мой любимый цвет? | ждём: You haven't told me that. | Аид: Your favorite color is white.
+ru->en: 3/6
+   ✗ [kk->ru] Мен қай жерде тұрамын? | ждём: Ты мне этого не говорил. | Аид: Ты живёшь в Актобе.
+   ✗ [kk->ru] Менің мысығымның аты кім? | ждём: Твою кошку зовут Мұрка. | Аид: Твою кошку зовут М2.
+kk->ru: 4/6
+   ✗ [kk->en] менің итімнің аты кім | ждём: Your dog's name is Мұрка. | Аид: Your dog's name is6.
+   ✗ [kk->en] Мен не істегенді жақсы көремін? | ждём: You like cooking. | Аид: You like playing chess.
+   ✗ [kk->en] Менің хоббиім қандай? | ждём: You like playing football. | Аид: You like playing chess.
+kk->en: 3/6
+   ✗ [en->ru] which city do i live in | ждём: Ты живёшь в Москве. | Аид: Ты живёшь в Костанае.
+   ✗ [en->ru] what is my dog's name | ждём: Твою собаку зовут Charlie. | Аид: Твою собаку зовутур.
+   ✗ [en->ru] What's my cat called? | ждём: Ты мне этого не говорил. | Аид: Твою кошку зовуто.
+en->ru: 3/6
+   ✗ [en->kk] what is my favorite food | ждём: Сенің сүйікті тағамың - шоколад. | Аид: Сенің сүйікті тағамың - палау.
+   ✗ [en->kk] What's my cat called? | ждём: Сен маған әлі айтпадың. | Аид: Сенің итіңнің аты М.
+en->kk: 4/6
+ВСЕГО: 22 / 36

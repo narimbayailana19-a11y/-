@@ -1,3 +1,4 @@
+import os
 """
 Память разговора: диалоги, где собеседник что-то рассказывает о себе (город, возраст, любимый цвет,
 питомец, увлечение, имя), потом идёт посторонний разговор, а потом он спрашивает об этом.
@@ -121,9 +122,14 @@ def low(t, rnd):
     return t.lower().rstrip(".?!") if rnd.random() < 0.3 else t
 
 
+# доли «о чём говорили» и «спросили то, чего не говорили»; экзамен берёт значения по умолчанию
+_TOPIC_P = float(os.environ.get("MEM_TOPIC_P", 0.2))
+_NOT_P = float(os.environ.get("MEM_NOT_P", 0.15))
+
+
 def memory_pair(rnd, lang):
     """(контекст, ответ): факт(ы) о собеседнике -> посторонний разговор -> вопрос об одном из них."""
-    if rnd.random() < 0.2:
+    if rnd.random() < _TOPIC_P:
         return topic_pair(rnd, lang)
     slots = rnd.sample(list(SLOTS), rnd.randint(1, 3))
     vals = {s: value(rnd, s, lang) for s in slots}
@@ -138,7 +144,7 @@ def memory_pair(rnd, lang):
             ctx += [ask(rnd, lang, e), desc(e, lang)]
         else:
             ctx += filler(rnd, lang)
-    if rnd.random() < 0.15:                         # спросили о том, чего не говорили
+    if rnd.random() < _NOT_P:                       # спросили о том, чего не говорили
         rest = [s for s in SLOTS if s not in slots and s != "name"]
         q = rnd.choice(SLOTS[rnd.choice(rest)][lang][1])
         return ctx + [low(q, rnd)], rnd.choice(NOT_TOLD[lang])

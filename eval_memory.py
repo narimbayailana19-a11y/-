@@ -14,7 +14,7 @@ from memory_data import memory_pair  # noqa: E402
 
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 20
 NOT_TOLD = r"не говорил|не рассказывал|айтқан жоқ|айтпадың|haven't told"
-rnd = random.Random(12345)
+SEED = int(os.environ.get("SEED", 0)); rnd = random.Random(12345 + SEED); chat.torch.manual_seed(SEED) if SEED else None
 tot = {}
 for lg in ("ru", "kk", "en"):
     ok = 0
