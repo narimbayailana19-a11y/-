@@ -909,7 +909,7 @@ const decode64 = t => {
   return part;
 };
 // веса: что уже есть в браузере — берём оттуда, недостающие части качаем одновременно и сразу сохраняем
-async function getWeights(meta, key) {
+async function getWeights(meta, key, quiet = false) {   // quiet: фоновая докачка, без полосы загрузки и без сборки
   const n = meta.parts.length, keys = meta.parts.map((_, k) => key + ":" + k);
   const stored = await weightCache.getMany([key, ...keys]);
   const whole = stored[key];   // кэш старого вида (вся модель одной записью) тоже годится
@@ -920,25 +920,30 @@ async function getWeights(meta, key) {
     const total = meta.size * 4 / 3, have = parts.reduce((a, p) => a + (p ? p.length * 4 / 3 : 0), 0);
     const got = new Array(n).fill(0);
     const show = () => {
+      if (quiet) return;
       const g = have + got.reduce((a, b) => a + b, 0);
       $("bar").style.width = Math.min(100, g / total * 100).toFixed(1) + "%";
       $("loadtxt").textContent = `${(Math.min(g / total, 1) * meta.size / 1e6).toFixed(1)} из ${(meta.size / 1e6).toFixed(1)} МБ · только при первом заходе`;
     };
     show();
     const saves = [];
-    await Promise.all(missing.map(async k => {
-      const r = await fetch(meta.parts[k]);
+    const one = async k => {
+      const r = await fetch(meta.parts[k], quiet ? { priority: "low" } : {});
       if (!r.ok) throw new Error(`${meta.parts[k]}: ${r.status}`);
       const reader = r.body.getReader(), chunks = [];
       for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got[k] += value.length; show(); }
       parts[k] = decode64(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()).trim());
       saves.push(weightCache.put(keys[k], { ver: meta.ver, data: parts[k] }));
-    }));
-    $("loadtxt").textContent = "сохраняю веса в браузере, чтобы больше не качать…";
+      if (quiet) { await saves[saves.length - 1]; parts[k] = null; }   // в фоне память не копим
+    };
+    if (quiet) { for (const k of missing) await one(k); }   // в фоне по одной части: не мешаем чату
+    else await Promise.all(missing.map(one));
+    if (!quiet) $("loadtxt").textContent = "сохраняю веса в браузере, чтобы больше не качать…";
     const ok = (await Promise.all(saves)).every(Boolean);
     if (ok && whole) weightCache.del([key]);   // старая запись другой версии больше не нужна
     if (!ok) console.warn("кэш весов: браузер не дал сохранить, в следующий раз веса скачаются снова");
   }
+  if (quiet) return null;
   const buf = new Uint8Array(meta.size);
   let off = 0;
   for (const p of parts) { buf.set(p, off); off += p.length; }
@@ -969,21 +974,42 @@ function renderModels() {
     b.setAttribute("aria-checked", String(!!curModel && m.id === curModel.id));
     b.innerHTML = `<b></b><span></span>`;
     b.querySelector("b").textContent = m.name;
-    b.querySelector("span").textContent = m.ok === false ? "ещё обучается: выйдет, только когда будет лучше первой во всём" : m.about;
+    b.querySelector("span").textContent = m.ok === false ? "ещё обучается: выйдет, только когда будет лучше первой во всём"
+      : m.about + (m.stored ? " · уже в браузере, переключается без скачивания" : "");
     b.onclick = () => switchModel(m.id);
     pick.append(b);
   }
 }
+// уже собранные модели держим в памяти вкладки: обратное переключение мгновенное (не больше двух — они большие)
+const loaded = new Map();
 async function loadModel(m) {
-  meta = await (await fetch(m.meta)).json();
-  KEEP = meta.keep_words || [];
-  // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
-  const buf = await getWeights(meta, m.key);
-  tok = new Tokenizer(meta.vocab, meta.merges);
-  gpt = new GPT(meta, buf);
-  BANS = banLists(tok, meta.lang_exclusive);
+  let L = loaded.get(m.id);
+  if (!L) {
+    const mt = await (await fetch(m.meta)).json();
+    // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
+    const buf = await getWeights(mt, m.key);
+    const tk = new Tokenizer(mt.vocab, mt.merges);
+    L = { meta: mt, keep: mt.keep_words || [], tok: tk, gpt: new GPT(mt, buf), bans: banLists(tk, mt.lang_exclusive) };
+    m.stored = true;
+  }
+  loaded.delete(m.id); loaded.set(m.id, L);   // самая свежая — в конце
+  while (loaded.size > 2) loaded.delete(loaded.keys().next().value);
+  ({ meta, keep: KEEP, tok, gpt, bans: BANS } = L);
   curModel = m;
   renderSpec(); renderModels();
+}
+// остальные модели тихо скачиваются в фоне после первой загрузки: потом переключение — без ожидания загрузки
+async function prefetchModels() {
+  const c = navigator.connection;
+  if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;   // экономия трафика — не качаем без спроса
+  for (const m of MODELS) {
+    if (m.ok === false || m.stored || m === curModel) continue;
+    try {
+      const mt = await (await fetch(m.meta)).json();
+      await getWeights(mt, m.key, true);
+      m.stored = true; renderModels();
+    } catch (e) {}
+  }
 }
 let switching = false;
 async function switchModel(id) {
@@ -991,7 +1017,8 @@ async function switchModel(id) {
   if (switching || (curModel && m.id === curModel.id)) { renderModels(); return; }
   switching = true;
   const prev = curModel;
-  $("bar").style.width = "0%"; $("loadtxt").textContent = "загружаю " + m.name; $("loader").hidden = false;
+  const quick = loaded.has(m.id);   // уже в памяти вкладки — без экрана загрузки
+  $("bar").style.width = "0%"; $("loadtxt").textContent = (m.stored ? "достаю из браузера " : "загружаю ") + m.name; $("loader").hidden = quick;
   try {
     await loadModel(m);
     setProfile("model", m.id);
@@ -1029,6 +1056,7 @@ $("modelsel").addEventListener("change", e => switchModel(e.target.value));
     setStatus("on", "на связи");
     canSend(); refocus();
     setTimeout(() => loadVision().catch(() => {}), 1500);   // зрение подгружаем, пока человек пишет
+    setTimeout(() => prefetchModels(), 20000);   // и остальные модели — в фоне, по одной части
   } catch (err) {
     $("loadtxt").textContent = "Не удалось загрузить веса: " + err.message;
   }
