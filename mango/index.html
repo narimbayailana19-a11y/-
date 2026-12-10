@@ -565,7 +565,19 @@ addPebbles(scene,ISL,150,1,a=>angNear(a,BANG,.2)||angNear(a,.2+.5/P1*TAU,.1));
  pier.rotation.y=-a;scene.add(pier)}
 // колодец в центре
 const well=new THREE.Group();{const st=new THREE.MeshStandardMaterial({color:0xa39b8c,roughness:.95,flatShading:true});
- for(let i=0;i<14;i++){const a=i/14*TAU;for(let j=0;j<3;j++){const m=new THREE.Mesh(new THREE.BoxGeometry(.5,.26,.32),st);const aa=a+(j%2)*TAU/28;m.position.set(Math.cos(aa)*1,.15+j*.25,Math.sin(aa)*1);m.rotation.y=-aa;m.castShadow=m.receiveShadow=true;well.add(m)}}
+ // каменная кладка: каждый камень своей формы — скруглённые края, сколы, бугорки; мох в швах, земля у основания
+ {const gs=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),v=new V3(),c=new V3(),tints=[0xa39b8c,0x9a9488,0xb0a796,0x8f8b84,0xa89c88];
+  const wellStone=(seed,hx,hy,hz)=>{const R=rnd(seed),g0=new THREE.BoxGeometry(2*hx,2*hy,2*hz,5,3,3);g0.deleteAttribute('normal');g0.deleteAttribute('uv');const g=mergeVertices(g0),p=g.attributes.position,cav=new Float32Array(p.count),r=.055+R()*.03,ph=[...Array(6)].map(()=>R()*TAU),
+    chip=[new V3(R()-.5,R()-.5,R()-.5).normalize(),R()*.02];
+   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);c.set(clamp(v.x,-hx+r,hx-r),clamp(v.y,-hy+r,hy-r),clamp(v.z,-hz+r,hz-r));const d=v.clone().sub(c);if(d.lengthSq()>0)d.setLength(r);v.copy(c).add(d);
+    const n=.012*Math.sin(v.x*23+ph[0])*Math.sin(v.y*19+ph[1])+.008*Math.sin(v.z*31+ph[2]+v.x*9)+.005*Math.sin(v.x*61+ph[3])*Math.sin(v.y*57+ph[4]),k=d.length()>0?d.clone().normalize():new V3(0,1,0);v.addScaledVector(k,n);
+    const ex=v.dot(chip[0])-(Math.abs(chip[0].x)*hx+Math.abs(chip[0].y)*hy+Math.abs(chip[0].z)*hz-.03-chip[1]);if(ex>0)v.addScaledVector(chip[0],-ex);
+    cav[i]=1+n*12;p.setXYZ(i,v.x,v.y,v.z)}
+   g.computeVertexNormals();g.userData.cav=cav;return g};
+  for(let i=0;i<14;i++){const a=i/14*TAU;for(let j=0;j<3;j++){const id=i*3+j,aa=a+(j%2)*TAU/28,w=.24+hash(id)*.025,src=wellStone(400+id,w,.12+hash(id+50)*.012,.15+hash(id+90)*.015);
+    E.set((hash(id+7)-.5)*.06,-aa,(hash(id+9)-.5)*.06);Q.setFromEuler(E);M.compose(new V3(Math.cos(aa),.15+j*.25,Math.sin(aa)),Q,new V3(1,1,1));
+    gs.push(rockPiece(src,M,tints[(id*7)%5],{moss:.45,lich:1.1,dirt:.08}))}}
+  const m=new THREE.Mesh(mergeGeometries(gs),triMat(3,1.5));m.castShadow=m.receiveShadow=true;well.add(m)}
  // вода в колодце: отражает небо, рябь, блики солнца и круги от капель
  const inner=new THREE.Mesh(new THREE.CylinderGeometry(.87,.87,.5,40,1,true),new THREE.MeshStandardMaterial({color:0x4a4640,roughness:1,side:THREE.BackSide}));inner.position.y=.55;well.add(inner);
  const wellU={uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDrop:{value:[new THREE.Vector3(0,0,-99),new THREE.Vector3(0,0,-99),new THREE.Vector3(0,0,-99)]}};
