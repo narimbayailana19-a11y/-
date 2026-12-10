@@ -114,6 +114,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .pending button:hover { color: var(--ink); background: var(--line); }
 .pending button svg { width: 16px; height: 16px; }
 .bubble img { display: block; max-width: 100%; max-height: 260px; border-radius: 12px; }
+.codebox { margin: 8px 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); white-space: normal; }
+.codebar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.codebar .lang { margin-right: auto; font-weight: 600; letter-spacing: .02em; }
+.codebar button { font: inherit; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.codebar button.run { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.codebar button:disabled { opacity: .45; cursor: default; }
+.codebox pre { margin: 0; padding: 10px 12px; overflow-x: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+.console { border-top: 1px solid var(--line); padding: 8px 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
+.console .err { color: #c0392b; }
+.console .sys { color: var(--muted); font-style: italic; }
+.console form { display: flex; gap: 6px; margin-top: 4px; }
+.console input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--ink); }
 .pic { position: relative; width: fit-content; max-width: 100%; border-radius: 12px; overflow: hidden; }
 .pic .objshade { position: absolute; inset: 0; width: 100%; height: 100%; animation: appear 0.5s both; }
 .pic .objbox { position: absolute; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,0.35); animation: appear 0.5s both; }
@@ -349,7 +361,7 @@ svg.curve { width: 100%; height: auto; display: block; }
 <script src="vision.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const MAX_NEW = 56, MAX_NEW_LONG = 160;   // обычный ответ и «расскажи подробно»
+const FENCE = "```";   // код в ответе: между тройными кавычками
 let tok, gpt, meta, history = [], busy = false;
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem("aid_" + k)); } catch (e) { return null; } },
@@ -444,9 +456,80 @@ function addRow(who, text) {
   $("welcome").hidden = true;
   const row = document.createElement("div"); row.className = "row " + who;
   if (who === "bot") { const a = document.createElement("div"); a.className = "avatar sm"; a.textContent = "А"; a.setAttribute("aria-hidden", "true"); row.append(a); }
-  const b = document.createElement("div"); b.className = "bubble"; if (text) b.textContent = text;
+  const b = document.createElement("div"); b.className = "bubble";
+  if (text) { if (who === "bot" && text.includes(FENCE)) renderBot(b, text); else b.textContent = text; }
   row.append(b); $("thread").append(row); scrollDown();
   return b;
+}
+// ---------- код в ответе и запуск (кнопка ▶) ----------
+// Программа работает в отдельном потоке (Web Worker): зависшую можно остановить, страницу она не тронет.
+// В ней есть print(...) — строка в окне вывода и await input("вопрос") — поле ввода прямо под кодом.
+const WORKER_SRC = `
+const wait = new Map(); let n = 0;
+const show = (...a) => postMessage({ t: "out", s: a.map(x => typeof x === "object" ? JSON.stringify(x) : String(x)).join(" ") });
+self.print = show; console.log = show;
+self.input = (q = "") => new Promise(res => { const id = ++n; wait.set(id, res); postMessage({ t: "in", q: String(q), id }); });
+onmessage = async e => {
+  const d = e.data;
+  if (d.t === "ans") { const r = wait.get(d.id); wait.delete(d.id); r && r(d.s); return; }
+  try {
+    const AF = Object.getPrototypeOf(async function () {}).constructor;
+    await new AF("print", "input", d.code)(show, self.input);
+    postMessage({ t: "end" });
+  } catch (err) { postMessage({ t: "err", s: String(err && err.message || err) }); }
+};`;
+let workerUrl = null;
+function makeWorker() {
+  try { workerUrl = workerUrl || URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" })); return new Worker(workerUrl); }
+  catch (e) { return null; }
+}
+function renderBot(b, text) {
+  const parts = text.split(FENCE);
+  b.textContent = "";
+  const intro = parts[0].trim(), code = (parts[1] || "").replace(/^\n+|\n+$/g, ""), outro = parts.slice(2).join(FENCE).trim();
+  if (intro) b.append(document.createTextNode(intro));
+  const box = document.createElement("div"); box.className = "codebox";
+  box.innerHTML = '<div class="codebar"><span class="lang">JavaScript</span><button type="button" class="run">▶ Запустить</button><button type="button" class="stop" hidden>■ Стоп</button><button type="button" class="copy">Копировать</button></div><pre><code></code></pre><div class="console" hidden></div>';
+  box.querySelector("code").textContent = code;
+  const con = box.querySelector(".console"), run = box.querySelector(".run"), stop = box.querySelector(".stop");
+  let w = null, timer = null;
+  const line = (t, cls) => { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = t; con.append(d); con.scrollTop = con.scrollHeight; return d; };
+  const finish = (msg, cls) => {
+    clearTimeout(timer); if (w) w.terminate(); w = null;
+    con.querySelectorAll("form").forEach(f => f.remove());
+    if (msg) line(msg, cls || "sys");
+    run.disabled = false; run.textContent = "▶ Ещё раз"; stop.hidden = true;
+  };
+  // программа, которая долго ничего не спрашивает и не печатает, скорее всего зависла
+  const watchdog = () => { clearTimeout(timer); timer = setTimeout(() => finish("Программа слишком долго молчит — остановил.", "err"), 8000); };
+  run.onclick = () => {
+    con.hidden = false; con.textContent = ""; run.disabled = true; stop.hidden = false;
+    w = makeWorker();
+    if (!w) { finish("Браузер не дал запустить программу.", "err"); return; }
+    let printed = 0;
+    w.onmessage = e => {
+      const d = e.data;
+      if (d.t === "out") { if (++printed > 2000) return finish("Слишком много вывода — остановил.", "err"); line(d.s); watchdog(); }
+      else if (d.t === "in") {
+        clearTimeout(timer);
+        const f = document.createElement("form"), lab = document.createElement("span"), inp = document.createElement("input");
+        lab.textContent = d.q; inp.autocomplete = "off"; inp.setAttribute("aria-label", d.q || "ввод");
+        f.append(lab, inp); con.append(f); inp.focus(); con.scrollTop = con.scrollHeight;
+        f.onsubmit = ev => { ev.preventDefault(); const v = inp.value; f.remove(); line(d.q + v); w && w.postMessage({ t: "ans", id: d.id, s: v }); watchdog(); };
+      }
+      else if (d.t === "end") finish("Программа завершилась.");
+      else if (d.t === "err") finish("Ошибка: " + d.s, "err");
+    };
+    w.onerror = e => { e.preventDefault(); finish("Ошибка: " + (e.message || "не запустилась"), "err"); };
+    w.postMessage({ t: "run", code }); watchdog();
+  };
+  stop.onclick = () => finish("Остановлено.");
+  box.querySelector(".copy").onclick = async e => {
+    try { await navigator.clipboard.writeText(code); e.target.textContent = "Скопировано"; } catch (err) { e.target.textContent = "Не вышло"; }
+    setTimeout(() => e.target.textContent = "Копировать", 1500);
+  };
+  b.append(box);
+  if (outro) b.append(document.createTextNode(outro));
 }
 function addNote(text) {
   const n = document.createElement("div"); n.className = "note"; n.textContent = text; $("thread").append(n); scrollDown();
@@ -500,13 +583,16 @@ async function answer() {
   }
   const want = replyLang || targetLang(history);   // язык выбран вручную — отвечаем только на нём
   // пример с числами: решаем его несколько раз аккуратно и берём ответ, который получался чаще всего
-  const math = isMath(history[history.length - 1] || "");
+  const last = history[history.length - 1] || "";
+  const code = !!curModel.code && isCode(last);   // «напиши игру угадай число»: код, две попытки, без истории
+  const math = !code && isMath(last);
+  if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2 });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
   // длинный ответ дольше считается, поэтому вариантов придумываем меньше
-  const long = !math && wantsLong(history[history.length - 1] || "");
-  const maxNew = long ? MAX_NEW_LONG : MAX_NEW;
+  const long = !math && !code && wantsLong(last);
+  const maxNew = code ? CODE_MAX : long ? curModel.maxNewLong : curModel.maxNew;
   if (long) s.ncand = Math.min(s.ncand, 3);
-  const fresh = math || freshContext(history) || knowledgeQ(history[history.length - 1] || "") || (long && newTopic(history[history.length - 1] || ""));
+  const fresh = code || math || freshContext(history) || knowledgeQ(history[history.length - 1] || "") || (long && newTopic(history[history.length - 1] || ""));
   // «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
   let ctx = fresh ? history.slice(-1) : long ? history.slice(-3) : history;
   const lastLang = langOf(history[history.length - 1] || "");
@@ -572,8 +658,9 @@ async function answer() {
     scrollDown();
     await new Promise(r => setTimeout(r, 22));
   }
-  const final = personalize(best.text, profile.name, history, KEEP);
-  if (final !== best.text) bubble.textContent = final;   // подставили имя: показываем текстом
+  const final = best.text.includes(FENCE) ? best.text : personalize(best.text, profile.name, history, KEEP);
+  if (final.includes(FENCE)) renderBot(bubble, final);   // код: блок с кнопкой ▶
+  else if (final !== best.text) bubble.textContent = final;   // подставили имя: показываем текстом
   history.push(final);
 }
 
@@ -623,12 +710,17 @@ $("form").addEventListener("submit", async e => {
   busy = false; canSend(); setStatus("on", "на связи"); refocus();
 });
 // ---------- зрение ----------
-let vision = null, objmap = null, visionLoading = null;
+let vision = null, vision2 = null, objmap = null, visionLoading = null, vision2Loading = null;
 const OBJ_THR = 0.65;   // порог «здесь предмет» (подобран на фото Open Images с рамками)
 function loadVision() {   // сети зрения маленькие (2,7 МБ + 0,4 МБ): качаем в фоне после загрузки Аида
   const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f + ": " + r.status); return r.json(); });
   return visionLoading ||= Promise.all([get("vision.json"), get("objmap.json")])
     .then(([j, o]) => { vision = new Vision(j); objmap = new ObjMap(o); }).catch(e => { visionLoading = null; throw e; });
+}
+// зрение v2 у модели plus: картинка 64×64, 238 категорий (vision2.py)
+function loadVision2() {
+  const get = f => fetch(f).then(r => { if (!r.ok) throw new Error(f + ": " + r.status); return r.json(); });
+  return vision2Loading ||= get("vision2.json").then(j => { vision2 = new Vision(j); vision2.plan = j.plan; }).catch(e => { vision2Loading = null; throw e; });
 }
 // на картинке в чате: фон темнее, вокруг предмета рамка
 function showObject(pic, m, box) {
@@ -669,9 +761,10 @@ async function sendImage(file) {
     setStatus("busy", "смотрю на картинку");
     const bot = addRow("bot", "…");
     await loadVision();
-    const res = await lookAt(vision, im), m = objmap.map(im), box = objectBox(m, OBJ_THR);
+    const eyes = curModel && curModel.vision2 ? (await loadVision2(), vision2) : vision;
+    const res = await lookAt(eyes, im), m = objmap.map(im), box = objectBox(m, OBJ_THR);
     showObject(pic, m, box);
-    const text = describeSeen(res, lang) + (box ? wherePhrase(box, lang) : "") + (caption ? captionCheck(res, caption, lang) : "");
+    const text = describeSeen(res, lang) + (box ? wherePhrase(box, lang) : "") + (caption ? captionCheck(res, caption, lang, eyes.nClasses) : "");
     bot.textContent = text;
     history.push(caption ? normalize(caption, lang) : PIC_Q[lang], text);
     renderCands(res.top.map(([i, p]) => ({ text: SEEN[i][VLI[lang]], score: p })));
@@ -853,8 +946,9 @@ async function getWeights(meta, key) {
 }
 // ---------- выбор модели ----------
 const MODELS = [
-  { id: "auto", name: "AID 1 auto free", meta: "meta.json", key: "w", about: "31.7 млн параметров · быстрее отвечает" },
-  { id: "easy", name: "AID 1 Easy free", meta: "meta2.json", key: "w2", about: "52.9 млн параметров · знает рецепты и помогает в быту" },
+  { id: "auto", name: "AID 1 auto free", meta: "meta.json", key: "w", about: "31.7 млн параметров · быстрее отвечает", maxNew: 56, maxNewLong: 160 },
+  { id: "easy", name: "AID 1 Easy free", meta: "meta2.json", key: "w2", about: "52.9 млн параметров · знает рецепты и помогает в быту", maxNew: 56, maxNewLong: 160 },
+  { id: "plus", name: "AID 1 Easy free plus", meta: "meta3.json", key: "w3", about: "70.6 млн параметров · отвечает подробнее и пишет маленький код с кнопкой ▶", maxNew: 200, maxNewLong: 340, code: true, vision2: true },
 ];
 let curModel = null;
 const modelOf = id => MODELS.find(m => m.id === id && m.ok !== false) || MODELS[0];

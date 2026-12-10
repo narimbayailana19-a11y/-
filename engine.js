@@ -234,6 +234,11 @@ const FOLLOWUP = /(^|[^\p{L}])(это|этот|that|it|this)([^\p{L}]|$)|мұн�
 const MATH_RE = /[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[0-9]+|[0-9]+\D{0,20}(кейін|после|after)/i;
 const MATH_VOTES = 9;
 function isMath(t) { return MATH_RE.test(t); }
+// просят написать программу — как is_code в chat.py: отвечаем кодом, без истории и без штрафа за повторы
+const CODE_RE = /(код|программ|скрипт|javascript|(?<!\p{L})js(?!\p{L})|(?<!\p{L})code(?!\p{L})|program|script|бағдарлама)|(угада|отгад|guess|санды тап|сан таб|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)/iu;
+const CODE_ASK = /напиш|сдела|написа|код|write|make|code|жаз|жаса|хочу|программ|program|бағдарлама/i;
+const CODE_MAX = 300;
+function isCode(t) { return CODE_RE.test(t) && CODE_ASK.test(t); }
 // просят рассказать подробно или объяснить — как wants_long в chat.py
 const LONG_RE = new RegExp("подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\\bwhy\\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще|посоветуй|дай совет|помоги|help me|advice|кеңес бер|көмектес", "i");
 // «Кто такой Гагарин?» — вопрос о мире, на него отвечаем без старого разговора (как knowledge_q в chat.py)

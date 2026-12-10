@@ -54,11 +54,40 @@ const SEEN = [
   ["валторна", "валторна", "a French horn"], ["ромашка", "түймедақ", "a daisy"], ["одуванчик", "бақбақ", "a dandelion"],
   // фото из iNaturalist и Open Images
   ["шиншилла", "шиншилла", "a chinchilla"],
+  // зрение v2 (vision2.py): ещё 82 категории из Open Images — их знает только новая сеть
+  ["книга", "кітап", "a book"], ["обувь", "аяқ киім", "shoes"], ["банан", "банан", "a banana"], ["торт", "торт", "a cake"],
+  ["хлеб", "нан", "bread"], ["морковь", "сәбіз", "a carrot"], ["помидор", "қызанақ", "a tomato"], ["яйцо", "жұмыртқа", "an egg"],
+  ["шляпа", "қалпақ", "a hat"], ["солнечные очки", "күн көзілдірігі", "sunglasses"], ["очки", "көзілдірік", "glasses"],
+  ["рюкзак", "рюкзак", "a backpack"], ["сумка", "сөмке", "a handbag"], ["скамейка", "орындық", "a bench"],
+  ["светофор", "бағдаршам", "a traffic light"], ["дверь", "есік", "a door"], ["окно", "терезе", "a window"],
+  ["плюшевый мишка", "ойыншық аю", "a teddy bear"], ["воздушный шарик", "әуе шары", "a balloon"], ["свеча", "балауыз шам", "a candle"],
+  ["ручка", "қалам", "a pen"], ["ложка", "қасық", "a spoon"], ["вилка", "шанышқы", "a fork"], ["нож", "пышақ", "a knife"],
+  ["чайник", "шәйнек", "a kettle"], ["холодильник", "тоңазытқыш", "a fridge"], ["раковина", "раковина", "a sink"],
+  ["унитаз", "унитаз", "a toilet"], ["ванна", "ванна", "a bathtub"], ["микроволновка", "микротолқынды пеш", "a microwave"],
+  ["стиральная машина", "кір жуғыш машина", "a washing machine"], ["коза", "ешкі", "a goat"], ["овца", "қой", "a sheep"],
+  ["свинья", "шошқа", "a pig"], ["курица", "тауық", "a chicken"], ["жираф", "керік", "a giraffe"], ["зебра", "зебра", "a zebra"],
+  ["обезьяна", "маймыл", "a monkey"], ["брокколи", "брокколи", "broccoli"], ["лимон", "лимон", "a lemon"], ["виноград", "жүзім", "grapes"],
+  ["арбуз", "қарбыз", "a watermelon"], ["ананас", "ананас", "a pineapple"], ["картошка", "картоп", "a potato"],
+  ["огурец", "қияр", "a cucumber"], ["мороженое", "балмұздақ", "ice cream"], ["пончик", "пончик", "a doughnut"],
+  ["гамбургер", "гамбургер", "a hamburger"], ["бутерброд", "бутерброд", "a sandwich"], ["печенье", "печенье", "a cookie"],
+  ["кекс", "кекс", "a muffin"], ["блины", "құймақ", "pancakes"], ["макароны", "макарон", "pasta"], ["монитор", "монитор", "a monitor"],
+  ["компьютерная мышь", "компьютер тінтуірі", "a computer mouse"], ["планшет", "планшет", "a tablet"],
+  ["зубная щётка", "тіс щеткасы", "a toothbrush"], ["новогодняя ёлка", "шырша", "a New Year tree"], ["снеговик", "аққала", "a snowman"],
+  ["мяч", "доп", "a ball"], ["воздушный змей", "батпырауық", "a kite"], ["скейтборд", "скейтборд", "a skateboard"],
+  ["теннисная ракетка", "теннис ракеткасы", "a tennis racket"], ["пожарный гидрант", "өрт гидранты", "a fire hydrant"],
+  ["маяк", "маяк", "a lighthouse"], ["палатка", "шатыр", "a tent"], ["ваза", "ваза", "a vase"], ["подушка", "жастық", "a pillow"],
+  ["рамка для фото", "сурет жақтауы", "a picture frame"], ["комнатное растение", "бөлме өсімдігі", "a houseplant"],
+  ["монета", "тиын", "a coin"], ["галстук", "галстук", "a tie"], ["платье", "көйлек", "a dress"], ["джинсы", "джинсы", "jeans"],
+  ["лестница", "баспалдақ", "stairs"], ["колесо", "дөңгелек", "a wheel"], ["барабан", "барабан", "a drum"],
+  ["скрипка", "скрипка", "a violin"], ["труба", "керней", "a trumpet"], ["виолончель", "виолончель", "a cello"],
+  ["бокал", "бокал", "a glass"], ["кувшин", "құмыра", "a jug"],
 ];
 const VLI = { ru: 0, kk: 1, en: 2 };
 
 class Vision {
   constructor(j) {
+    this.size = j.size || 32;
+    const fc = j.ops.filter(o => o[0] === "fc").pop(); this.nClasses = fc ? fc[3] : 0;   // сколько категорий знает сеть   // сторона входной картинки: 32 у первой сети, 64 у второй
     this.ops = j.ops; this.mean = j.mean; this.std = j.std; this.ctxL = j.ctx; this.outL = j.out; this.scales = j.scales; this.biases = j.biases;
     const raw = Uint8Array.fromBase64 ? Uint8Array.fromBase64(j.w) : Uint8Array.from(atob(j.w), c => c.charCodeAt(0));
     const q = new Int8Array(raw.buffer); this.W = []; let off = 0;
@@ -106,11 +135,12 @@ class Vision {
     }
     return y;
   }
-  // rgb: Float32Array [3][32][32] со значениями 0..255 → логиты 110 категорий
+  // rgb: Float32Array [3][S][S] со значениями 0..255 → логиты категорий
   forward(rgb) {
     // нормировка входа, как при обучении: (x/255 - mean) / std
-    let x = new Float32Array(rgb.length), c = 3, h = 32, w = 32;
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 1024; i++) x[k * 1024 + i] = (rgb[k * 1024 + i] / 255 - this.mean[k]) / this.std[k];
+    const S = this.size, N = S * S;
+    let x = new Float32Array(rgb.length), c = 3, h = S, w = S;
+    for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) x[k * N + i] = (rgb[k * N + i] / 255 - this.mean[k]) / this.std[k];
     for (const op of this.ops) {
       if (op[0] === "conv") { x = this.conv(x, c, h, w, op[1], op[3]); c = op[3]; }
       else if (op[0] === "res") { const a = this.conv(x, c, h, w, op[1], c), b = this.conv(a, c, h, w, op[2], c); for (let i = 0; i < x.length; i++) b[i] += x[i]; x = b; }
@@ -194,30 +224,30 @@ function wherePhrase(b, lang) {
   return ` Находится ${P[v][h]} и занимает примерно ${part}% кадра, остальное — фон.`;
 }
 
-// картинка → несколько вырезов 32×32 (весь кадр, центр, отражения): ответ по ним усредняем
-function visionCrops(img) {
-  const S = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
-  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+// картинка → несколько вырезов S×S (весь кадр, центр, отражения): ответ по ним усредняем
+function visionCrops(img, S = 32, plan = [[1, 1.5], [0.8, 1], [0.6, 0.7]]) {
+  const m = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, N = S * S;
   const out = [];
-  for (const frac of [1, 0.8, 0.6]) {
-    const s = S * frac, sx = (W0 - s) / 2, sy = (H0 - s) / 2;
+  for (const [frac, wgt] of plan) {
+    const s = m * frac, sx = (W0 - s) / 2, sy = (H0 - s) / 2;
     // уменьшаем ступенями по 2 раза: так мелкие детали не превращаются в шум
     let src = img, sw = s, sxx = sx, syy = sy, size = s;
-    while (size / 2 > 32) {
+    while (size / 2 > S) {
       const cv = document.createElement("canvas"); size = Math.round(size / 2); cv.width = cv.height = size;
       const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sxx, syy, sw, sw, 0, 0, size, size);
       src = cv; sxx = syy = 0; sw = size;
     }
-    const cv = document.createElement("canvas"); cv.width = cv.height = 32;
-    const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sxx, syy, sw, sw, 0, 0, 32, 32);
-    const d = g.getImageData(0, 0, 32, 32).data;
+    const cv = document.createElement("canvas"); cv.width = cv.height = S;
+    const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sxx, syy, sw, sw, 0, 0, S, S);
+    const d = g.getImageData(0, 0, S, S).data;
     for (const flip of [false, true]) {
-      const x = new Float32Array(3 * 1024);
-      for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) {
-        const p = (i * 32 + (flip ? 31 - j : j)) * 4;
-        for (let c = 0; c < 3; c++) x[c * 1024 + i * 32 + j] = d[p + c];
+      const x = new Float32Array(3 * N);
+      for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) {
+        const p = (i * S + (flip ? S - 1 - j : j)) * 4;
+        for (let c = 0; c < 3; c++) x[c * N + i * S + j] = d[p + c];
       }
-      out.push({ x, w: frac === 1 ? 1.5 : frac === 0.8 ? 1 : 0.7 });
+      out.push({ x, w: wgt });
     }
   }
   return out;
@@ -258,7 +288,7 @@ function mainColors(img) {
 }
 
 async function lookAt(vision, img) {
-  const crops = visionCrops(img), acc = new Float32Array(SEEN.length); let wsum = 0;
+  const crops = visionCrops(img, vision.size, vision.plan || undefined), acc = new Float32Array(SEEN.length); let wsum = 0;
   for (const { x, w } of crops) {
     const lg = vision.forward(x), m = Math.max(...lg); let z = 0;
     const p = lg.map(v => Math.exp(v - m)); for (const v of p) z += v;
@@ -299,12 +329,12 @@ function describeSeen(res, lang) {
 // разговорные синонимы: «кот» — тоже кошка
 const ALIAS = { 103: ["кот", "котик", "котенок", "kitten", "kitty", "мысығ"], 105: ["пес", "щенок", "собачк", "puppy", "doggy", "күшік"],
   101: ["автомобиль", "авто", "тачк", "машинк"], 100: ["самолет"], 102: ["птичк", "воробей", "голубь"], 107: ["конь", "лошадк"], 155: ["шиншил", "chinchilla"] };
-function captionNames(caption) {
+function captionNames(caption, limit = SEEN.length) {
   const t = " " + caption.toLowerCase().replace(/ё/g, "е") + " ";
   let best = -1, len = 0;
   for (const [i, ws] of Object.entries(ALIAS)) for (const w of ws)   // синоним — целое слово (плюс короткое окончание)
     if (new RegExp(`[^a-zа-яәғқңөұүһі]${w}[a-zа-яәғқңөұүһі]{0,3}[^a-zа-яәғқңөұүһі]`).test(t) && w.length > len) { best = +i; len = w.length; }
-  SEEN.forEach((names, i) => names.forEach((n, k) => {
+  SEEN.slice(0, limit).forEach((names, i) => names.forEach((n, k) => {
     n = n.toLowerCase().replace(/ё/g, "е").replace(/^(a|an|the) /, "");
     const stem = k < 2 && n.length > 4 && !n.includes(" ") ? n.slice(0, -1) : n;   // кошка → кошк: ловит «кошку», «кошки»
     const re = new RegExp(`[^a-zа-яәғқңөұүһі]${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
@@ -312,8 +342,8 @@ function captionNames(caption) {
   }));
   return best;
 }
-function captionCheck(res, caption, lang) {
-  const m = captionNames(caption); if (m < 0) return "";
+function captionCheck(res, caption, lang, limit) {
+  const m = captionNames(caption, limit); if (m < 0) return "";
   const k = VLI[lang] ?? 0, named = SEEN[m][k];
   const rank = res.top.findIndex(([i, p]) => i === m && (p > 0.06 || i === res.top[0][0]));
   const T = {
