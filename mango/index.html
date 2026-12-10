@@ -1124,14 +1124,60 @@ const SHELLS=[{n:'Гребешок',w:30},{n:'Каури',w:25},{n:'Витая �
 const FISH=[{n:'Рыба-клоун',c:0xff7a2a,w:30},{n:'Жёлтый хирург',c:0xffd23a,w:26},{n:'Голубой танг',c:0x3f8cff,w:22},{n:'Розовый губан',c:0xff5a9a,w:16},{n:'Золотая рыбка',c:0xffc400,w:6,gold:1}];
 const pickW=L=>{let r=Math.random()*L.reduce((s,x)=>s+x.w,0);for(let i=0;i<L.length;i++){r-=L[i].w;if(r<=0)return i}return 0};
 S.col??={shell:[0,0,0,0,0,0],fish:[0,0,0,0,0],bottle:0,spl:0};S.ach??={};S.shells??=[0,1,2].map(()=>({a:Math.random()*TAU,r:13.3+Math.random()*1.1,k:pickW(SHELLS)}));S.shT??=Date.now()+8*60000;S.btT??=Date.now()+45000;
-function shellMesh(k){const g=new THREE.Group(),M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.35,metalness:.05,...o});let m;
- if(k===0){m=new THREE.Mesh(new THREE.SphereGeometry(.2,14,6,0,Math.PI).scale(1,1,.3).rotateX(-Math.PI/2),M(0xff9f8a));for(let i=0;i<7;i++){const r=new THREE.Mesh(new THREE.BoxGeometry(.016,.02,.2),M(0xe8604f));r.position.set(0,.05,0);r.rotation.y=(i-3)*.33;r.translateZ(.09);g.add(r)}}
- else if(k===1)m=new THREE.Mesh(new THREE.SphereGeometry(.12,16,10).scale(1,.62,1.45),M(0x9a5a2e,{roughness:.12}));
- else if(k===2){m=new THREE.Mesh(new THREE.ConeGeometry(.1,.34,12,6).rotateZ(Math.PI/2),M(0xf2dcb4));m.geometry.translate(0,.07,0)}
- else if(k===3){const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i/10*TAU,r=i%2?.07:.2;s[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}m=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.04,bevelEnabled:true,bevelSize:.02,bevelThickness:.02}).rotateX(-Math.PI/2),M(0xff7a2e,{roughness:.8}))}
- else if(k===4){m=new THREE.Mesh(new THREE.TorusGeometry(.11,.08,10,20,Math.PI*1.7).scale(1,1,.6).rotateX(Math.PI/2),M(0xfff4e6));m.position.y=.07;const st=new THREE.Mesh(new THREE.TorusGeometry(.11,.083,6,20,Math.PI*.9).scale(1,1,.62).rotateX(Math.PI/2),M(0xc0562e));st.position.y=.07;g.add(st)}
- else{m=new THREE.Mesh(new THREE.SphereGeometry(.2,14,6,0,TAU,0,Math.PI/2).scale(1,.25,1.1),M(0x8d8a94,{roughness:.6}));const p=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),M(0xfffaf2,{roughness:.08,metalness:.4,emissive:0x443c40}));p.position.y=.08;g.add(p)}
- g.add(m);g.traverse(x=>{if(x.isMesh)x.castShadow=true});const px=new THREE.Mesh(new THREE.SphereGeometry(.55,8,6),new THREE.MeshBasicMaterial());px.visible=false;g.add(px);g.userData.px=px;return g}
+// ракушки: настоящие формы (рёбра, спирали, бугорки), узоры и перламутр; геометрия строится один раз
+const SHELL_KIT=(()=>{const C=(h)=>new THREE.Color(h),c1=new THREE.Color();
+ const surf=(nu,nv,f)=>{const pos=[],col=[],uv=[],idx=[],p=new V3(),c=new THREE.Color();
+  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const u=i/nu,v=j/nv;f(u,v,p,c);pos.push(p.x,p.y,p.z);col.push(c.r,c.g,c.b);uv.push(u,v)}
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+1,d=a+nu+1,e=d+1;idx.push(a,d,b,b,d,e)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g};
+ const vm=(o={})=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,side:THREE.DoubleSide,...o});
+ const K={};
+ // 0 гребешок: веер из 18 рёбер, волнистый край, полосы роста, «ушки» у замка
+ {const base=C(0xf08a6a),rib=C(0xffc2a8),dk=C(0xb8503a),cr=C(0xfff0de);
+  const g=surf(90,30,(u,v,p,c)=>{const th=(u-.5)*2.4,rp=.5+.5*Math.cos(th*18),t=v,R=.2*(1+.03*rp);
+   p.set(Math.sin(th)*t*R,.04*Math.sin(Math.PI*(.12+.88*t))*Math.cos(th*.8)+.016*rp*t*Math.sin(Math.PI*Math.min(1,t*1.4))+.002,-.075+Math.cos(th)*t*R);
+   const band=Math.sin(t*46)*.5+.5,zz=smooth(.55,.8,Math.sin(t*9+Math.abs(th)*3+Math.sin(th*18)*.3));
+   c.copy(base).lerp(dk,Math.pow(1-rp,3)*.55*t).lerp(rib,rp*rp*.5).lerp(dk,(1-band)*.2*t).lerp(cr,zz*.5).lerp(cr,smooth(.2,0,t)*.6)});
+  const ears=surf(10,4,(u,v,p,c)=>{const x=(u-.5)*.16,z=-.08+v*.05*(1-Math.abs(u-.5)*1.2);p.set(x,.012+.006*Math.sin(u*40),z);c.copy(base).lerp(cr,.4+.2*Math.sin(u*30))});
+  K[0]={geos:[g,ears],mat:vm({roughness:.55})}}
+ // 1 каури: гладкая блестящая, пятнистая спинка, светлое плоское брюшко
+ {const T=ctex(256,128,(x,w,h)=>{const gr=x.createLinearGradient(0,0,w,0);[[0,'#f8eee0'],[.12,'#f8eee0'],[.38,'#f4e6d0'],[.5,'#c99a6a'],[.62,'#8a4e26'],[.75,'#6e3a1a'],[.88,'#8a4e26'],[1,'#c99a6a']].forEach(([o,c])=>gr.addColorStop(o,c));x.fillStyle=gr;x.fillRect(0,0,w,h);
+   const R=rnd(8);for(let i=0;i<420;i++){const px=w*(.47+R()*.5),py=R()*h,r=.8+R()*2.4,lt=R()<.6;x.fillStyle=lt?`rgba(255,240,215,${.45+R()*.4})`:`rgba(40,18,8,${.45+R()*.4})`;x.beginPath();x.ellipse(px,py,r,r*1.6,0,0,TAU);x.fill()}
+   x.strokeStyle='rgba(250,235,210,.55)';x.lineWidth=1.5;x.beginPath();for(let i=0;i<=h;i+=3)x.lineTo(w*.75+Math.sin(i*.12)*1.5,i);x.stroke();
+   x.strokeStyle='rgba(150,95,55,.6)';x.lineWidth=1;for(let i=6;i<h-4;i+=5){x.beginPath();x.moveTo(w*.25-5,i);x.lineTo(w*.25+5,i);x.stroke()}x.fillStyle='rgba(70,40,20,.8)';x.fillRect(w*.25-1.5,0,3,h)});
+  const g=new THREE.SphereGeometry(.12,40,24).rotateX(Math.PI/2).scale(1,.62,1.45),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);if(y<-.02)p.setY(i,-.02+(y+.02)*.35)}g.translate(0,.035,0);g.computeVertexNormals();
+  K[1]={geos:[g],mat:new THREE.MeshPhysicalMaterial({map:T,roughness:.12,clearcoat:1,clearcoatRoughness:.06})}}
+ // 2 витая раковина: коническая спираль из 4.5 оборотов, шипики на плечиках, коричневые спиральные полосы
+ {const turns=4.5,TH=turns*TAU,b=Math.log(14)/TH,cream=C(0xf2dcb4),br=C(0x9a5a34),pk=C(0xf4b4a0);
+  const g=surf(28,160,(u,v,p,c)=>{const th=v*TH,e=Math.exp(-b*th),ph=u*TAU,rr=.05*e,ax=.27*(1-e);
+   let rho=.048*e*(1+.25*smooth(.025,0,v))*(1+.13*Math.pow(Math.max(0,Math.sin(th*9)),3)*Math.max(0,Math.cos(ph-.6)));
+   const cs=Math.cos(th),sn=Math.sin(th);p.set(ax-rho*Math.sin(ph)*.9,rr*cs+rho*Math.cos(ph)*cs,rr*sn+rho*Math.cos(ph)*sn);
+   const st=smooth(.3,.6,Math.sin(ph*4+1));c.copy(cream).lerp(br,st*.75).multiplyScalar(.88+.12*Math.sin(th*38)).lerp(pk,smooth(.03,0,v)*.7)});
+  g.rotateZ(.08);g.translate(-.12,.06,0);K[2]={geos:[g],mat:vm({roughness:.4})}}
+ // 3 морская звезда: пять толстых лучей, бугорки-шипики, тёмный центр
+ {const base=C(0xff7a2e),ctr=C(0xc84a18),bump=C(0xffd08a);
+  const g=surf(150,18,(u,v,p,c)=>{const a=u*TAU,arm=Math.pow(Math.abs(Math.cos(a*5/2)),1.6),R=.06+.14*arm,t=v,r=t*R;
+   const bm=Math.pow(Math.max(0,Math.sin(r*140)*Math.sin(a*55)),3);p.set(Math.cos(a)*r,.004+.036*(1-Math.pow(t,1.6))*(.55+.45*arm)+.006*bm*(1-t*.5),Math.sin(a)*r);
+   c.copy(base).lerp(ctr,smooth(.35,0,r/.2)*.7).lerp(bump,bm*.8).lerp(bump,smooth(.85,1,t)*.25)});
+  K[3]={geos:[g],mat:vm({roughness:.8})}}
+ // 4 наутилус: логарифмическая спираль, «тигровые» полосы, гладкий белый край у устья
+ {const b=Math.log(2.6)/TAU,TH=2.5*TAU,cream=C(0xfff4e6),br=C(0xa8502a),ins=C(0xd8c0d8);
+  const g=surf(30,140,(u,v,p,c)=>{const th=v*TH,e=Math.exp(b*(th-TH)),ph=u*TAU,rc=.11*e,rho=.085*e,cs=Math.cos(th),sn=Math.sin(th);
+   p.set(cs*(rc+rho*Math.cos(ph)),rho*.72*Math.sin(ph),sn*(rc+rho*Math.cos(ph)));
+   const s=smooth(.15,.45,Math.sin(th*7+.8*Math.sin(ph*2)+Math.cos(ph)*.8))*smooth(1.05,.93,e);c.copy(cream).lerp(br,s*.85).lerp(ins,smooth(.975,1,v)*.9)});
+  const cap=surf(30,6,(u,v,p,c)=>{const ph=u*TAU,rc=.11,rho=.085*v;p.set(rc+rho*Math.cos(ph),rho*.72*Math.sin(ph),0);c.copy(C(0x5a3a40)).lerp(ins,smooth(.3,1,v))});cap.rotateY(-TH);
+  g.translate(.03,.06,0);cap.translate(.03,.06,0);K[4]={geos:[g,cap],mat:new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.28,clearcoat:.6,clearcoatRoughness:.2,side:THREE.DoubleSide})}}
+ // 5 устрица с жемчужиной: шершавый слоистый край, перламутр внутри, переливающаяся жемчужина
+ {const rim=C(0x8d8494),rim2=C(0x6e6676),R=a=>.19*(1+.12*Math.sin(3*a+1)+.06*Math.sin(7*a));
+  const nac=surf(60,14,(u,v,p,c)=>{const a=u*TAU,t=v*.86,r=t*R(a);p.set(Math.cos(a)*r,.008+.05*t*t,Math.sin(a)*r*1.2);const n1=RN(a*3,t*6,2),n2=RN(t*8,a*2,5);c.set(0xf2eef0).lerp(C(0xf0c8d8),smooth(.4,.8,n1)*.6).lerp(C(0xc8d8f0),smooth(.45,.85,n2)*.55).lerp(C(0xd0f0e0),smooth(.7,.9,Math.sin(t*30+a*3)*.5+.5)*.3).lerp(C(0xa898b0),smooth(.6,.86,t)*.55)});
+  const rg=surf(60,10,(u,v,p,c)=>{const a=u*TAU,t=.84+v*.24,r=t*R(a),ly=Math.sin(t*90+a*2)*.5+.5;p.set(Math.cos(a)*r,.008+.05*t*t+.007*ly-.03*smooth(.95,1.08,t),Math.sin(a)*r*1.2);c.copy(rim).lerp(rim2,ly*.6).multiplyScalar(.85+.3*RN(a*4,t*9,1))});
+  K[5]={geos:[nac,rg],mats:[new THREE.MeshPhysicalMaterial({vertexColors:true,color:0xf4ede8,roughness:.22,metalness:.1,iridescence:1,iridescenceIOR:1.35,iridescenceThicknessRange:[200,600],side:THREE.DoubleSide}),vm({roughness:.9})],
+   pearl:new THREE.MeshPhysicalMaterial({color:0xfff4ea,sheen:1,sheenColor:0xffd8e8,roughness:.1,metalness:.05,iridescence:.7,iridescenceIOR:1.4,clearcoat:1,emissive:0x443c40})}}
+ return K})();
+function shellMesh(k){const g=new THREE.Group(),K=SHELL_KIT[k];
+ K.geos.forEach((geo,i)=>{const m=new THREE.Mesh(geo,K.mats?K.mats[i]:K.mat);m.castShadow=true;g.add(m)});
+ if(K.pearl){const p=new THREE.Mesh(new THREE.SphereGeometry(.05,24,16),K.pearl);p.position.y=.055;p.castShadow=true;g.add(p)}
+ const px=new THREE.Mesh(new THREE.SphereGeometry(.55,8,6),new THREE.MeshBasicMaterial());px.visible=false;g.add(px);g.userData.px=px;return g}
 const beachY=r=>r<13.9?lerp(.06,-.04,(r-12.9)):lerp(-.04,-.38,(r-13.9)/1.1);
 let shellObjs=[];
 // ракушка на пляже: i=1 — Большой остров (его пляж в 1.3 раза шире)
