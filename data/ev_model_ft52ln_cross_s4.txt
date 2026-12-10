@@ -1,0 +1,18 @@
+   ✗ [ru->kk] Что я люблю делать? | ждём: Сен маған бұны айтқан жоқсың. | Аид: Сен тамақ пісіруді жақсы көресің.
+ru->kk: 5/6
+   ✗ [ru->en] Как меня зовут? | ждём: Your name is Юля. | Аид: Your name is Aid.
+   ✗ [ru->en] где я живу | ждём: You live in Atyrau. | Аид: You live in Kostanay.
+   ✗ [ru->en] Как зовут мою собаку? | ждём: Your dog's name is Тайсон. | Аид: Your dog's name is Milo.
+ru->en: 3/6
+   ✗ [kk->ru] Менің сүйікті түсім қандай? | ждём: Твой любимый цвет - синий. | Аид: Ты мне этого не говорил.
+   ✗ [kk->ru] Мен қай қалада тұрамын? | ждём: Ты живёшь в Алматы. | Аид: Ты живёшь в Астане.
+kk->ru: 4/6
+   ✗ [kk->en] Менің сүйікті түсім қандай? | ждём: Your favorite color is red. | Аид: Your favorite color is white.
+   ✗ [kk->en] менің атым кім | ждём: Your name is Нұрлан. | Аид: Your name is Aid.
+   ✗ [kk->en] мен не жегенді жақсы көремін | ждём: Your favorite food is pilaf. | Аид: Your favorite food is soup.
+kk->en: 3/6
+   ✗ [en->ru] what is my dog's name | ждём: Твою собаку зовут Luna. | Аид: Твою собаку зовут Дон.
+   ✗ [en->ru] What is my name? | ждём: Тебя зовут James. | Аид: Тебя зовутР.
+en->ru: 4/6
+en->kk: 6/6
+ВСЕГО: 25 / 36
