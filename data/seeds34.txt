@@ -1,0 +1,12 @@
+aid.pt s3 help ВСЕГО: 4 / 22
+aid.pt s3 cross ВСЕГО: 25 / 36
+aid.pt s3 mem ВСЕГО: 26 / 30
+model_ft52l.pt s3 help ВСЕГО: 6 / 22
+model_ft52l.pt s3 cross ВСЕГО: 26 / 36
+model_ft52l.pt s3 mem ВСЕГО: 26 / 30
+aid.pt s4 help ВСЕГО: 5 / 22
+aid.pt s4 cross ВСЕГО: 23 / 36
+aid.pt s4 mem ВСЕГО: 28 / 30
+model_ft52l.pt s4 help ВСЕГО: 7 / 22
+model_ft52l.pt s4 cross ВСЕГО: 24 / 36
+model_ft52l.pt s4 mem ВСЕГО: 27 / 30
