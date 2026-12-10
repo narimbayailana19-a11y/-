@@ -1,3 +1,4 @@
+import os
 """
 Шаг 3. Нейросеть — трансформер в стиле GPT, собранный вручную из простых слоёв.
 
@@ -35,6 +36,9 @@ class RMSNorm(nn.Module):
         return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * self.w
 
 
+SDPA = os.environ.get("SDPA", "1") == "1"
+
+
 class SelfAttention(nn.Module):
     """Механизм внимания: каждый токен «смотрит» на предыдущие и берёт из них информацию."""
 
@@ -54,12 +58,15 @@ class SelfAttention(nn.Module):
         q = q.view(B, T, self.h, self.hd).transpose(1, 2)
         k = k.view(B, T, self.h, self.hd).transpose(1, 2)
         v = v.view(B, T, self.h, self.hd).transpose(1, 2)
-        # насколько каждый токен «похож» на каждый предыдущий
-        att = (q @ k.transpose(-2, -1)) / math.sqrt(self.hd)
-        # запрещаем смотреть в будущее
-        att = att.masked_fill(~self.mask[:T, :T], float("-inf"))
-        att = torch.softmax(att, dim=-1)
-        y = att @ v
+        if SDPA:   # то же самое внимание, но без хранения матрицы T×T целиком (меньше памяти при обучении)
+            y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        else:
+            # насколько каждый токен «похож» на каждый предыдущий
+            att = (q @ k.transpose(-2, -1)) / math.sqrt(self.hd)
+            # запрещаем смотреть в будущее
+            att = att.masked_fill(~self.mask[:T, :T], float("-inf"))
+            att = torch.softmax(att, dim=-1)
+            y = att @ v
         y = y.transpose(1, 2).contiguous().view(B, T, D)
         return self.proj(y)
 
