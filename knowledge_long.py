@@ -312,6 +312,11 @@ EXPLAIN_LONG = {"ru": ["Объясни подробно: {q}", "{q} Объясн
 from help_data import HELP  # noqa: E402
 _seen = {q for e in EXPLAIN for q in e[0]["ru"]}
 EXPLAIN += [e for e in HELP if not set(e[0]["ru"]) & _seen]
+# старые темы (без рецептов и быта): их можно выбирать чаще, чтобы новые темы их не вытесняли (OLD_P)
+from recipes_data import RECIPES as _R, LIFE as _L  # noqa: E402
+_new = {id(e) for e in _R + _L}
+EXPLAIN_OLD = [e for e in EXPLAIN if id(e) not in _new]
+OLD_P = float(__import__("os").environ.get("OLD_P", 0))
 
 
 def entry_name(e):
@@ -357,7 +362,7 @@ def long_pairs(rnd, lang, n):
             ctx = [ask(rnd, lang, e), desc(e, lang), rnd.choice(MORE_Q[lang])]
             out.append((ctx, MORE[entry_name(e)][names[lang]]))
         else:                  # «почему?» коротко, «объясни подробно» длинно, «а подробнее?» — продолжение
-            qs, short, long = rnd.choice(EXPLAIN)
+            qs, short, long = rnd.choice(EXPLAIN_OLD if rnd.random() < OLD_P else EXPLAIN)
             q = rnd.choice(qs[lang])
             if rnd.random() < 0.4:   # тот же вопрос, но сказанный по-разному: «Подскажи, …», «Аид, …», без «?»
                 q = wrap(rnd, q, lang)
