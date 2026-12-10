@@ -1,0 +1,98 @@
+"""Зрение v2: та же свёрточная сеть с нуля, но вход 64×64 (было 32×32), сеть шире (48-96-192-384, 4,4 млн параметров)
+и 238 категорий (было 156). Учится на CIFAR (растянутом до 64), настоящих фото Caltech/Imagenette/цветов, шиншиллах
+и ~150 тысячах вырезов из Open Images (data/vision/prep_oi.py). Считается в bfloat16 (на этом процессоре есть AMX — в 3-4 раза быстрее).
+  VWIDTH=48,96,192,384 VCLASSES=238 python vision2.py <эпох> [выход.pt]"""
+import os, sys, time, numpy as np, torch, torch.nn.functional as F
+os.environ.setdefault("VWIDTH", "48,96,192,384"); os.environ.setdefault("VCLASSES", "238")
+from vision import Net, norm
+
+S, PAD = 64, 4
+
+
+def up(x):   # CIFAR 32×32 → 64×64 → с полями до 72×72, uint8 NHWC → NCHW
+    t = torch.tensor(x).permute(0, 3, 1, 2).float()
+    out = []
+    for k in range(0, len(t), 5000):
+        u = F.interpolate(t[k:k + 5000], size=(S, S), mode="bilinear", align_corners=False)
+        out.append(F.pad(u, (PAD,) * 4, mode="reflect").round().clamp(0, 255).to(torch.uint8))
+    return torch.cat(out)
+
+
+def nchw(x): return torch.tensor(x).permute(0, 3, 1, 2).contiguous()
+
+
+def load_all():
+    d = np.load("data/vision/train110.npz"); X = [up(d["x"])]; Y = [torch.tensor(d["y"]).long()]
+    parts = []
+    for f, rep_to in (("real72_train", 300), ("chin/chin72_train", 300), ("oi_train", 0)):
+        d = np.load(f"data/vision/{f}.npz"); x, y = nchw(d["x"]), torch.tensor(d["y"]).long()
+        if rep_to:   # редкие категории повторяем, чтобы за эпоху было хотя бы rep_to снимков
+            idx = []
+            for c in y.unique():
+                k = (y == c).nonzero().view(-1); idx.append(k.repeat(max(1, int(np.ceil(rep_to / len(k))))))
+            idx = torch.cat(idx); x, y = x[idx], y[idx]
+        X.append(x); Y.append(y); parts.append((f, len(y)))
+    print("картинок:", [("cifar", len(Y[0]))] + parts, flush=True)
+    return torch.cat(X), torch.cat(Y)
+
+
+def tests():
+    out = {}
+    d = np.load("data/vision/test110.npz"); out["cifar"] = (up(d["x"])[:, :, PAD:PAD + S, PAD:PAD + S], torch.tensor(d["y"]).long())
+    for name, f in (("фото", "real72_test"), ("шиншилла", "chin/chin72_test"), ("open images", "oi_test")):
+        d = np.load(f"data/vision/{f}.npz"); x = nchw(d["x"])[:, :, PAD:PAD + S, PAD:PAD + S].contiguous()
+        out[name] = (x, torch.tensor(d["y"]).long())
+    return out
+
+
+def augment(x):
+    n = len(x)
+    i, j = np.random.randint(0, 2 * PAD + 1, 2)
+    x = x[:, :, i:i + S, j:j + S].float()
+    flip = torch.rand(n) < 0.5; x[flip] = x[flip].flip(3)
+    # немного другой свет и цвет: как на разных камерах
+    x = x * (0.75 + 0.5 * torch.rand(n, 1, 1, 1)) + (torch.rand(n, 3, 1, 1) - 0.5) * 30
+    x = x.clamp(0, 255)
+    for k in range(n):   # вырез 24×24: учит узнавать по части предмета
+        a, b = np.random.randint(-12, S - 12, 2); x[k, :, max(a, 0):a + 24, max(b, 0):b + 24] = 0
+    return x
+
+
+@torch.no_grad()
+def evaluate(net, X, Y, classes=None):
+    net.eval(); c1 = c3 = 0
+    for k in range(0, len(X), 250):
+        x = norm(X[k:k + 250]).contiguous(memory_format=torch.channels_last)
+        with torch.autocast("cpu", dtype=torch.bfloat16):
+            l = (net(x) + net(x.flip(3))).float()
+        if classes is not None: l[:, classes:] = -1e9
+        t = l.topk(3, 1).indices; y = Y[k:k + 250]
+        c1 += (t[:, 0] == y).sum().item(); c3 += (t == y[:, None]).any(1).sum().item()
+    net.train(); return c1 / len(X), c3 / len(X)
+
+
+if __name__ == "__main__":
+    torch.set_num_threads(int(os.environ.get("THREADS", 2)))
+    epochs = int(sys.argv[1]) if len(sys.argv) > 1 else 20; out = sys.argv[2] if len(sys.argv) > 2 else "data/vision/net2.pt"
+    X, Y = load_all(); T = tests()
+    per_epoch = int(os.environ.get("PER_EPOCH", 120_000))   # эпоха — случайная выборка, иначе слишком долго
+    net = Net().to(memory_format=torch.channels_last); print("параметров:", sum(p.numel() for p in net.parameters()), flush=True)
+    B = 128; steps = epochs * (per_epoch // B)
+    opt = torch.optim.SGD(net.parameters(), lr=0.1, momentum=0.9, nesterov=True, weight_decay=5e-4)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, float(os.environ.get("VLR", 0.2)), total_steps=steps, pct_start=0.2)
+    start = 0
+    if os.path.exists(out + ".ck"):   # контейнер может перезапуститься: продолжаем с последней эпохи
+        ck = torch.load(out + ".ck"); net.load_state_dict(ck["net"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"]); start = ck["epoch"]
+        print("продолжаю с эпохи", start, flush=True)
+    t0 = time.time()
+    for ep in range(start, epochs):
+        perm = torch.randint(0, len(X), (per_epoch,))
+        for k in range(0, per_epoch - B + 1, B):
+            idx = perm[k:k + B]; x = norm(augment(X[idx])).contiguous(memory_format=torch.channels_last); y = Y[idx]
+            with torch.autocast("cpu", dtype=torch.bfloat16):
+                loss = F.cross_entropy(net(x).float(), y, label_smoothing=0.1)
+            opt.zero_grad(); loss.backward(); opt.step(); sched.step()
+        res = " | ".join(f"{n} {a:.3f}/{b:.3f}" for n, (a, b) in ((n, evaluate(net, *T[n])) for n in T))
+        print(f"эпоха {ep + 1}/{epochs} loss {loss.item():.3f} | {res} | {(time.time() - t0) / 60:.0f} мин", flush=True)
+        torch.save(net.state_dict(), out)
+        torch.save({"net": net.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "epoch": ep + 1}, out + ".ck")

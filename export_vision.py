@@ -29,6 +29,10 @@ for m in net.f:
 w = net.head.weight.detach().numpy() * 0.2; b = net.head.bias.detach().numpy() * 0.2
 ops.append(["fc", add(w, b), w.shape[1], w.shape[0]])
 raw = b"".join(blob)
-json.dump({"mean": MEAN.view(-1).tolist(), "std": STD.view(-1).tolist(), "ops": ops, "scales": scales, "biases": [[round(x, 6) for x in b] for b in biases],
-           "w": base64.b64encode(raw).decode()}, open("web/vision.json", "w"))
+import os
+extra = {"size": int(os.environ["VSIZE"])} if os.environ.get("VSIZE") else {}
+if os.environ.get("VPLAN"):   # вырезы для браузера: «доля кадра:вес,…»
+    extra["plan"] = [[float(a), float(b)] for a, b in (p.split(":") for p in os.environ["VPLAN"].split(","))]
+json.dump({**extra, "mean": MEAN.view(-1).tolist(), "std": STD.view(-1).tolist(), "ops": ops, "scales": scales, "biases": [[round(x, 6) for x in b] for b in biases],
+           "w": base64.b64encode(raw).decode()}, open(sys.argv[2] if len(sys.argv) > 2 else "web/vision.json", "w"))
 print("операций:", len(ops), "весов:", len(raw), "байт")

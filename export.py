@@ -11,7 +11,7 @@ import torch
 
 HERE = Path(__file__).parent
 ck = torch.load(HERE / "data" / os.environ.get("MODEL", "model.pt"), map_location="cpu")
-tokj = json.load(open(HERE / "data" / "tokenizer.json", encoding="utf-8"))
+tokj = json.load(open(os.environ.get("TOK", HERE / "data" / "tokenizer.json"), encoding="utf-8"))
 out = HERE / "web"
 out.mkdir(exist_ok=True)
 
@@ -81,7 +81,7 @@ for t in txt:
     keep |= set(re.findall(r"[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі]+", t))
 from lang import exclusive_tokens
 from tokenizer import BPETokenizer
-meta_ex = exclusive_tokens(BPETokenizer.load(HERE / "data" / "tokenizer.json"))
+meta_ex = exclusive_tokens(BPETokenizer.load(os.environ.get("TOK", HERE / "data" / "tokenizer.json")))
 meta = {"lang_exclusive": [list(map(int, x)) for x in meta_ex], "keep_words": sorted(keep), "stats": stats, "cfg": ck["cfg"], "tensors": tensors, "parts": parts, "size": len(blob),
         "ver": hashlib.sha1(bytes(blob)).hexdigest()[:12],   # браузер кэширует веса и узнаёт по нему, что они сменились
         "vocab": tokj["vocab"], "merges": tokj["merges"]}

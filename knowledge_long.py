@@ -4,6 +4,7 @@
 плюс ещё 2-3 предложения отсюда. Плюс вопросы «почему?» и «как?»: короткое объяснение,
 а на «объясни подробно» — длинное.
 """
+import os
 import random
 
 from knowledge import KB, _cap, ask, desc
@@ -345,6 +346,9 @@ def wrap(rnd, q, lang):
     return t.format(q=q[0].lower() + q[1:] if low else q)
 
 
+LONGER = float(os.environ.get("LONGER", 0))   # доля подробных ответов «коротко + по шагам» (модель 3)
+
+
 def long_pairs(rnd, lang, n):
     """n примеров (контекст, ответ) на языке lang: просьбы рассказать подробно и вопросы «почему»."""
     out = []
@@ -367,10 +371,11 @@ def long_pairs(rnd, lang, n):
             if rnd.random() < 0.4:   # тот же вопрос, но сказанный по-разному: «Подскажи, …», «Аид, …», без «?»
                 q = wrap(rnd, q, lang)
             k = rnd.random()
+            both = short[lang] + " " + long[lang]   # подробный ответ: сначала коротко, потом по шагам
             if k < 0.45:
-                out.append(([q], short[lang]))
+                out.append(([q], both if rnd.random() < LONGER else short[lang]))
             elif k < 0.8:
-                out.append(([rnd.choice(EXPLAIN_LONG[lang]).format(q=q)], long[lang]))
+                out.append(([rnd.choice(EXPLAIN_LONG[lang]).format(q=q)], both if rnd.random() < LONGER else long[lang]))
             else:
                 out.append(([q, short[lang], rnd.choice(MORE_Q[lang])], long[lang]))
     return out

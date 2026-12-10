@@ -25,13 +25,13 @@ ck = torch.load(HERE / "data" / os.environ.get("MODEL", "aid.pt"), map_location=
 model = GPT(Config(**ck["cfg"]))
 model.load_state_dict(ck["model"])
 model.eval()
-tok = BPETokenizer.load(HERE / "data" / "tokenizer.json")
+tok = BPETokenizer.load(os.environ.get("TOK", HERE / "data" / "tokenizer.json"))
 from lang import lang_of, target_lang, ban_lists, fresh_context
 import json as _json
 _ex = _json.load(open(HERE / "web" / "meta.json", encoding="utf-8")).get("lang_exclusive")
 BANS = ban_lists(tok, _ex)
-MAX_NEW = 56        # обычный ответ: 1-2 предложения
-MAX_NEW_LONG = 160  # «расскажи подробно», «почему?»: до 4-5 предложений
+MAX_NEW = int(os.environ.get("MAX_NEW", 56))        # обычный ответ: 1-2 предложения
+MAX_NEW_LONG = int(os.environ.get("MAX_NEW_LONG", 160))  # «расскажи подробно», «почему?»: до 4-5 предложений
 LONG_Q = re.compile(r"подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\bwhy\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще|посоветуй|дай совет|помоги|help me|advice|кеңес бер|көмектес", re.I)
 
 
@@ -146,6 +146,14 @@ MATH = re.compile(r"[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[
 
 
 MATH_VOTES = 9
+CODE_MAX = 300   # код: до ~250 токенов (code_data.py)
+CODE_Q = re.compile(r"(?i)(код|программ|скрипт|javascript|\bjs\b|\bcode\b|program|script|бағдарлама|кодын|кодты|\bкод\b)"
+                    r"|(угада|отгад|guess|санды тап|сан таб|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)")
+
+
+def is_code(t):
+    """Просьба написать программу: отвечаем кодом, без истории разговора и без штрафа за повторы."""
+    return bool(CODE_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|код|write|make|code|жаз|жаса|хочу|программ|program|бағдарлама", t))
 
 
 def is_math(t):
@@ -167,11 +175,14 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     if lang:   # язык ответа выбран вручную: всегда отвечаем на нём
         history[-1] = retarget_math(history[-1], lang)
     want = lang or target_lang(history)
-    math = is_math(history[-1])
+    code = is_code(history[-1])
+    math = not code and is_math(history[-1])
+    if code:
+        temperature, rep_penalty, mmi, n_cand = 0.3, 1.0, 0.0, 2
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
         temperature, rep_penalty, mmi, n_cand = 0.6, 1.0, 0.0, MATH_VOTES
-    max_new = MAX_NEW_LONG if wants_long(history[-1]) and not math else MAX_NEW
-    fresh = math or fresh_context(history) or knowledge_q(history[-1]) or (max_new == MAX_NEW_LONG and new_topic(history[-1]))
+    max_new = CODE_MAX if code else MAX_NEW_LONG if wants_long(history[-1]) and not math else MAX_NEW
+    fresh = code or math or fresh_context(history) or knowledge_q(history[-1]) or (max_new == MAX_NEW_LONG and new_topic(history[-1]))
     # «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
     more = max_new == MAX_NEW_LONG and not fresh
     ctx = history[-1:] if fresh else history[-3:] if more else history

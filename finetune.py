@@ -34,7 +34,7 @@ from tokenizer import BPETokenizer, SEP, EOD, PAD
 torch.set_num_threads(int(os.environ.get("THREADS", 4)))
 torch.manual_seed(0)
 random.seed(0)
-tok = BPETokenizer.load("data/tokenizer.json")
+tok = BPETokenizer.load(os.environ.get("TOK", "data/tokenizer.json"))
 MAXLEN = 256   # длина одного примера в токенах (= окно модели)
 CTX_LIMIT = 200  # контекст обрезается так же, как в чате: ctx - MAX_NEW
 
@@ -48,6 +48,9 @@ def load(path):
 
 def enc(t):
     return tok.encode(" " + t)
+
+
+PACK = False
 
 
 def make_example(ctx, reply, start, whole=False):
@@ -68,6 +71,8 @@ def make_example(ctx, reply, start, whole=False):
     if len(c) + len(r) > MAXLEN:
         return None
     ids = c + r
+    if PACK:   # компактно: токены int16 и номер первого токена ответа (2 байта на токен вместо ~36 у списка Python)
+        return np.array(ids, dtype=np.int16), len(c)
     mask = [0] * len(c) + [1] * len(r)
     return ids, mask
 
@@ -163,7 +168,8 @@ ACCUM = int(os.environ.get("ACCUM", 1))
 
 
 def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
-    global MAXLEN, CTX_LIMIT
+    global MAXLEN, CTX_LIMIT, PACK
+    PACK = True
     model, ck = load(init)
     MAXLEN, CTX_LIMIT = model.c.ctx, model.c.ctx - 56   # по окну модели (56 — место для ответа, как в чате)
     rows = select(torch.load("data/scored_pairs.pt"))
@@ -198,6 +204,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         multi += [make_example(c, a, True) for c, a in long_pairs(rnd, lg, int(os.environ.get("LONG_N", 0)) // 3)]
     # вопрос на одном языке, ответ на выбранном в чате (метка языка в конце реплики)
     multi += [make_example(*cross_pair(rnd), True) for _ in range(int(os.environ.get("CROSS_N", 0)))]
+    # маленький код: «напиши игру угадай число» и ещё 9 программ (code_data.py)
+    from code_data import code_pair
+    multi += [make_example(*code_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("CODE_N", 0)))]
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:
@@ -212,11 +221,11 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         L = max(len(e[0]) for e in examples)
         x = torch.full((len(examples), L), PAD)
         y = torch.full((len(examples), L), -1)
-        for i, (ids, mask) in enumerate(examples):
-            ids_t = torch.tensor(ids)
+        for i, (ids, k) in enumerate(examples):
+            ids_t = torch.from_numpy(ids.astype(np.int64))
             x[i, :len(ids)] = ids_t
             tgt = ids_t[1:].clone()
-            tgt[torch.tensor(mask[1:]) == 0] = -1
+            tgt[:max(k - 1, 0)] = -1   # ошибка считается только на ответе
             y[i, :len(ids) - 1] = tgt
         return x, y
 
