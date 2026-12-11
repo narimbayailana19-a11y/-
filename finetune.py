@@ -177,14 +177,22 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     data = [make_example(r[0], r[1], r[2]) for r in rows]
     # чистые бытовые английские диалоги (DailyDialog), DD_REP повторов
     data += [make_example(c, r, st) for c, r, st in read_pairs(10_000, "data/dlg_en_dd.txt")] * int(os.environ.get("DD_REP", 0))
-    persona = [make_example(c, a, True) for c, a, _ in persona_pairs()]
+    # вопрос своими словами: последняя реплика человека с вероятностью PARA_P перефразируется (paraphrase.py)
+    from paraphrase import para
+    from lang import lang_of
+    prnd, PARA_P = random.Random(11), float(os.environ.get("PARA_P", 0))
+    def pq(c, lg=None):
+        if PARA_P and prnd.random() < PARA_P and c:
+            c = list(c[:-1]) + [para(prnd, c[-1], lg or lang_of(c[-1]) or "ru")]
+        return c
+    persona = [make_example(pq(c), a, True) for c, a, _ in persona_pairs()]
     kk = [make_example(c, a, s) for c, a, s in kk_review_pairs()]
     data = [d for d in data if d]
     persona = [d for d in persona if d]
     kk = [d for d in kk if d]
     # общие знания и перевод: одно знание на всех трёх языках
     rnd = random.Random(7)
-    multi = [make_example(c, a, True) for lg in ("ru", "kk", "en") for c, a in kb_pairs(rnd, lg, 15_000)]
+    multi = [make_example(pq(c, lg), a, True) for lg in ("ru", "kk", "en") for c, a in kb_pairs(rnd, lg, 15_000)]
     groups = load_tr()
     multi += [make_example(*sample_tr(rnd, groups), True) for _ in range(90_000)]
     # математика: отдельный вопрос или посреди разговора
@@ -201,7 +209,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         multi.append(make_example(*memory_pair(rnd, rnd.choice(["ru", "kk", "en"])), True, whole=True))
     # длинные ответы: «расскажи подробно», «почему?», «расскажи подробнее»
     for lg in ("ru", "kk", "en"):
-        multi += [make_example(c, a, True) for c, a in long_pairs(rnd, lg, int(os.environ.get("LONG_N", 0)) // 3)]
+        multi += [make_example(pq(c, lg), a, True) for c, a in long_pairs(rnd, lg, int(os.environ.get("LONG_N", 0)) // 3)]
     # вопрос на одном языке, ответ на выбранном в чате (метка языка в конце реплики)
     multi += [make_example(*cross_pair(rnd), True) for _ in range(int(os.environ.get("CROSS_N", 0)))]
     # маленький код: «напиши игру угадай число» и ещё 9 программ (code_data.py)
