@@ -107,7 +107,7 @@ TR_FILL = re.compile(r"(?i)(?<!\w)(переведи(?:те)?|перевести|
                      r"translate|translation|of|how|do|you|i|to|say|what|is|what's|the|word|please|in|into|"
                      r"аудар|аударшы|аударып|бер|берші|қалай|болады|айтылады|деймін|деген|сөз\w*|тіліне|тілінде)(?!\w)")
 TR_CANON = {("ru", "en"): "Как по-английски {w}?", ("ru", "kk"): "Как по-казахски {w}?", ("en", "ru"): "What is {w} in Russian?",
-            ("en", "kk"): "Translate to Kazakh: {w}", ("kk", "ru"): "Орысша қалай болады: {w}", ("kk", "en"): "Translate to English: {w}"}
+            ("en", "kk"): "Как по-казахски {w}?", ("kk", "ru"): "Переведи на русский: {w}", ("kk", "en"): "Как по-английски {w}?"}
 
 
 def translate_canon(t):
