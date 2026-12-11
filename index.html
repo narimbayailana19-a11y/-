@@ -598,7 +598,7 @@ async function answer() {
   const lastLang = langOf(history[history.length - 1] || "");
   if (replyLang && !math && lastLang && lastLang !== replyLang) ctx = [...ctx.slice(0, -1), tagged(ctx[ctx.length - 1], replyLang)];
   const ids = contextIds(gpt, tok, ctx, maxNew);
-  const gs = { ...s, ban: want ? BANS[want] : null };
+  const gs = { ...s, ban: want && !code ? BANS[want] : null };   // код пишется латиницей при любом языке
   const count = new Map();
   const bubble = addRow("bot");
   bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i><small></small></span>';
