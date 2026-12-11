@@ -164,7 +164,7 @@ body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 <div id="toasts"></div>
 <div id="drone" class="hide">
   <div class="dtop card"><button class="ghost sm" id="dPrev" aria-label="Предыдущая пчёлка">◀</button><div class="dinfo"><b id="dName">🐝</b><span id="dMode"></span></div><button class="ghost sm" id="dNext" aria-label="Следующая пчёлка">▶</button><button class="sm" id="dExit">Выйти</button></div>
-  <div class="dhint card">Стрелки — лететь и поворачивать · Пробел — вверх · Shift — вниз · Tab — другая пчёлка · Esc — выйти</div>
+  <div class="dhint card">Стрелки — лететь · Пробел — вверх · Shift — вниз · мышь — крутить камеру, колесо — ближе/дальше · Tab — другая пчёлка · Esc — выйти</div>
   <div class="dpad"><span></span><button class="dbtn" data-k="f:1" aria-label="Вперёд">▲</button><span></span><button class="dbtn" data-k="t:1" aria-label="Влево">◀</button><button class="dbtn" data-k="f:-1" aria-label="Назад">▼</button><button class="dbtn" data-k="t:-1" aria-label="Вправо">▶</button></div>
   <div class="dalt"><button class="dbtn" data-k="u:1" aria-label="Вверх">⤒</button><button class="dbtn" data-k="u:-1" aria-label="Вниз">⤓</button></div>
 </div>
@@ -494,7 +494,8 @@ function rockPiece(src,m4,tint,o={}){const g=src.clone().applyMatrix4(m4),p=g.at
   c.set([_rc.r,_rc.g,_rc.b],i*3)}
  g.setAttribute('color',new THREE.BufferAttribute(c,3));return g}
 const ROCK_T=[0x9a948a,0x8a8680,0xa39a8c,0x7f7c78,0x9c9282];
-function addRocks(par,list){const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),gs=list.map((r,i)=>{E.set((hash(i*3+r.x)-.5)*.5,hash(i+r.z)*TAU,(hash(i*7+r.z)-.5)*.5);Q.setFromEuler(E);M.compose(new V3(r.x,r.y,r.z),Q,new V3(r.s,r.s,r.s));return rockPiece(ROCKS[i%ROCKS.length],M,ROCK_T[i%ROCK_T.length],{moss:.55,wet:-.08})});
+const CH_STATIC=[];
+function addRocks(par,list){if(par===scene||par.userData.isl)list.forEach(r=>CH_STATIC.push({x:r.x+par.position.x,z:r.z+par.position.z,r:r.s*.85,i:par===scene?0:1}));const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),gs=list.map((r,i)=>{E.set((hash(i*3+r.x)-.5)*.5,hash(i+r.z)*TAU,(hash(i*7+r.z)-.5)*.5);Q.setFromEuler(E);M.compose(new V3(r.x,r.y,r.z),Q,new V3(r.s,r.s,r.s));return rockPiece(ROCKS[i%ROCKS.length],M,ROCK_T[i%ROCK_T.length],{moss:.55,wet:-.08})});
  const m=new THREE.Mesh(mergeGeometries(gs),rockMat);m.castShadow=m.receiveShadow=true;par.add(m);return m}
 // галька на пляже
 const sandY=r=>r<12.9?lerp(.02,.06,(r-12.5)/.4):r<13.9?lerp(.06,-.04,r-12.9):lerp(-.04,-.38,(r-13.9)/1.1);
@@ -509,7 +510,7 @@ const LEAFT=ctex(64,128,(x,w,h)=>{x.beginPath();x.moveTo(w/2,h-2);x.bezierCurveT
  x.strokeStyle='rgba(235,245,210,.8)';x.lineWidth=2;x.beginPath();x.moveTo(w/2,h);x.lineTo(w/2,4);x.stroke();x.lineWidth=1;x.strokeStyle='rgba(60,85,40,.45)';for(let k=1;k<7;k++){const y=h-k*h/7.5;for(const s of[-1,1]){x.beginPath();x.moveTo(w/2,y);x.quadraticCurveTo(w/2+s*w*.2,y-8,w/2+s*w*.44,y-17);x.stroke()}}x.restore()});
 const bushLeafGeo=(()=>{const g=new THREE.PlaneGeometry(.13,.2,1,2).translate(0,.1,0),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,-.25*p.getY(i)*p.getY(i)+Math.abs(p.getX(i))*.25);g.computeVertexNormals();return g})();
 const bushLeafMat=new THREE.MeshStandardMaterial({map:LEAFT,alphaTest:.5,side:THREE.DoubleSide,roughness:.7}),bushCoreMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9});
-function addBushes(par,list,R){const cores=[],lm=[],lc=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),n=new V3(),v=new V3(),Z=new V3(0,0,1),c0=new THREE.Color(0x1d4516),c1=new THREE.Color(0x3a7428),cs=[0x2c6420,0x356f24,0x3f7d2a,0x4b8a30,0x579434,0x6a9e3a,0x7aa43c];
+function addBushes(par,list,R){list.forEach(b=>CH_STATIC.push({x:b.x+par.position.x,z:b.z+par.position.z,r:b.s*.72,i:par===scene?0:1}));const cores=[],lm=[],lc=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),n=new V3(),v=new V3(),Z=new V3(0,0,1),c0=new THREE.Color(0x1d4516),c1=new THREE.Color(0x3a7428),cs=[0x2c6420,0x356f24,0x3f7d2a,0x4b8a30,0x579434,0x6a9e3a,0x7aa43c];
  for(const b of list){const s=b.s,g0=new THREE.IcosahedronGeometry(1,3);g0.deleteAttribute('uv');g0.deleteAttribute('normal');const g=mergeVertices(g0),p=g.attributes.position,ph=R()*TAU;
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const d=1+.14*Math.sin(v.x*3+ph)*Math.sin(v.z*3.3+ph*2)+.08*Math.sin(v.y*5+v.x*2);v.multiplyScalar(d*s*.68);v.y*=.75;if(v.y<-.2*s)v.y=-.2*s;p.setXYZ(i,v.x+b.x,v.y+b.y,v.z+b.z)}
   g.computeVertexNormals();vcol(g,(c,x,y)=>c.copy(c0).lerp(c1,smooth(b.y-.2*s,b.y+.6*s,y)));cores.push(g);
@@ -702,7 +703,7 @@ const flies=[0xff8a1a,0x3a8dff,0xffd23a,0xff4fa0,0xffffff].map((c,i)=>{const g=n
  const b=new THREE.Mesh(new THREE.CylinderGeometry(.015,.012,.16,5).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x221a10}));g.add(l,r,b);scene.add(g);return{g,l,r,i}});
 
 /* ================= второй, большой остров ================= */
-const isl2=new THREE.Group();isl2.position.copy(C2);isl2.visible=false;scene.add(isl2);
+const isl2=new THREE.Group();isl2.userData.isl=1;isl2.position.copy(C2);isl2.visible=false;scene.add(isl2);
 const BR0=BDIR.clone().multiplyScalar(11.4),BR1=C2.clone().addScaledVector(BDIR,-15.2);
 let ground2,beach2,bridge,bridgeDeck;const bridgeParts=[];
 {const R2=rnd(11),K=K2;
@@ -1060,6 +1061,7 @@ const gy2=(x,z)=>{const r=Math.hypot(x,z)/K2;return .05+Math.sin(x*.31+1)*Math.c
   nutM=new THREE.MeshStandardMaterial({color:0x5a3a20,roughness:.8}),nutG=new THREE.MeshStandardMaterial({color:0x6f8a2a,roughness:.6}),lf=[];
  const spots=[];const avoid=(x,z)=>Math.hypot(x,z)<2.8||PLOT_POS.some(q=>Math.hypot(q.x-C2.x-x,q.z-C2.z-z)<2.6)||Math.hypot(x-booth2.position.x,z-booth2.position.z)<2.4;
  for(let t=0;t<400&&spots.length<11;t++){const a=R2()*TAU,r=spots.length<8?13.2+R2()*2.6:2.9+R2()*.6;if(angNear(a,BANG2,.3))continue;const x=Math.cos(a)*r,z=Math.sin(a)*r;if(avoid(x,z)||spots.some(s=>Math.hypot(s.x-x,s.z-z)<3))continue;spots.push({x,z,a,out:r>6})}
+ spots.forEach(s=>CH_STATIC.push({x:s.x+C2.x,z:s.z+C2.z,r:.32,i:1}));
  for(const sp of spots){const H=3.6+R2()*2.4,lean=sp.out?.9+R2()*.9:.3+R2()*.4,la=sp.out?sp.a+(R2()-.5)*.6:R2()*TAU,ld=new V3(Math.cos(la),0,Math.sin(la)),base=new V3(sp.x,.05,sp.z);
   const cv=new THREE.CatmullRomCurve3([0,.3,.6,1].map(s=>base.clone().addScaledVector(ld,lean*s*s).add(new V3(0,H*s,0))));
   const T=40,RS=8,tg=new THREE.TubeGeometry(cv,T,.17,RS,false),p=tg.attributes.position;
@@ -1393,7 +1395,26 @@ function chCross(C){if(!S.isl2)return null;const ci=islOf(chin.position);if(ci==
 function chHome(){let best=-1,bd=1e9;if(sel>=0&&S.plots[sel])best=sel;else S.plots.forEach((pl,i)=>{if(!pl)return;const d=PLOT_POS[i].distanceTo(chin.position);if(d<bd){bd=d;best=i}});return best}
 const chRay=new THREE.Raycaster(),_cl=new V3();
 const dmp=(a,b,k,dt)=>a+(b-a)*Math.min(1,k*dt);
-function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.act;
+// Пуша обходит деревья, лавки, колодец, домик, камни и кусты: не проходит сквозь них
+let CH_OB=[],chObT=0,chSlide=1,chPrg={t:0,d:1e9};
+function boxOb(o,pad,skip){const r=o.rotation.y;o.rotation.y=0;o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o),s=b.getSize(new V3()),c=b.getCenter(new V3());o.rotation.y=r;o.updateMatrixWorld(true);
+ const wp=o.getWorldPosition(new V3()),off=c.clone().sub(wp).applyAxisAngle(UP,r);return{x:wp.x+off.x,z:wp.z+off.z,yaw:r,hx:s.x/2+pad,hz:s.z/2+pad,skip}}
+function chObUpd(dt){if((chObT-=dt)>0)return;chObT=1;const L=[{x:0,z:0,r:1.28}];
+ const vis=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true};
+ if(vis(booth))L.push(boxOb(booth,0));
+ if(S.isl2){L.push(boxOb(booth2,0));const F=HOUSE.F,c=HOUSE.HW;L.push({x:c.x,z:c.z,yaw:HOUSE.yaw,hx:.98,hz:.86,skip:()=>chGoal&&['bed','out'].includes(chGoal.tag)||Math.hypot(chin.position.x-HOUSE.inside.x,chin.position.z-HOUSE.inside.z)<.9});
+  L.push({x:HOUSE.bowl.x,z:HOUSE.bowl.z,r:.5,skip:()=>ch.act&&ch.act.type==='bath'})}
+ PLOT_POS.forEach((q,i)=>{if(!plots[i].g.visible)return;const out=q.clone().normalize();L.push({x:q.x+out.x*1.75+out.z*.6,z:q.z+out.z*1.75-out.x*.6,r:.08});if(plots[i].tree)L.push({x:q.x,z:q.z,r:.32})});
+ for(const s of CH_STATIC)if(!s.i||S.isl2)L.push(s);CH_OB=L}
+function chAvoid(p,goal,step){const R0=.2;for(let it=0;it<2;it++)for(const o of CH_OB){if(o.skip&&o.skip())continue;
+ if(o.r!=null){const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz),R=o.r+R0;if(d>=R)continue;const nx=d>1e-4?dx/d:1,nz=d>1e-4?dz/d:0;p.x=o.x+nx*R;p.z=o.z+nz*R;
+  if(it===0){const da=Math.atan2(Math.sin(Math.atan2(goal.z-o.z,goal.x-o.x)-Math.atan2(nz,nx)),Math.cos(Math.atan2(goal.z-o.z,goal.x-o.x)-Math.atan2(nz,nx))),s=(da>=0?1:-1)*chSlide;p.x+=-nz*s*step*.9;p.z+=nx*s*step*.9}}
+ else{const c=Math.cos(o.yaw),sn=Math.sin(o.yaw),dx=p.x-o.x,dz=p.z-o.z,lx=dx*c-dz*sn,lz=dx*sn+dz*c,hx=o.hx+R0,hz=o.hz+R0;if(Math.abs(lx)>=hx||Math.abs(lz)>=hz)continue;
+  const gx=(goal.x-o.x)*c-(goal.z-o.z)*sn,gz=(goal.x-o.x)*sn+(goal.z-o.z)*c;let nx=lx,nz=lz;
+  if(hx-Math.abs(lx)<hz-Math.abs(lz))nx=Math.sign(lx||1)*hx;else nz=Math.sign(lz||1)*hz;
+  p.x=o.x+nx*c+nz*sn;p.z=o.z-nx*sn+nz*c;
+  if(it===0){const ap=Math.atan2(p.z-o.z,p.x-o.x),da=Math.atan2(Math.sin(Math.atan2(goal.z-o.z,goal.x-o.x)-ap),Math.cos(Math.atan2(goal.z-o.z,goal.x-o.x)-ap)),s=(da>=0?1:-1)*chSlide;p.x+=-Math.sin(ap)*s*step*.9;p.z+=Math.cos(ap)*s*step*.9}}}}
+function updateChin(dt){chObUpd(dt);const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.act;
  if(chStay&&(performance.now()>chStay.until||!S.isl2))chStay=null;
  let hi=chHome(),C=hi>=0?PLOT_POS[hi]:new V3(0,0,0),R=hi>=0?1.95:2.7;
  if(chStay){C=chStay.p;R=chStay.R}
@@ -1449,7 +1470,7 @@ function updateChin(dt){const t=gTime.value,u=chin.userData,hun=chHungry(),A=ch.
    if(ch.pause>0||ch.pet>0||ch.eat>0){ch.pause-=dt}
    else{walk=true;const sp=(hun?.5:1.15)*(cross||dist>6?2.2:1),goal=cross?cross.clone():Math.abs(dist-R)>.4?new V3(C.x+Math.cos(cur)*R,0,C.z+Math.sin(cur)*R):new V3(C.x+Math.cos(cur+.45)*R,0,C.z+Math.sin(cur+.45)*R);
     const ph0=(ch.hop/Math.PI)%1,air0=Math.sin(Math.PI*ph0);
-    const d=goal.sub(chin.position).setY(0);if(d.length()>.05){d.setLength(Math.min(d.length(),sp*dt*(.3+1.15*air0)));chin.position.add(d);const yaw=Math.atan2(d.x,d.z);let dy=yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*8)}
+    const gp=goal.clone(),d=goal.sub(chin.position).setY(0);if(d.length()>.05){d.setLength(Math.min(d.length(),sp*dt*(.3+1.15*air0)));const np=chin.position.clone().add(d);if(!cross){chPrg.t+=dt;if(chPrg.t>1.5){const P=chin.position,mv=chPrg.p?Math.hypot(P.x-chPrg.p.x,P.z-chPrg.p.z):9;if(mv<.35&&Math.hypot(P.x-gp.x,P.z-gp.z)>.6)chSlide*=-1;chPrg.t=0;chPrg.p=P.clone()}chAvoid(np,gp,d.length())}d.subVectors(np,chin.position).setY(0);chin.position.x=np.x;chin.position.z=np.z;const yaw=Math.atan2(d.x,d.z);let dy=yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*8)}
     // вприпрыжку: толчок задними лапками, полёт дугой, приземление на передние
     ch.hop+=dt*(hun?5:8.5);const ph=(ch.hop/Math.PI)%1,air=Math.sin(Math.PI*ph);ch.wPh=ph;ch.wAir=air;
     if(ph<ph0){ch.land=1;if(Math.random()<.35){const fw=new V3(Math.sin(chin.rotation.y),0,Math.cos(chin.rotation.y));for(let k=0;k<5;k++)fx.emit(chin.position.clone().addScaledVector(fw,.25).setY(chin.position.y+.04),rv(.5).setY(.25+Math.random()*.3),nearSea(chin.position)?0xe9d9b0:0xb9c48a,.03+Math.random()*.03,.6,-1.5,2)}}
@@ -1875,7 +1896,7 @@ function makeBee(){const g=new THREE.Group(),K=BEE_KIT,rig=new THREE.Group();g.a
  const st=new THREE.Mesh(new THREE.ConeGeometry(.012,.04,6).rotateX(-Math.PI/2),K.dark);st.position.set(0,.012,-.145);rig.add(st);
  const wings=[];for(const s of[-1,1])for(const k of[0,1]){const p=new THREE.Group();p.position.set(s*.02,.045,.06-k*.035);const w=new THREE.Mesh(new THREE.PlaneGeometry(k?.1:.14,k?.045:.06).translate((k?.05:.07),0,0).rotateX(-Math.PI/2),K.wing);
   w.scale.x=s;w.rotation.y=s*(.25+k*.3);p.add(w);rig.add(p);wings.push({p,s})}
- g.traverse(o=>{if(o.isMesh&&o.material!==K.wing)o.castShadow=true});g.scale.setScalar(1.6);scene.add(g);return{g,rig,wings}}
+ g.traverse(o=>{if(o.isMesh&&o.material!==K.wing)o.castShadow=true});g.scale.setScalar(.75);scene.add(g);return{g,rig,wings}}
 const bees=BEE_NAMES.map((n,i)=>{const b=makeBee(),a=i/5*TAU;return{...b,name:n,pos:new V3(Math.cos(a)*6,2+i*.3,Math.sin(a)*6),vel:new V3(),yaw:a,pitch:0,roll:0,tgt:null,hover:0,manual:false,lastIn:0,ph:Math.random()*10,inp:{f:0,t:0,u:0}}});
 function groundAt(x,z){const r=Math.hypot(x,z);let y=r<12.6?.14:r<14.6?Math.max(-.32,sandY(r)):-.32;if(S.isl2){const r2=Math.hypot(x-C2.x,z-C2.z)/K2;y=Math.max(y,r2<12.6?.3:r2<14.6?Math.max(-.32,sandY(r2)):-.32)}return y}
 // деревья — препятствия: пчёлка и камера облетают кроны (обновляем раз в 2 с)
@@ -1893,8 +1914,8 @@ function beeAuto(b,dt){if(!b.tgt)beePick(b);const to=b.tgt.clone().sub(b.pos),dh
  const dy=Math.atan2(Math.sin(Math.atan2(to.x,to.z)-b.yaw),Math.cos(Math.atan2(to.x,to.z)-b.yaw));b.inp.t=clamp(dy*2.2,-1,1);
  b.inp.f=Math.max(0,Math.cos(dy))*clamp(dh*.35,.12,1)*(dh>8?1:.75);const alt=dh>3.5?Math.max(b.tgt.y,dh>18?6:4.6):b.tgt.y;b.inp.u=clamp((alt-b.pos.y)*1.3,-1,1);if(dh>2.5&&OBST.some(o=>Math.hypot(b.pos.x+Math.sin(b.yaw)*2-o.x,b.pos.z+Math.cos(b.yaw)*2-o.z)<o.r+.8&&b.pos.y<o.y1+.6))b.inp.u=1}
 function beeStep(b,dt,ctl){const I=b.inp;b.yaw+=I.t*(ctl?2.1:2.6)*dt;const f=new V3(Math.sin(b.yaw),0,Math.cos(b.yaw)),SP=ctl?7.5:4.2;
- const want=f.multiplyScalar(I.f*SP).setY(I.u*(ctl?3.2:2.4));b.vel.lerp(want,1-Math.exp(-(ctl?2.6:3.2)*dt));b.pos.addScaledVector(b.vel,dt);avoid(b.pos);
- const gy=groundAt(b.pos.x,b.pos.z)+.18;if(b.pos.y<gy){b.pos.y=gy;b.vel.y=Math.max(0,b.vel.y)}if(b.pos.y>32){b.pos.y=32;b.vel.y=Math.min(0,b.vel.y)}
+ const want=f.multiplyScalar(I.f*SP).setY(I.u*(ctl?3.2:2.4));b.vel.lerp(want,1-Math.exp(-(ctl?2.6:3.2)*dt));b.pos.addScaledVector(b.vel,dt);
+ const gy=groundAt(b.pos.x,b.pos.z)+.07;if(b.pos.y<gy){b.pos.y=gy;b.vel.y=Math.max(0,b.vel.y)}if(b.pos.y>32){b.pos.y=32;b.vel.y=Math.min(0,b.vel.y)}
  const M=S.isl2?C2.clone().multiplyScalar(.5):new V3(),dm=Math.hypot(b.pos.x-M.x,b.pos.z-M.z),lim=S.isl2?62:42;if(dm>lim){const k=(dm-lim)/dm;b.pos.x-=(b.pos.x-M.x)*k;b.pos.z-=(b.pos.z-M.z)*k}
  b.pitch=lerp(b.pitch,I.f*.28-I.u*.12,1-Math.exp(-5*dt));b.roll=lerp(b.roll,-I.t*.4,1-Math.exp(-5*dt));
  const bob=Math.sin(gTime.value*3.1+b.ph)*.012;b.g.position.copy(b.pos).setY(b.pos.y+bob);b.rig.rotation.set(b.pitch,b.yaw,b.roll);
@@ -1904,18 +1925,19 @@ let drone=null;const dKeys=new Set();const dPad={f:0,t:0,u:0};
 function updateBees(dt){obstUpd(dt);for(const b of bees){const me=drone&&bees[drone.i]===b;if(me){const k=dKeys,f=(k.has('ArrowUp')?1:0)-(k.has('ArrowDown')?1:0)+dPad.f,t=(k.has('ArrowLeft')?1:0)-(k.has('ArrowRight')?1:0)+dPad.t,u=(k.has('Space')?1:0)-(k.has('ShiftLeft')||k.has('ShiftRight')?1:0)+dPad.u;
    if(f||t||u){b.manual=true;b.lastIn=performance.now();b.inp.f=clamp(f,-1,1);b.inp.t=clamp(t,-1,1);b.inp.u=clamp(u,-1,1)}else if(b.manual){b.inp.f=b.inp.t=b.inp.u=0;if(performance.now()-b.lastIn>8000){b.manual=false;b.tgt=null}}}
   if(!(me&&b.manual))beeAuto(b,dt);beeStep(b,dt,me&&b.manual)}
- if(drone){const b=bees[drone.i],f=new V3(Math.sin(b.yaw),0,Math.cos(b.yaw)),dist=1.25+Math.min(1.2,b.vel.length()*.12);const want=b.pos.clone().addScaledVector(f,-dist).add(new V3(0,.78+Math.max(0,-b.vel.y)*.05,0));
-  want.y=Math.max(want.y,groundAt(want.x,want.z)+.12);avoid(want,.5);camera.position.lerp(want,1-Math.exp(-(drone.snap?30:5)*dt));drone.snap=false;const lk=b.pos.clone().addScaledVector(f,.8).add(new V3(0,-.05,0));drone.look.lerp(lk,1-Math.exp(-8*dt));camera.lookAt(drone.look);
+ if(drone){const b=bees[drone.i],sp=b.vel.length();if(!drone.drag&&performance.now()-drone.dragT>2500&&sp>1.2){const k=1-Math.exp(-1.2*dt);drone.oy-=drone.oy*k;drone.op+=(.32-drone.op)*k}
+  const cy=b.yaw+drone.oy,f=new V3(Math.sin(cy),0,Math.cos(cy)),dist=(.62+Math.min(.5,sp*.05))*drone.zoom;const want=b.pos.clone().addScaledVector(f,-dist*Math.cos(drone.op)).add(new V3(0,dist*Math.sin(drone.op),0));
+  want.y=Math.max(want.y,groundAt(want.x,want.z)+.04);camera.position.lerp(want,1-Math.exp(-(drone.snap?30:5)*dt));drone.snap=false;const lk=b.pos.clone().addScaledVector(f,.25).add(new V3(0,.02,0));drone.look.lerp(lk,1-Math.exp(-18*dt));camera.lookAt(drone.look);
   if(drone.buzz){const sp=b.vel.length(),T=AC.currentTime;drone.buzz.o.forEach((o,i)=>o.frequency.setTargetAtTime(205+i*4+sp*14+(b.hover>0?-15:0),T,.1));drone.buzz.g.gain.setTargetAtTime(.03+sp*.006,T,.1)}
   hudT2+=dt;if(hudT2>.3){hudT2=0;$('dName').textContent=`🐝 ${b.name} · ${drone.i+1}/${bees.length}`;$('dMode').textContent=b.manual?'Ты управляешь':'Автопилот: летит к цветам'}}}
 let hudT2=0;
-function droneEnter(i=0){if(drone||mode!=='garden')return;audio();select(-1);focusGoal=null;drone={i,save:{p:camera.position.clone(),t:controls.target.clone()},look:bees[i].pos.clone(),snap:true};controls.enabled=false;document.body.classList.add('drone');$('drone').classList.remove('hide');
+function droneEnter(i=0){if(drone||mode!=='garden')return;audio();select(-1);focusGoal=null;drone={i,save:{p:camera.position.clone(),t:controls.target.clone()},look:bees[i].pos.clone(),snap:true,oy:0,op:.32,zoom:1,drag:null,dragT:0};camera.near=.02;camera.updateProjectionMatrix();controls.enabled=false;document.body.classList.add('drone');$('drone').classList.remove('hide');
  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
  if(AC){const g=AC.createGain();g.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1200;lp.Q.value=2;const o=[0,1].map(k=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=205+k*4;o.connect(lp);o.start();return o});lp.connect(g).connect(master);drone.buzz={g,o}}
  toast(`Ты рядом с пчёлкой ${bees[i].name}`)}
 function droneExit(){if(!drone)return;const d=drone;drone=null;dKeys.clear();Object.assign(dPad,{f:0,t:0,u:0});document.querySelectorAll('#drone .on').forEach(e=>e.classList.remove('on'));
  if(d.buzz){const T=AC.currentTime;d.buzz.g.gain.setTargetAtTime(0,T,.05);d.buzz.o.forEach(o=>o.stop(T+.3))}
- bees.forEach(b=>{if(b.manual){b.manual=false;b.tgt=null}});camera.position.copy(d.save.p);controls.target.copy(d.save.t);controls.enabled=true;controls.update();document.body.classList.remove('drone');$('drone').classList.add('hide')}
+ bees.forEach(b=>{if(b.manual){b.manual=false;b.tgt=null}});camera.near=.1;camera.updateProjectionMatrix();camera.position.copy(d.save.p);controls.target.copy(d.save.t);controls.enabled=true;controls.update();document.body.classList.remove('drone');$('drone').classList.add('hide')}
 function droneNext(s){if(!drone)return;const b=bees[drone.i];if(b.manual){b.manual=false;b.tgt=null}drone.i=(drone.i+s+bees.length)%bees.length;drone.snap=true;drone.look.copy(bees[drone.i].pos);hudT2=1}
 $('bBee').onclick=()=>drone?droneExit():droneEnter(Math.floor(Math.random()*bees.length));
 $('dExit').onclick=droneExit;$('dPrev').onclick=()=>droneNext(-1);$('dNext').onclick=()=>droneNext(1);
@@ -1925,8 +1947,15 @@ const DK=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','Sh
 addEventListener('keydown',e=>{if(!drone){if(e.code==='KeyB'&&mode==='garden'&&!mq.length&&!e.target.closest?.('input,textarea'))droneEnter(Math.floor(Math.random()*bees.length));return}
  if(DK.includes(e.code)){e.preventDefault();dKeys.add(e.code)}else if(e.code==='Tab'){e.preventDefault();droneNext(e.shiftKey?-1:1)}else if(e.code==='Escape'||e.code==='KeyB'){e.preventDefault();e.stopImmediatePropagation();droneExit()}},true);
 addEventListener('keyup',e=>dKeys.delete(e.code));addEventListener('blur',()=>{dKeys.clear()});
-canvas.addEventListener('pointerdown',e=>{if(drone)e.stopImmediatePropagation()},true);canvas.addEventListener('click',e=>{if(drone)e.stopImmediatePropagation()},true);
-canvas.addEventListener('pointerup',e=>{if(drone)e.stopImmediatePropagation()},true);
+const dPtr=new Map();
+canvas.addEventListener('pointerdown',e=>{if(!drone)return;e.stopImmediatePropagation();dPtr.set(e.pointerId,{x:e.clientX,y:e.clientY});try{canvas.setPointerCapture(e.pointerId)}catch(_){}drone.drag=1;drone.pd=null},true);
+canvas.addEventListener('pointermove',e=>{if(!drone||!dPtr.has(e.pointerId))return;e.stopImmediatePropagation();const q=dPtr.get(e.pointerId),dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
+ if(dPtr.size>=2){const[a,b]=[...dPtr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(drone.pd)drone.zoom=clamp(drone.zoom*drone.pd/d,.5,3);drone.pd=d}
+ else{drone.oy-=dx*.008;drone.op=clamp(drone.op+dy*.006,-.6,1.35)}drone.dragT=performance.now()},true);
+const dUp=e=>{if(!drone)return;e.stopImmediatePropagation();dPtr.delete(e.pointerId);drone.pd=null;if(!dPtr.size){drone.drag=null;drone.dragT=performance.now()}};
+canvas.addEventListener('pointerup',dUp,true);canvas.addEventListener('pointercancel',dUp,true);
+canvas.addEventListener('click',e=>{if(drone)e.stopImmediatePropagation()},true);
+canvas.addEventListener('wheel',e=>{if(!drone)return;e.preventDefault();e.stopImmediatePropagation();drone.zoom=clamp(drone.zoom*Math.exp(e.deltaY*.001),.5,3)},{capture:true,passive:false});
 /* ================= цикл ================= */
 let last=performance.now(),hudT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;gTime.value+=dt;
@@ -1964,7 +1993,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={scene,chBeachWalk,chGetCold,nearSea,COLD_T,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={chStep:dt=>updateChin(dt),chinO:()=>chin,chGo:(x,z)=>{chGoal={tag:'t',pts:[new V3(x,0,z)]};ch.act=null;ch.pause=0;ch.pet=0},chObs:()=>CH_OB,scene,chBeachWalk,chGetCold,nearSea,COLD_T,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
