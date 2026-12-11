@@ -185,9 +185,33 @@ function retargetMath(t, lang) {
   if (!m || langOf(t) === lang) return t;
   return ASK[lang](m[1], MATH_W[lang][OP_WORD[m[2].toLowerCase()]], m[3]);
 }
+// просьба перевести слово: любую формулировку приводим к той, на которой модель переводит лучше всего (как translate_canon в chat.py)
+const TR_TGT = [["en", /по-английски|на английск\p{L}*|ағылшынша\p{L}*|ағылшын тілі\p{L}*|(?:in|to|into) english/iu],
+  ["kk", /по-казахски|на казахск\p{L}*|қазақша\p{L}*|қазақ тілі\p{L}*|(?:in|to|into) kazakh/iu],
+  ["ru", /по-русски|на русск\p{L}*|орысша\p{L}*|орыс тілі\p{L}*|(?:in|to|into) russian/iu]];
+const TR_ASK = /переве|перевод|как будет|как сказать|как по-|как на |translat|how (?:do you|to|do i) say|what(?: is|'s)|аудар|қалай болады|қалай айтылады|қалай деймін|деген сөз/i;
+const TR_FILL = new RegExp("(?<![\\p{L}\\d_])(переведи(?:те)?|перевести|перевод|как|будет|сказать|слово|слова|язык|языке|пожалуйста|мне|а|это|" +
+  "translate|translation|of|how|do|you|i|to|say|what|is|what's|the|word|please|in|into|" +
+  "аудар|аударшы|аударып|бер|берші|қалай|болады|айтылады|деймін|деген|сөз\\p{L}*|тіліне|тілінде)(?![\\p{L}\\d_])", "giu");
+const TR_CANON = { "ru>en": "Как по-английски {w}?", "ru>kk": "Как по-казахски {w}?", "en>ru": "What is {w} in Russian?",
+  "en>kk": "Translate to Kazakh: {w}", "kk>ru": "Орысша қалай болады: {w}", "kk>en": "Translate to English: {w}" };
+function translateCanon(t) {
+  let tgt = null, m = null;
+  for (const [lg, re] of TR_TGT) { m = t.match(re); if (m) { tgt = lg; break; } }
+  if (!tgt) return null;
+  const rest = t.slice(0, m.index) + " " + t.slice(m.index + m[0].length);
+  if (!TR_ASK.test(t) && rest.trim().split(/\s+/).filter(Boolean).length > 2) return null;
+  let w = rest.replace(/[«»"'“”„?!.,:;—()-]/g, " ").replace(TR_FILL, " ").replace(/\s+/g, " ").trim();
+  if (!w || w.split(" ").length > 3 || /\d/.test(w)) return null;
+  const src = /[A-Za-z]/.test(w) ? "en" : (langOf(w) === "kk" || langOf(rest) === "kk") ? "kk" : "ru";
+  if (src === tgt) return null;
+  return TR_CANON[src + ">" + tgt].replace("{w}", w.toLowerCase());
+}
 function normalize(t, hint) {
   t = t.trim().replace(/\s+/g, " ");
   if (!t) return t;
+  const c = translateCanon(t);
+  if (c) return c;
   t = mathWords(t, hint);
   t = t[0].toUpperCase() + t.slice(1);
   t = t.replace(/(^|[^A-Za-z])i(?![A-Za-z])/g, "$1I");
