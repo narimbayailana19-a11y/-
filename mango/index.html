@@ -79,6 +79,17 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 .hearts{color:#ff4f7a;letter-spacing:2px}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .btns button{flex:1 1 auto}
+#drone{position:fixed;inset:0;pointer-events:none;z-index:6}
+#drone .dtop{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:auto;display:flex;gap:8px;align-items:center;padding:8px 10px;white-space:nowrap}
+#drone .dinfo{display:flex;flex-direction:column;align-items:center;min-width:150px;line-height:1.25}#drone .dinfo span{font-size:12px;opacity:.75}
+#drone .dhint{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:13px;padding:8px 14px;white-space:nowrap;opacity:.9}
+#drone .dpad{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));display:none;grid-template-columns:repeat(3,62px);grid-template-rows:repeat(2,62px);gap:8px;pointer-events:auto}
+#drone .dalt{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:12px;pointer-events:auto}
+.dbtn{width:62px;height:62px;border-radius:50%;border:none;background:rgba(255,255,255,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:24px;color:#3a2a10;box-shadow:0 4px 14px rgba(0,0,0,.18);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dbtn.on{background:#ffd54a;transform:scale(.94)}
+@media(pointer:coarse){#drone .dpad{display:grid}#drone .dalt{display:flex}#drone .dhint{display:none}}
+@media(max-width:430px){#bBee .lbl{display:none}}
+body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 #toasts{position:fixed;top:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:9}
 .toast{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 14px;border-radius:20px;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out;white-space:normal;max-width:calc(100vw - 28px);text-align:center;line-height:1.3}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
@@ -144,13 +155,19 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 <div id="top" class="hide">
   <div id="brand" class="card">
     <div><h1>Манговый остров</h1><div id="clock">—</div></div>
-    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bIsl">Новый остров</button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
+    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bIsl">Новый остров</button><button class="ghost sm" id="bBee" title="Пчёлки (клавиша B)">🐝<span class="lbl"> Пчёлки</span></button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
   </div>
   <div id="quest" class="card"></div>
 </div>
 <div id="bar" class="card hide"></div>
 <div id="panel" class="card hide"></div>
 <div id="toasts"></div>
+<div id="drone" class="hide">
+  <div class="dtop card"><button class="ghost sm" id="dPrev" aria-label="Предыдущая пчёлка">◀</button><div class="dinfo"><b id="dName">🐝</b><span id="dMode"></span></div><button class="ghost sm" id="dNext" aria-label="Следующая пчёлка">▶</button><button class="sm" id="dExit">Выйти</button></div>
+  <div class="dhint card">Стрелки — лететь и поворачивать · Пробел — вверх · Shift — вниз · Tab — другая пчёлка · Esc — выйти</div>
+  <div class="dpad"><span></span><button class="dbtn" data-k="f:1" aria-label="Вперёд">▲</button><span></span><button class="dbtn" data-k="t:1" aria-label="Влево">◀</button><button class="dbtn" data-k="f:-1" aria-label="Назад">▼</button><button class="dbtn" data-k="t:-1" aria-label="Вправо">▶</button></div>
+  <div class="dalt"><button class="dbtn" data-k="u:1" aria-label="Вверх">⤒</button><button class="dbtn" data-k="u:-1" aria-label="Вниз">⤓</button></div>
+</div>
 
 <div id="eat" class="hide">
   <div id="eathead" class="card"><h2 id="ename"></h2><p id="ehint"></p><div class="prog"><i id="ebar"></i></div></div>
@@ -517,10 +534,11 @@ const FL_STEM=(()=>{const vc=(g,hex)=>{g=g.index?g.toNonIndexed():g;const c=new 
  return mergeGeometries([vc(new THREE.CylinderGeometry(.005,.008,FL_H,5,1,true).translate(0,FL_H/2,0),0x3c7424),lf(.05,0,.09),lf(.11,2.4,.08),lf(.03,4.3,.07),
   vc(new THREE.SphereGeometry(.019,8,3,0,TAU,0,Math.PI/2).scale(1,.6,1).translate(0,FL_H+.008,0),0xe3a51c)])})();
 const flPetMat=new THREE.MeshStandardMaterial({map:PETT,alphaTest:.5,side:THREE.DoubleSide,roughness:.55,emissive:0x140a06}),flStemMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});
+const FL_SPOTS=[];
 function addFlowers(par,R,N,center,ok,hy){const mA=[],mB=[],cA=[],cB=[],ms=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),colA=[0xff6fa8,0xb48cff,0xff8a3a,0x7fb4ff,0xff5a6a,0xffa6c9],colB=[0xffffff,0xfff4c0,0xffe066],P=new V3();
  const patches=[];for(let t=0;t<400&&patches.length<Math.ceil(N/9);t++){const c=center();if(c)patches.push({c,a:R()<.6,col:R()})}
  for(let t=0;t<N*10&&ms.length<N;t++){const pt=patches[Math.floor(R()*patches.length)];P.set(pt.c.x+(R()+R()-1)*.8,0,pt.c.z+(R()+R()-1)*.8);if(!ok(P))continue;
-  const s=.8+R()*.5;E.set((R()-.5)*.35,R()*TAU,(R()-.5)*.35);Q.setFromEuler(E);M.compose(P.setY(hy(P.x,P.z)),Q,new V3(s,s*(.85+R()*.4),s));ms.push(M.clone());
+  const s=.8+R()*.5;E.set((R()-.5)*.35,R()*TAU,(R()-.5)*.35);Q.setFromEuler(E);M.compose(P.setY(hy(P.x,P.z)),Q,new V3(s,s*(.85+R()*.4),s));ms.push(M.clone());FL_SPOTS.push({x:P.x+(par===scene?0:par.position.x),y:P.y,z:P.z+(par===scene?0:par.position.z),s,i:par===scene?0:1});
   const al=R()<.85?pt.a:!pt.a,ci=R()<.8?pt.col:R();if(al){mA.push(M.clone());cA.push(colA[Math.floor(ci*colA.length)])}else{mB.push(M.clone());cB.push(colB[Math.floor(ci*colB.length)])}}
  const mk=(geo,mat,arr,cols)=>{const im=new THREE.InstancedMesh(geo,mat,Math.max(1,arr.length));im.count=arr.length;arr.forEach((m,i)=>{im.setMatrixAt(i,m);if(cols)im.setColorAt(i,_rc.set(cols[i]))});im.computeBoundingSphere();par.add(im);return im};
  mk(FL_STEM,flStemMat,ms);mk(FL_A,flPetMat,mA,cA);mk(FL_B,flPetMat,mB,cB)}
@@ -1838,13 +1856,84 @@ addEventListener('resize',resize);
 addEventListener('pagehide',()=>save(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
 setInterval(save,10000);
 
+/* ================= пчёлки-дроны: летают по цветам, за любой можно следить или управлять ================= */
+const BEE_NAMES=['Жужа','Медок','Пыльца','Шмелька','Искорка'];
+const BEE_KIT=(()=>{const bt=ctex(64,128,(x,w,h)=>{x.fillStyle='#f4c02a';x.fillRect(0,0,w,h);x.fillStyle='#24190c';for(const[y0,y1]of[[0,.14],[.3,.42],[.56,.68]])x.fillRect(0,y0*h,w,(y1-y0)*h);x.fillStyle='#3a2810';x.fillRect(0,.8*h,w,.2*h);x.fillStyle='#24190c';x.fillRect(0,.93*h,w,.07*h);x.fillStyle='#f4c02a';x.fillRect(0,0,w,.06*h);
+  for(let i=0;i<700;i++){x.fillStyle=Math.random()<.5?'rgba(255,230,150,.35)':'rgba(60,40,10,.3)';x.fillRect(Math.random()*w,Math.random()*h,1,2+Math.random()*2)}});
+ const wt=ctex(128,64,(x,w,h)=>{x.clearRect(0,0,w,h);x.beginPath();x.ellipse(w/2,h/2,w/2-2,h/2-3,0,0,TAU);x.fillStyle='rgba(225,240,255,.55)';x.fill();x.strokeStyle='rgba(60,50,40,.7)';x.lineWidth=2;x.stroke();
+  x.lineWidth=1.2;x.beginPath();x.moveTo(4,h/2);x.lineTo(w-8,h/2-4);x.moveTo(20,h/2);x.quadraticCurveTo(50,h*.15,w-20,h*.25);x.moveTo(20,h/2);x.quadraticCurveTo(55,h*.85,w-22,h*.72);x.moveTo(60,h/2-2);x.lineTo(75,h*.2);x.moveTo(70,h/2-3);x.lineTo(85,h*.78);x.stroke()});
+ return{body:new THREE.MeshStandardMaterial({map:bt,roughness:.75}),dark:new THREE.MeshStandardMaterial({color:0x1c140c,roughness:.6}),eye:new THREE.MeshPhysicalMaterial({color:0x0a0a0c,roughness:.1,clearcoat:1}),
+  wing:new THREE.MeshStandardMaterial({map:wt,transparent:true,depthWrite:false,side:THREE.DoubleSide,roughness:.2,metalness:.1})}})();
+function makeBee(){const g=new THREE.Group(),K=BEE_KIT,rig=new THREE.Group();g.add(rig);rig.rotation.order='YXZ';
+ const abg=new THREE.SphereGeometry(.06,18,14).rotateX(Math.PI/2).scale(1,.92,1.6);{const p=abg.attributes.position;for(let i=0;i<p.count;i++){const z=p.getZ(i);if(z<0){const k=1-.55*Math.pow(-z/.096,1.6);p.setX(i,p.getX(i)*k);p.setY(i,p.getY(i)*k+(-z)*.12)}}abg.computeVertexNormals()}
+ const ab=new THREE.Mesh(abg,K.body);ab.position.z=-.04;rig.add(ab);
+ const th=new THREE.Mesh(new THREE.SphereGeometry(.05,14,10),new THREE.MeshStandardMaterial({color:0x6a4a1c,roughness:1}));th.position.z=.06;rig.add(th);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.038,14,10).scale(1.1,1,.9),K.dark);hd.position.set(0,-.005,.12);rig.add(hd);
+ for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.02,10,8).scale(.7,1.2,.8),K.eye);e.position.set(s*.028,.005,.13);rig.add(e);
+  const an=new THREE.Mesh(new THREE.CylinderGeometry(.003,.003,.07,4).translate(0,.035,0),K.dark);an.position.set(s*.014,.025,.145);an.rotation.set(.9,0,-s*.35);rig.add(an);
+  for(let k=0;k<3;k++){const l=new THREE.Mesh(new THREE.CylinderGeometry(.004,.003,.07,4).translate(0,-.035,0),K.dark);l.position.set(s*.03,-.035,.09-k*.035);l.rotation.set(-.3+k*.3,0,s*.6);rig.add(l)}}
+ const st=new THREE.Mesh(new THREE.ConeGeometry(.012,.04,6).rotateX(-Math.PI/2),K.dark);st.position.set(0,.012,-.145);rig.add(st);
+ const wings=[];for(const s of[-1,1])for(const k of[0,1]){const p=new THREE.Group();p.position.set(s*.02,.045,.06-k*.035);const w=new THREE.Mesh(new THREE.PlaneGeometry(k?.1:.14,k?.045:.06).translate((k?.05:.07),0,0).rotateX(-Math.PI/2),K.wing);
+  w.scale.x=s;w.rotation.y=s*(.25+k*.3);p.add(w);rig.add(p);wings.push({p,s})}
+ g.traverse(o=>{if(o.isMesh&&o.material!==K.wing)o.castShadow=true});g.scale.setScalar(1.6);scene.add(g);return{g,rig,wings}}
+const bees=BEE_NAMES.map((n,i)=>{const b=makeBee(),a=i/5*TAU;return{...b,name:n,pos:new V3(Math.cos(a)*6,2+i*.3,Math.sin(a)*6),vel:new V3(),yaw:a,pitch:0,roll:0,tgt:null,hover:0,manual:false,lastIn:0,ph:Math.random()*10,inp:{f:0,t:0,u:0}}});
+function groundAt(x,z){const r=Math.hypot(x,z);let y=r<12.6?.14:r<14.6?Math.max(-.32,sandY(r)):-.32;if(S.isl2){const r2=Math.hypot(x-C2.x,z-C2.z)/K2;y=Math.max(y,r2<12.6?.3:r2<14.6?Math.max(-.32,sandY(r2)):-.32)}return y}
+// деревья — препятствия: пчёлка и камера облетают кроны (обновляем раз в 2 с)
+let OBST=[],obT=0;const _bb=new THREE.Box3(),_bs=new V3(),_bc=new V3();
+function obstUpd(dt){if((obT-=dt)>0)return;obT=2;OBST=[];plots.forEach(o=>{if(!o.tree||!o.g.visible)return;_bb.setFromObject(o.tree.g);if(_bb.isEmpty())return;_bb.getSize(_bs);_bb.getCenter(_bc);if(_bs.y<.8)return;
+ OBST.push({x:_bc.x,z:_bc.z,r:Math.max(_bs.x,_bs.z)*.45,y0:_bb.min.y+_bs.y*.3,y1:_bb.max.y})})}
+function avoid(p,m=.3){for(const o of OBST){const dx=p.x-o.x,dz=p.z-o.z,dh=Math.hypot(dx,dz),R=o.r+m;if(dh>=R||p.y<o.y0-m||p.y>o.y1+m)continue;const up=o.y1+m-p.y,out=R-dh;
+  if(up<out*1.3){p.y+=up}else{const k=dh>1e-3?out/dh:0;p.x+=dx*k;p.z+=dz*k}}}
+function beePick(b){const sp=FL_SPOTS.filter(s=>!s.i||S.isl2);if(!sp.length){b.tgt=new V3((Math.random()-.5)*16,2,(Math.random()-.5)*16);return}
+ const far=Math.random()<.22,near=sp.filter(s=>Math.hypot(s.x-b.pos.x,s.z-b.pos.z)<(far?999:12)&&(!far||Math.hypot(s.x-b.pos.x,s.z-b.pos.z)>14)),L=near.length?near:sp,s=L[Math.floor(Math.random()*L.length)];
+ b.tgt=new V3(s.x,s.y+.34*s.s+.12,s.z);b.hover=0}
+function beeAuto(b,dt){if(!b.tgt)beePick(b);const to=b.tgt.clone().sub(b.pos),dh=Math.hypot(to.x,to.z),d3=to.length();
+ if(b.hover>0){b.hover-=dt;b.inp.f=0;b.inp.t=0;b.inp.u=clamp((b.tgt.y+.05*Math.sin(gTime.value*2+b.ph)-b.pos.y)*3,-1,1);if(b.hover<=0)beePick(b);return}
+ if(d3<.22){b.hover=1.5+Math.random()*3;return}
+ const dy=Math.atan2(Math.sin(Math.atan2(to.x,to.z)-b.yaw),Math.cos(Math.atan2(to.x,to.z)-b.yaw));b.inp.t=clamp(dy*2.2,-1,1);
+ b.inp.f=Math.max(0,Math.cos(dy))*clamp(dh*.35,.12,1)*(dh>8?1:.75);const alt=dh>3.5?Math.max(b.tgt.y,dh>18?6:4.6):b.tgt.y;b.inp.u=clamp((alt-b.pos.y)*1.3,-1,1);if(dh>2.5&&OBST.some(o=>Math.hypot(b.pos.x+Math.sin(b.yaw)*2-o.x,b.pos.z+Math.cos(b.yaw)*2-o.z)<o.r+.8&&b.pos.y<o.y1+.6))b.inp.u=1}
+function beeStep(b,dt,ctl){const I=b.inp;b.yaw+=I.t*(ctl?2.1:2.6)*dt;const f=new V3(Math.sin(b.yaw),0,Math.cos(b.yaw)),SP=ctl?7.5:4.2;
+ const want=f.multiplyScalar(I.f*SP).setY(I.u*(ctl?3.2:2.4));b.vel.lerp(want,1-Math.exp(-(ctl?2.6:3.2)*dt));b.pos.addScaledVector(b.vel,dt);avoid(b.pos);
+ const gy=groundAt(b.pos.x,b.pos.z)+.18;if(b.pos.y<gy){b.pos.y=gy;b.vel.y=Math.max(0,b.vel.y)}if(b.pos.y>32){b.pos.y=32;b.vel.y=Math.min(0,b.vel.y)}
+ const M=S.isl2?C2.clone().multiplyScalar(.5):new V3(),dm=Math.hypot(b.pos.x-M.x,b.pos.z-M.z),lim=S.isl2?62:42;if(dm>lim){const k=(dm-lim)/dm;b.pos.x-=(b.pos.x-M.x)*k;b.pos.z-=(b.pos.z-M.z)*k}
+ b.pitch=lerp(b.pitch,I.f*.28-I.u*.12,1-Math.exp(-5*dt));b.roll=lerp(b.roll,-I.t*.4,1-Math.exp(-5*dt));
+ const bob=Math.sin(gTime.value*3.1+b.ph)*.012;b.g.position.copy(b.pos).setY(b.pos.y+bob);b.rig.rotation.set(b.pitch,b.yaw,b.roll);
+ const fl=Math.sin(gTime.value*95+b.ph)*.9;for(const w of b.wings)w.p.rotation.z=w.s*fl}
+// режим пчёлки
+let drone=null;const dKeys=new Set();const dPad={f:0,t:0,u:0};
+function updateBees(dt){obstUpd(dt);for(const b of bees){const me=drone&&bees[drone.i]===b;if(me){const k=dKeys,f=(k.has('ArrowUp')?1:0)-(k.has('ArrowDown')?1:0)+dPad.f,t=(k.has('ArrowLeft')?1:0)-(k.has('ArrowRight')?1:0)+dPad.t,u=(k.has('Space')?1:0)-(k.has('ShiftLeft')||k.has('ShiftRight')?1:0)+dPad.u;
+   if(f||t||u){b.manual=true;b.lastIn=performance.now();b.inp.f=clamp(f,-1,1);b.inp.t=clamp(t,-1,1);b.inp.u=clamp(u,-1,1)}else if(b.manual){b.inp.f=b.inp.t=b.inp.u=0;if(performance.now()-b.lastIn>8000){b.manual=false;b.tgt=null}}}
+  if(!(me&&b.manual))beeAuto(b,dt);beeStep(b,dt,me&&b.manual)}
+ if(drone){const b=bees[drone.i],f=new V3(Math.sin(b.yaw),0,Math.cos(b.yaw)),dist=1.25+Math.min(1.2,b.vel.length()*.12);const want=b.pos.clone().addScaledVector(f,-dist).add(new V3(0,.78+Math.max(0,-b.vel.y)*.05,0));
+  want.y=Math.max(want.y,groundAt(want.x,want.z)+.12);avoid(want,.5);camera.position.lerp(want,1-Math.exp(-(drone.snap?30:5)*dt));drone.snap=false;const lk=b.pos.clone().addScaledVector(f,.8).add(new V3(0,-.05,0));drone.look.lerp(lk,1-Math.exp(-8*dt));camera.lookAt(drone.look);
+  if(drone.buzz){const sp=b.vel.length(),T=AC.currentTime;drone.buzz.o.forEach((o,i)=>o.frequency.setTargetAtTime(205+i*4+sp*14+(b.hover>0?-15:0),T,.1));drone.buzz.g.gain.setTargetAtTime(.03+sp*.006,T,.1)}
+  hudT2+=dt;if(hudT2>.3){hudT2=0;$('dName').textContent=`🐝 ${b.name} · ${drone.i+1}/${bees.length}`;$('dMode').textContent=b.manual?'Ты управляешь':'Автопилот: летит к цветам'}}}
+let hudT2=0;
+function droneEnter(i=0){if(drone||mode!=='garden')return;audio();select(-1);focusGoal=null;drone={i,save:{p:camera.position.clone(),t:controls.target.clone()},look:bees[i].pos.clone(),snap:true};controls.enabled=false;document.body.classList.add('drone');$('drone').classList.remove('hide');
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(AC){const g=AC.createGain();g.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1200;lp.Q.value=2;const o=[0,1].map(k=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=205+k*4;o.connect(lp);o.start();return o});lp.connect(g).connect(master);drone.buzz={g,o}}
+ toast(`Ты рядом с пчёлкой ${bees[i].name}`)}
+function droneExit(){if(!drone)return;const d=drone;drone=null;dKeys.clear();Object.assign(dPad,{f:0,t:0,u:0});document.querySelectorAll('#drone .on').forEach(e=>e.classList.remove('on'));
+ if(d.buzz){const T=AC.currentTime;d.buzz.g.gain.setTargetAtTime(0,T,.05);d.buzz.o.forEach(o=>o.stop(T+.3))}
+ bees.forEach(b=>{if(b.manual){b.manual=false;b.tgt=null}});camera.position.copy(d.save.p);controls.target.copy(d.save.t);controls.enabled=true;controls.update();document.body.classList.remove('drone');$('drone').classList.add('hide')}
+function droneNext(s){if(!drone)return;const b=bees[drone.i];if(b.manual){b.manual=false;b.tgt=null}drone.i=(drone.i+s+bees.length)%bees.length;drone.snap=true;drone.look.copy(bees[drone.i].pos);hudT2=1}
+$('bBee').onclick=()=>drone?droneExit():droneEnter(Math.floor(Math.random()*bees.length));
+$('dExit').onclick=droneExit;$('dPrev').onclick=()=>droneNext(-1);$('dNext').onclick=()=>droneNext(1);
+document.querySelectorAll('#drone [data-k]').forEach(el=>{const [ax,v]=el.dataset.k.split(':'),on=e=>{e.preventDefault();el.classList.add('on');dPad[ax]=+v;try{el.setPointerCapture(e.pointerId)}catch(_){}},off=()=>{el.classList.remove('on');if(dPad[ax]===+v)dPad[ax]=0};
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);el.addEventListener('contextmenu',e=>e.preventDefault())});
+const DK=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight'];
+addEventListener('keydown',e=>{if(!drone){if(e.code==='KeyB'&&mode==='garden'&&!mq.length&&!e.target.closest?.('input,textarea'))droneEnter(Math.floor(Math.random()*bees.length));return}
+ if(DK.includes(e.code)){e.preventDefault();dKeys.add(e.code)}else if(e.code==='Tab'){e.preventDefault();droneNext(e.shiftKey?-1:1)}else if(e.code==='Escape'||e.code==='KeyB'){e.preventDefault();e.stopImmediatePropagation();droneExit()}},true);
+addEventListener('keyup',e=>dKeys.delete(e.code));addEventListener('blur',()=>{dKeys.clear()});
+canvas.addEventListener('pointerdown',e=>{if(drone)e.stopImmediatePropagation()},true);canvas.addEventListener('click',e=>{if(drone)e.stopImmediatePropagation()},true);
+canvas.addEventListener('pointerup',e=>{if(drone)e.stopImmediatePropagation()},true);
 /* ================= цикл ================= */
 let last=performance.now(),hudT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;gTime.value+=dt;
- if(mode==='garden'){updateSky();updateGarden(dt);
-  if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,.06);camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,.05));camera.position.copy(controls.target).add(off);
+ if(mode==='garden'){updateSky();updateGarden(dt);updateBees(dt);
+  if(drone){}else{if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,.06);camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,.05));camera.position.copy(controls.target).add(off);
    if(controls.target.distanceTo(focusGoal.t)<.01&&Math.abs(L-focusGoal.d)<.05)focusGoal=null}
-  controls.autoRotate=!skim&&sel<0&&performance.now()-lastInteract>9000;controls.update();
+  controls.autoRotate=!skim&&sel<0&&performance.now()-lastInteract>9000;controls.update()}
   for(let i=gAnims.length-1;i>=0;i--)if(!gAnims[i](dt))gAnims.splice(i,1);wUpdate(dt);fx.update(dt);fxa.update(dt)}
  else{renderer.toneMappingExposure=.9;if(eater)eater.update(dt);for(let i=eAnims.length-1;i>=0;i--)if(!eAnims[i](dt))eAnims.splice(i,1);eatCtl.update();efx.update(dt);efxa.update(dt)}
  composer.render();
