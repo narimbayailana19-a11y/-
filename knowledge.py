@@ -246,7 +246,18 @@ def kb_pairs(rnd, lang, n):
     """n примеров, где пользователь пишет на языке lang. (контекст, ответ)"""
     out = []
     others = [x for x in LI if x != lang]
+    import os
+    rev = None
+    if os.environ.get("VARIETY"):   # «Какая гора самая высокая?» -> про Эверест (variety.py)
+        from variety import rev_questions
+        rq = rev_questions()
+        rev = [(e, rq[e[1][0]][lang]) for e in KB if e[1][0] in rq]
     for _ in range(n):
+        if rev and rnd.random() < 0.2:
+            e, qs = rnd.choice(rev)
+            q = rnd.choice(qs)
+            out.append(([q[0].upper() + q[1:] if rnd.random() < 0.5 else q], desc(e, lang)))
+            continue
         e = rnd.choice(KB)
         r = rnd.random()
         if r < 0.35:            # вопрос и ответ на одном языке

@@ -346,6 +346,10 @@ def wrap(rnd, q, lang):
     return t.format(q=q[0].lower() + q[1:] if low else q)
 
 
+if os.environ.get("VARIETY"):   # больше разговорных формулировок (variety.py)
+    from variety import apply as _apply_variety
+    _apply_variety(EXPLAIN)
+
 LONGER = float(os.environ.get("LONGER", 0))   # доля подробных ответов «коротко + по шагам» (модель 3)
 
 
