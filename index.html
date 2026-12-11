@@ -414,11 +414,16 @@ const store = {
 // Имя, настройки и разговор. Если ты вошёл в Claude, они лежат в твоей личной папке аккаунта
 // (data/users/<id>, её видишь только ты) и приходят на любое устройство; копия всегда есть в браузере.
 // lang — язык ответа: null («Авто», по умолчанию), "ru", "kk" или "en".
-const PROFILE_KEYS = ["name", "settings", "conf", "chat", "chats", "cur", "lang", "model"];
+// Чаты — не в профиле: каждый чат отдельным документом data/users/<id>/chat_<id> (у документа предел 256 КБ,
+// все чаты одним документом в него не влезали, запись отклонялась, и при следующем заходе приходила старая копия).
+const PROFILE_KEYS = ["name", "settings", "conf", "cur", "lang", "model"];
 const profile = {};
 for (const k of PROFILE_KEYS) { const v = store.get(k); if (v !== null) profile[k] = v; }
 if (profile.lang === undefined && store.get("reply_lang")) profile.lang = store.get("reply_lang");   // выбор из прошлой версии страницы
-const account = { ref: null, dirty: false, saving: false, timer: null };
+const legacyChat = store.get("chat");   // единственный разговор из прошлых версий страницы
+let chats = Array.isArray(store.get("chats")) ? store.get("chats") : null;
+let chatTomb = Array.isArray(store.get("chats_del")) ? store.get("chats_del") : [];   // удалённые: не воскрешать из аккаунта
+const account = { ref: null, col: null, dirty: false, saving: false, timer: null, chatDirty: new Set(), chatDel: new Set(), chatTimer: null, chatSaving: false };
 async function connectAccount() {
   try {
     if (!window.claude || !window.claude.use) return;
@@ -426,22 +431,75 @@ async function connectAccount() {
     if (!db || !user) return;
     const id = await user.id();
     if (!id) return;
-    const ref = db.doc("data/users/" + id + "/profile");
-    const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))]);
+    const ref = db.doc("data/users/" + id + "/profile"), col = db.collection("data/users/" + id);
+    const timeout = p => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 10000))]);
+    const snap = await timeout(ref.get());
     account.ref = ref;
+    const remote = [];
     if (snap.exists) {
       const d = snap.data() || {};
       for (const k of PROFILE_KEYS) if (d[k] !== undefined) { profile[k] = d[k]; store.set(k, d[k]); }
-    } else if (Object.keys(profile).length) {
-      account.dirty = true; flushAccount();   // первый вход с аккаунтом: переносим то, что было в браузере
-    }
+      if (Array.isArray(d.chats)) remote.push(...d.chats);   // чаты, сохранённые прошлой версией в профиле
+      else if (Array.isArray(d.chat) && d.chat.length) remote.push({ id: "c0", mode: "chat", title: titleOf(d.chat), t: 1, msgs: d.chat });
+      if (d.chats || d.chat) account.dirty = true;   // профиль перезапишется без чатов — станет маленьким
+    } else if (Object.keys(profile).length) account.dirty = true;   // первый вход с аккаунтом: переносим то, что было в браузере
+    try {
+      const qs = await timeout(col.get());
+      for (const doc of qs.docs) if (doc.id.startsWith("chat_")) remote.push({ ...doc.data(), id: doc.id.slice(5) });
+      account.col = col;
+    } catch (e) {}
+    mergeChats(remote);
+    flushAccount();
   } catch (e) { account.ref = null; }
+}
+// чаты из аккаунта и из браузера: по каждому чату берём более свежую копию
+function mergeChats(remote) {
+  if (!chats) chats = [];
+  for (const r of remote) {
+    if (!r || !r.id || !Array.isArray(r.msgs) || chatTomb.includes(r.id)) continue;
+    const l = chats.find(c => c.id === r.id);
+    if (!l) chats.push({ id: r.id, mode: r.mode === "code" ? "code" : "chat", title: r.title || "", t: r.t || 0, msgs: r.msgs });
+    else if ((r.t || 0) > (l.t || 0) && !(l === chat && busy)) { Object.assign(l, { mode: r.mode === "code" ? "code" : "chat", title: r.title || l.title, t: r.t, msgs: r.msgs }); if (l === chat && typeof showChat === "function") showChat(l); }
+  }
+  // чаты, которых нет в аккаунте (или там они старее), — отправляем туда
+  const rt = new Map(remote.filter(r => r && r.id).map(r => [r.id, r.t || 0]));
+  for (const c of chats) if (c.msgs.length && !(rt.get(c.id) >= c.t)) account.chatDirty.add(c.id);
+  for (const id of chatTomb) if (rt.has(id)) account.chatDel.add(id);
+  chats.sort((a, b) => b.t - a.t);
+  store.set("chats", chats);
+  if (typeof renderChats === "function") renderChats();
+  scheduleChats();
+}
+function scheduleChats() { clearTimeout(account.chatTimer); account.chatTimer = setTimeout(flushChats, 1200); }
+const docBytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
+async function flushChats() {
+  if (!account.col || account.chatSaving) return;
+  account.chatSaving = true;
+  for (const id of [...account.chatDel]) {
+    account.chatDel.delete(id);
+    try { await account.col.doc("chat_" + id).delete(); } catch (e) {}
+  }
+  for (const id of [...account.chatDirty]) {
+    account.chatDirty.delete(id);
+    const c = (chats || []).find(c => c.id === id);
+    if (!c || !c.msgs.length) continue;
+    const d = { mode: c.mode, title: c.title, t: c.t, msgs: c.msgs };
+    while (d.msgs.length > 2 && docBytes(d) > 240000) d.msgs = d.msgs.slice(2);   // предел документа 256 КБ: старые реплики уходят
+    try { await account.col.doc("chat_" + id).set(d); }
+    catch (e) {
+      const code = String(e && (e.code || e.message));
+      if (/not_granted|permission|denied|revoked/i.test(code)) { account.col = null; break; }
+      if (/unavailable|resource_exhausted/i.test(code)) account.chatDirty.add(id);   // временно: попробуем ещё раз
+    }
+  }
+  account.chatSaving = false;
+  if (account.chatDirty.size || account.chatDel.size) scheduleChats();
 }
 async function flushAccount() {
   if (!account.ref || account.saving || !account.dirty) return;
   account.saving = true; account.dirty = false;
   try { await account.ref.set(JSON.parse(JSON.stringify(profile))); }
-  catch (e) { if (/not_granted|permission|denied|invalid/i.test(String(e && (e.code || e.message)))) account.ref = null; }
+  catch (e) { if (/not_granted|permission|denied|revoked/i.test(String(e && (e.code || e.message)))) account.ref = null; }
   account.saving = false;
   if (account.dirty) scheduleSave();
 }
@@ -583,7 +641,7 @@ function setStatus(kind, text) { $("status").className = "status " + kind; $("st
 const CHATS_MAX = 40;
 let chat = null;   // открытый сейчас
 const codeMode = () => !!chat && chat.mode === "code";
-const chatList = () => (Array.isArray(profile.chats) ? profile.chats : (profile.chats = []));
+const chatList = () => (chats || (chats = []));
 function titleOf(msgs) {
   const first = (msgs.find((_, i) => i % 2 === 0) || "").replace(/\s+/g, " ").trim();
   return first.length > 42 ? first.slice(0, 40) + "…" : first;
@@ -598,7 +656,8 @@ function saveChat() {
   list.sort((a, b) => b.t - a.t);
   // много чатов: старые пустые и самые давние уходят (в аккаунте место не бесконечное)
   while (list.length > CHATS_MAX || (list.length > 1 && JSON.stringify(list).length > 700000)) list.splice(list.lastIndexOf(list.find(c => c !== chat && !c.msgs.length) || list[list.length - 1]), 1);
-  setProfile("chats", list); setProfile("cur", chat.id);
+  store.set("chats", list); setProfile("cur", chat.id);
+  account.chatDirty.add(chat.id); scheduleChats();
   renderChats();
 }
 const WELCOME_CHAT = "Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы, перевести слово или фразу (например, «Как по-казахски спасибо?») и посмотреть на картинку: нажми на фотоаппарат или перетащи фото сюда.";
@@ -638,7 +697,9 @@ function deleteChat(id) {
   const list = chatList(), i = list.findIndex(c => c.id === id);
   if (i < 0) return;
   const [gone] = list.splice(i, 1);
-  setProfile("chats", list);
+  store.set("chats", list);
+  chatTomb = [...chatTomb.filter(x => x !== id), id].slice(-200); store.set("chats_del", chatTomb);
+  account.chatDirty.delete(id); account.chatDel.add(id); scheduleChats();
   if (gone === chat) {
     const next = list.find(c => c.mode === gone.mode) || list[0];
     if (next) showChat(next); else { chat = null; newChat(gone.mode); setChats(true); }
@@ -1207,9 +1268,10 @@ $("modelsel").addEventListener("change", e => switchModel(e.target.value));
     showName();
     // восстанавливаем прошлый разговор
     // разговор из прошлой версии страницы (был один) становится первым чатом в списке
-    if (!Array.isArray(profile.chats)) {
-      const old = profile.chat;
-      setProfile("chats", Array.isArray(old) && old.length ? [{ id: "c0", mode: "chat", title: titleOf(old), t: Date.now(), msgs: old }] : []);
+    if (!chats) {
+      chats = Array.isArray(legacyChat) && legacyChat.length ? [{ id: "c0", mode: "chat", title: titleOf(legacyChat), t: Date.now(), msgs: legacyChat }] : [];
+      store.set("chats", chats);
+      if (chats.length) { account.chatDirty.add("c0"); scheduleChats(); }
     }
     const last = chatList().find(c => c.id === profile.cur) || chatList()[0];
     if (last) { showChat(last); if (history.length) addNote("Продолжаем: " + (last.title || "прошлый разговор")); }
