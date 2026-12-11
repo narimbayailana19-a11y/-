@@ -235,8 +235,8 @@ const MATH_RE = /[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[0-9
 const MATH_VOTES = 9;
 function isMath(t) { return MATH_RE.test(t); }
 // просят написать программу — как is_code в chat.py: отвечаем кодом, без истории и без штрафа за повторы
-const CODE_RE = /(код|программ|скрипт|javascript|(?<!\p{L})js(?!\p{L})|(?<!\p{L})code(?!\p{L})|program|script|бағдарлама)|(угада|отгад|guess|санды тап|сан таб|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)/iu;
-const CODE_ASK = /напиш|сдела|написа|код|write|make|code|жаз|жаса|хочу|программ|program|бағдарлама/i;
+const CODE_RE = /(код|программ|скрипт|javascript|(?<!\p{L})js(?!\p{L})|(?<!\p{L})code(?!\p{L})|program|script|бағдарлама)|(угада|отгад|загадыва|guess|санды тап|сан таб|сан ойла|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)/iu;
+const CODE_ASK = /напиш|сдела|написа|придума|созда|код|write|make|create|code|жаз|жаса|хочу|программ|program|бағдарлама/i;
 const CODE_MAX = 300;
 function isCode(t) { return CODE_RE.test(t) && CODE_ASK.test(t); }
 // просят рассказать подробно или объяснить — как wants_long в chat.py

@@ -149,12 +149,12 @@ MATH_VOTES = 9
 CODE_MAX = 300   # код: до ~250 токенов (code_data.py)
 FENCE = "```"
 CODE_Q = re.compile(r"(?i)(код|программ|скрипт|javascript|\bjs\b|\bcode\b|program|script|бағдарлама|кодын|кодты|\bкод\b)"
-                    r"|(угада|отгад|guess|санды тап|сан таб|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)")
+                    r"|(угада|отгад|загадыва|guess|санды тап|сан таб|сан ойла|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)")
 
 
 def is_code(t):
     """Просьба написать программу: отвечаем кодом, без истории разговора и без штрафа за повторы."""
-    return bool(CODE_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|код|write|make|code|жаз|жаса|хочу|программ|program|бағдарлама", t))
+    return bool(CODE_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|придума|созда|код|write|make|create|code|жаз|жаса|хочу|программ|program|бағдарлама", t))
 
 
 def is_math(t):
