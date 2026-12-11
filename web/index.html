@@ -361,6 +361,7 @@ svg.curve { width: 100%; height: auto; display: block; }
 <script src="vision.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const AsyncFn = Object.getPrototypeOf(async function () {}).constructor;
 const FENCE = "```";   // код в ответе: между тройными кавычками
 let tok, gpt, meta, history = [], busy = false;
 const store = {
@@ -607,7 +608,11 @@ async function answer() {
   const textOf = g => g.out.map(i => tok.piece(i)).join("").trim();
   const rightLang = () => [...seen.values()].some(g => langOf(textOf(g)) === want);
   // если ни один вариант не на нужном языке, придумываем ещё (до двух раз больше)
-  for (let k = 0; k < s.ncand || (want && k < 2 * s.ncand && !rightLang()); k++) {
+  // код: годится только вариант с непустой программой без синтаксических ошибок; если таких нет — ещё попытки (до 4)
+  const codeOk = t => { const m = t.split(FENCE); if (m.length < 3 || !m[1].trim()) return 0;
+    try { new AsyncFn("print", "input", m[1]); return 1; } catch { return 0; } };
+  const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)));
+  for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < 4 && !anyCode()); k++) {
     note.textContent = s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
     await tick();
@@ -628,6 +633,7 @@ async function answer() {
   const done = c => /[.!?"]$/.test(c.text) && c.cond >= bestCond - 0.6 ? 1 : 0;
   const okLang = c => !want || [want, null].includes(langOf(c.text)) ? 1 : 0;
   cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (b.score - a.score));
+  if (code) cands.sort((a, b) => codeOk(b.text) - codeOk(a.text));   // рабочий код — первым
   if (long) {   // просили подробно: из законченных вариантов берём тот, где больше предложений
     const sents = c => Math.min((c.text.match(/[.!?]/g) || []).length, 4);
     cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (sents(b) - sents(a)) || (b.score - a.score));

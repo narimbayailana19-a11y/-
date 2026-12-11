@@ -147,6 +147,7 @@ MATH = re.compile(r"[0-9]+\D{1,40}?[0-9]+|(после|after|кейін)\D{0,20}[
 
 MATH_VOTES = 9
 CODE_MAX = 300   # код: до ~250 токенов (code_data.py)
+FENCE = "```"
 CODE_Q = re.compile(r"(?i)(код|программ|скрипт|javascript|\bjs\b|\bcode\b|program|script|бағдарлама|кодын|кодты|\bкод\b)"
                     r"|(угада|отгад|guess|санды тап|сан таб|камень.{0,3}ножниц|rock.{0,3}paper|тас.{0,3}қайшы)")
 
@@ -159,6 +160,22 @@ def is_code(t):
 def is_math(t):
     """Вопрос с числами (пример, сравнение, задача) — на него отвечаем по одному вопросу и без фантазий."""
     return bool(MATH.search(t))
+
+
+def code_ok(t):
+    """В ответе непустая программа без синтаксических ошибок (проверка как в браузере: тело async-функции, node --check)."""
+    m = t.split(FENCE)
+    if len(m) < 3 or not m[1].strip():
+        return False
+    import shutil, subprocess, tempfile
+    node = shutil.which("node")
+    if not node:
+        return True
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
+        f.write("async function main(print, input) {\n" + m[1] + "\n}\n")
+    r = subprocess.run([node, "--check", f.name], capture_output=True)
+    __import__("os").unlink(f.name)
+    return r.returncode == 0
 
 
 def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_cand=N_CAND, mmi=MMI,
@@ -193,7 +210,8 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
     cands = {}
     tries = 0
-    while tries < n_cand or (want and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)):
+    while tries < n_cand or (want and not code and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)) \
+            or (code and tries < 4 and not any(code_ok(tok.decode(c)) for c in cands)):
         tries += 1
         out = model.generate(ids, max_new=max_new, temperature=temperature, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
@@ -217,6 +235,8 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         sents = lambda t: min(len(re.findall(r"[.!?]", t)), 4)
         scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
                                    x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, sents(x[1]), x[0]), reverse=True)
+    if code:   # рабочий код — первым
+        scored.sort(key=lambda x: code_ok(x[1]), reverse=True)
     if math:   # голосование: несколько попыток решить пример, берём ответ, который получался чаще всего
         votes = {}
         for c, n in cands.items():

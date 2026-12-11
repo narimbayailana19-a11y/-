@@ -192,6 +192,7 @@ INTRO = {
 }
 OUTRO = {"ru": "Нажми ▶, чтобы запустить.", "kk": "Іске қосу үшін ▶ бас.", "en": "Press ▶ to run it."}
 RANGES = [10, 20, 50, 100, 100, 100, 30, 1000]
+GEN_P = float(__import__("os").environ.get("CODE_GEN_P", 0.6))   # доля просьб, собранных из частей
 
 
 def answer(intro, code, lang):
@@ -207,23 +208,142 @@ def _q(rnd, qs):
         q += rnd.choice(["?", ".", "!", " пожалуйста" if not re.search("[A-Za-z]{3}", q[:3]) else " please"])
     return q
 
+# ---- просьбы, собранные из частей: тысячи формулировок вместо нескольких десятков ----
+ACT = {  # что делает программа: ru (после «которая/который»), ru (после «для»), kk (причастие), en (после «that»)
+    "hello": (["спрашивает имя и здоровается", "спросит имя и скажет привет", "здоровается по имени"], ["приветствия по имени"],
+              ["атымды сұрап сәлемдесетін", "атын сұрап амандасатын"], ["asks my name and says hello", "greets me by name", "says hi to me by name"]),
+    "table": (["выводит таблицу умножения на {n}", "печатает таблицу умножения на {n}"], ["таблицы умножения на {n}"],
+              ["{n}-ге көбейту кестесін шығаратын", "{n} санының көбейту кестесін көрсететін"], ["prints the {n} times table", "shows the multiplication table for {n}"]),
+    "countdown": (["делает обратный отсчёт от {n}", "считает назад от {n}", "считает от {n} до 1"], ["обратного отсчёта от {n}"],
+                  ["{n}-ден кері санайтын", "{n}-ден 1-ге дейін кері санайтын"], ["counts down from {n}", "does a countdown from {n}"]),
+    "count": (["считает до {n}", "выводит числа от 1 до {n}"], ["счёта до {n}"],
+              ["{n}-ге дейін санайтын", "1-ден {n}-ге дейін сандарды шығаратын"], ["counts to {n}", "prints the numbers from 1 to {n}"]),
+    "even": (["проверяет, чётное ли число", "говорит, чётное число или нечётное"], ["проверки на чётность"],
+             ["санның жұп не тақ екенін тексеретін", "жұп па тақ па екенін айтатын"], ["checks if a number is even or odd", "says whether a number is even"]),
+    "sum": (["складывает два числа", "считает сумму двух чисел"], ["сложения двух чисел"],
+            ["екі санды қосатын", "екі санның қосындысын табатын"], ["adds two numbers", "sums two numbers"]),
+    "dice": (["бросает кубик", "бросает игральный кубик", "выдаёт случайное число от 1 до 6"], ["броска кубика"],
+             ["сүйек лақтыратын", "ойын сүйегін лақтыратын"], ["rolls a dice", "rolls a die", "throws a dice"]),
+    "fact": (["считает факториал", "находит факториал числа"], ["факториала"],
+             ["факториал есептейтін", "санның факториалын табатын"], ["computes a factorial", "finds the factorial of a number"]),
+    "rps": (["играет со мной в камень ножницы бумага"], ["игры в камень ножницы бумага"],
+            ["тас қайшы қағаз ойнайтын"], ["plays rock paper scissors with me"]),
+}
+GUESS_NP = {"ru": ["игру угадай число", "игру «угадай число»", "игру, в которой надо угадать загаданное число", "игру, где компьютер загадывает число",
+                   "программу угадай число", "код игры угадай число", "игру, где я угадываю число", "игру отгадай число"],
+            "kk": ["санды тап ойынын", "сан табу ойынын", "санды тап ойынының кодын", "санды тап ойынының бағдарламасын", "компьютер сан ойлайтын ойынды"],
+            "en": ["a guess the number game", "a number guessing game", "a game where I guess a number", "a game where the computer picks a number",
+                   "a guessing game with numbers"]}
+RU_PRE = ["", "", "", "Аид, ", "Пожалуйста, ", "Слушай, ", "Привет! ", "А можешь "]
+RU_VERB = ["Напиши", "Сделай", "Создай", "Напиши мне", "Сделай мне", "Набросай", "Запрограммируй"]
+RU_ADJ = ["", "", "маленькую ", "простую ", "небольшую "]
+EN_PRE = ["", "", "", "Aid, ", "Please ", "Hey, ", "Hi! "]
+EN_VERB = ["Write", "Make", "Create", "Can you write", "Write me", "Make me", "Code", "Could you make"]
+KK_PRE = ["", "", "Аид, ", "Өтінемін, ", "Сәлем! "]
+KK_VERB = ["жаз", "жазып бер", "жасап бер", "жазшы", "құрастыр"]
+
+
+def gen_q(rnd, kind, lang, n=None, k=None):
+    """Случайная просьба написать программу вида kind ('guess' или из ACT)."""
+    js = rnd.random() < 0.2
+    pre, ask = "", False
+    if lang == "ru":
+        verb = rnd.choice(RU_VERB)
+        pre = rnd.choice(RU_PRE)
+        if pre == "А можешь ":
+            verb = rnd.choice(["написать", "сделать"])
+        if kind == "guess":
+            np = rnd.choice(GUESS_NP["ru"])
+            if np.startswith(("игру", "программу")):
+                np = rnd.choice(RU_ADJ) + np
+        else:
+            noun = rnd.choice(["программу", "код", "скрипт"])
+            if rnd.random() < 0.25:
+                np = noun + " для " + rnd.choice(ACT[kind][1])
+            else:
+                np = noun + (", которая " if noun == "программу" else ", который ") + rnd.choice(ACT[kind][0])
+            if noun == "программу":
+                np = rnd.choice(RU_ADJ) + np
+        if pre.endswith(", ") and verb[0].isupper():
+            verb = verb[0].lower() + verb[1:]
+        q = pre + verb + " " + (rnd.choice(["на JavaScript ", "на JS "]) if js else "") + np
+    elif lang == "kk":
+        if kind == "guess":
+            np = rnd.choice(GUESS_NP["kk"])
+        else:
+            np = rnd.choice(ACT[kind][2]) + " " + rnd.choice(["бағдарлама", "код", "бағдарламаны", "кодты"])
+        body = ("JavaScript-те " if js else "") + np + " " + rnd.choice(KK_VERB)
+        pre = rnd.choice(KK_PRE)
+        q = pre + (body[0].upper() + body[1:] if pre.endswith("! ") else body)
+    else:
+        if kind == "guess":
+            np = rnd.choice(GUESS_NP["en"])
+        else:
+            np = rnd.choice(["a program", "a script", "code", "a small program", "a simple program"]) + " that " + rnd.choice(ACT[kind][3])
+        pre, verb = rnd.choice(EN_PRE), rnd.choice(EN_VERB)
+        if pre.endswith(", "):
+            verb = verb[0].lower() + verb[1:]
+        q = pre + verb + " " + np + (" in JavaScript" if js else "")
+        ask = verb.lower().startswith(("can", "could"))
+    q = q.format(n=n)
+    if kind == "guess" and n is not None and n != 100 or (kind == "guess" and n == 100 and rnd.random() < 0.2):
+        q = q.rstrip("?.!") + rnd.choice(RANGE_Q[lang]).format(n=n)
+    if kind == "guess" and k:
+        q = q.rstrip("?.!") + rnd.choice(LIMIT_Q[lang]).format(k=k)
+    if (lang == "en" and ask) or (lang == "ru" and pre == "А можешь "):
+        q = q.rstrip("?.!") + "?"
+    q = q[0].upper() + q[1:]
+    r = rnd.random()
+    if r < 0.12:
+        q = q.lower()
+    elif r < 0.3 and q[-1] not in "?!.":
+        q += rnd.choice(["?", ".", "!", " пожалуйста" if lang != "en" else " please"])
+    return q
+
+
+_EVAL = set()
+
+
+def _norm(q):
+    return re.sub(r"[^\w]+", " ", q.lower()).strip()
+
+
+def gen_q_clean(rnd, kind, lang, n=None, k=None):
+    """gen_q без просьб из экзаменов eval_code.py / eval_code2.py (их нет в обучении)."""
+    if not _EVAL:
+        import pathlib
+        for f in ("eval_code.py", "eval_code2.py"):
+            p = pathlib.Path(__file__).with_name(f)
+            if p.exists():
+                for m in re.finditer(r'^\s*\("([^"]+)", "(?:guess|out)"', p.read_text(), re.M):
+                    _EVAL.add(_norm(m[1]))
+        _EVAL.add("")
+    while True:
+        q = gen_q(rnd, kind, lang, n, k)
+        if _norm(q) not in _EVAL:
+            return q
+
 
 def code_pair(rnd, lang):
     kind = rnd.random()
     if kind < 0.55:   # угадай число
         q = _q(rnd, GUESS_Q[lang])
         n = 100
+        gen = rnd.random() < GEN_P
         if rnd.random() < 0.5:
             n = rnd.choice(RANGES)
             q = q.rstrip("?.!") + rnd.choice(RANGE_Q[lang]).format(n=n)
-        if rnd.random() < 0.25:
-            k = rnd.choice([3, 5, 7, 10])
+        k = rnd.choice([3, 5, 7, 10]) if rnd.random() < 0.25 else None
+        if gen:
+            q = gen_q_clean(rnd, "guess", lang, n, k)
+        elif k:
             q = q.rstrip("?.!") + rnd.choice(LIMIT_Q[lang]).format(k=k)
+        if k:
             return [q], answer(INTRO["guess_lim"][lang].format(n=n, k=k), guess_limited_code(lang, n, k), lang)
         return [q], answer(INTRO["guess"][lang].format(n=n), guess_code(lang, n), lang)
     name = rnd.choice(list(OTHER_Q))
     n = rnd.choice([2, 3, 5, 7, 9, 10, 12, 20])
-    q = _q(rnd, OTHER_Q[name][lang]).format(n=n)
+    q = gen_q_clean(rnd, name, lang, n) if rnd.random() < GEN_P else _q(rnd, OTHER_Q[name][lang]).format(n=n)
     code = {"hello": lambda: hello_code(lang), "table": lambda: table_code(lang, n), "countdown": lambda: countdown_code(lang, n),
             "count": lambda: count_code(lang, n), "even": lambda: even_code(lang), "sum": lambda: sum_code(lang),
             "dice": lambda: dice_code(lang), "fact": lambda: fact_code(lang), "rps": lambda: rps_code(lang)}[name]()
