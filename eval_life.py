@@ -30,7 +30,7 @@ TESTS = [
 seen = {q.lower() for e in HELP for qs in e[0].values() for q in qs}
 assert not [q for q, _ in TESTS if q.lower() in seen], "вопрос попал в обучение"
 import chat
-torch.manual_seed(0); ok = 0
+torch.manual_seed(int(__import__("os").environ.get("SEED", 0))); ok = 0
 for q, keys in TESTS:
     r = chat.reply([q]); hit = any(k in r.lower() for k in keys); ok += hit
     print(("✓" if hit else "✗"), q, "→", r)
