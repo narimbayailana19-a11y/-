@@ -28,6 +28,29 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25); color-scheme: dark }
 
 [hidden] { display: none !important; }
+/* панель чатов: выезжает слева; сверху разговоры, ниже строчка «Код» — чаты, где Аид только пишет программы */
+.chats { position: fixed; top: 0; left: 0; bottom: 0; z-index: 22; width: min(320px, 88vw); display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--line); box-shadow: 12px 0 40px rgb(0 0 0 / 0.18); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); }
+.chatsback { position: fixed; inset: 0; z-index: 21; background: rgb(10 6 12 / 0.4); }
+.chats .drawer-head { padding: 14px 12px 6px 16px; }
+.chats-body { flex: 1; overflow-y: auto; padding: 4px 8px 16px; }
+.chatsec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 8px 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.chatsec .newbtn { text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.chatsec .newbtn:hover { border-color: var(--accent); color: var(--accent); }
+.chatsec .newbtn svg { width: 14px; height: 14px; }
+.chatlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.chatlist li { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+.chatlist li:hover { background: var(--raised); }
+.chatlist li.cur { background: var(--accent-soft); }
+.chatlist .open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.chatlist .open b { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chatlist .open small { color: var(--muted); font-size: 12px; }
+.chatlist li.cur .open b { color: var(--accent); }
+.chatlist .del { flex: none; height: 30px; min-width: 30px; padding: 0 6px; margin-right: 4px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; }
+.chatlist .del svg { width: 15px; height: 15px; }
+.chatlist .del:hover, .chatlist .del.sure { color: var(--lo); }
+.chatlist .del.sure { background: var(--surface); border: 1px solid var(--lo); }
+.chatlist .empty { color: var(--muted); font-size: 13px; padding: 4px 10px; }
+.modebadge { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-family: var(--mono); font-size: 11.5px; font-weight: 600; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; overflow: hidden; }
@@ -253,15 +276,19 @@ svg.curve { width: 100%; height: auto; display: block; }
 <div class="app">
   <main class="chat">
     <header class="bar">
+      <button class="iconbtn" id="chatsbtn" type="button" aria-controls="chats" aria-expanded="false" title="Все чаты">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="lbl">Чаты</span>
+      </button>
       <div class="avatar" aria-hidden="true">А</div>
       <div class="who">
-        <h1>Аид</h1>
+        <h1>Аид<span class="modebadge" id="modebadge" hidden>код</span></h1>
         <select class="modelsel" id="modelsel" aria-label="Модель"></select>
         <div class="status" id="status"><i></i><span id="statustxt">загружается</span></div>
       </div>
-      <button class="iconbtn" id="reset" type="button" title="Новый разговор">
+      <button class="iconbtn" id="reset" type="button" title="Новый чат">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span class="lbl">Новый разговор</span>
+        <span class="lbl" id="resetlbl">Новый чат</span>
       </button>
       <button class="iconbtn" id="toggle" type="button" aria-pressed="false" aria-controls="drawer" title="Под капотом">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
@@ -274,7 +301,7 @@ svg.curve { width: 100%; height: auto; display: block; }
         <div class="welcome" id="welcome">
           <div class="avatar lg" aria-hidden="true">А</div>
           <h2 id="welcomeh">Привет, я Аид</h2>
-          <p>Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы, перевести слово или фразу (например, «Как по-казахски спасибо?») и посмотреть на картинку: нажми на фотоаппарат или перетащи фото сюда.</p>
+          <p id="welcomep">Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы, перевести слово или фразу (например, «Как по-казахски спасибо?») и посмотреть на картинку: нажми на фотоаппарат или перетащи фото сюда.</p>
         </div>
       </div>
     </div>
@@ -300,6 +327,20 @@ svg.curve { width: 100%; height: auto; display: block; }
     </form>
   </main>
 
+  <div class="chatsback" id="chatsback" hidden></div>
+  <aside class="chats" id="chats" hidden aria-label="Чаты">
+    <div class="drawer-head">
+      <h2>Чаты</h2>
+      <button class="close" id="chatsclose" type="button" title="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="chats-body">
+      <div class="chatsec"><span>Разговоры</span><button class="newbtn" type="button" data-new="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Новый</button></div>
+      <ul class="chatlist" id="list-chat"></ul>
+      <div class="chatsec"><span>Код</span><button class="newbtn" type="button" data-new="code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Новый</button></div>
+      <ul class="chatlist" id="list-code"></ul>
+      <p class="saved-where" id="chatswhere" style="margin: 16px 10px 0"></p>
+    </div>
+  </aside>
   <div class="backdrop" id="backdrop" hidden></div>
   <aside class="drawer" id="drawer" hidden aria-label="Под капотом">
     <div class="drawer-head">
@@ -373,7 +414,7 @@ const store = {
 // Имя, настройки и разговор. Если ты вошёл в Claude, они лежат в твоей личной папке аккаунта
 // (data/users/<id>, её видишь только ты) и приходят на любое устройство; копия всегда есть в браузере.
 // lang — язык ответа: null («Авто», по умолчанию), "ru", "kk" или "en".
-const PROFILE_KEYS = ["name", "settings", "conf", "chat", "lang", "model"];
+const PROFILE_KEYS = ["name", "settings", "conf", "chat", "chats", "cur", "lang", "model"];
 const profile = {};
 for (const k of PROFILE_KEYS) { const v = store.get(k); if (v !== null) profile[k] = v; }
 if (profile.lang === undefined && store.get("reply_lang")) profile.lang = store.get("reply_lang");   // выбор из прошлой версии страницы
@@ -536,7 +577,122 @@ function addNote(text) {
   const n = document.createElement("div"); n.className = "note"; n.textContent = text; $("thread").append(n); scrollDown();
 }
 function setStatus(kind, text) { $("status").className = "status " + kind; $("statustxt").textContent = text; }
-function saveChat() { setProfile("chat", history.slice(-40)); }
+// ---------- чаты ----------
+// Все разговоры хранятся списком (в браузере и в аккаунте Claude): { id, mode: "chat" | "code", title, t, msgs }.
+// mode "code" — строчка «Код»: там Аид только пишет программы с кнопкой ▶.
+const CHATS_MAX = 40;
+let chat = null;   // открытый сейчас
+const codeMode = () => !!chat && chat.mode === "code";
+const chatList = () => (Array.isArray(profile.chats) ? profile.chats : (profile.chats = []));
+function titleOf(msgs) {
+  const first = (msgs.find((_, i) => i % 2 === 0) || "").replace(/\s+/g, " ").trim();
+  return first.length > 42 ? first.slice(0, 40) + "…" : first;
+}
+function saveChat() {
+  if (!chat) return;
+  chat.msgs = history.slice(-40);
+  if (!chat.title && chat.msgs.length) chat.title = titleOf(chat.msgs);
+  chat.t = Date.now();
+  const list = chatList();
+  if (!list.includes(chat) && chat.msgs.length) list.unshift(chat);
+  list.sort((a, b) => b.t - a.t);
+  // много чатов: старые пустые и самые давние уходят (в аккаунте место не бесконечное)
+  while (list.length > CHATS_MAX || (list.length > 1 && JSON.stringify(list).length > 700000)) list.splice(list.lastIndexOf(list.find(c => c !== chat && !c.msgs.length) || list[list.length - 1]), 1);
+  setProfile("chats", list); setProfile("cur", chat.id);
+  renderChats();
+}
+const WELCOME_CHAT = "Я маленькая нейросеть, написанная и обученная с нуля. Я говорю по-русски, қазақша и in English, а работаю прямо в твоём браузере. Могу поболтать, ответить на простые вопросы, перевести слово или фразу (например, «Как по-казахски спасибо?») и посмотреть на картинку: нажми на фотоаппарат или перетащи фото сюда.";
+const WELCOME_CODE = "Это чат для кода: здесь я только пишу маленькие программы на JavaScript. Опиши, что нужно, например «игра угадай число от 1 до 50», «таблица умножения на 7» или «камень, ножницы, бумага», а потом нажми ▶ под кодом, чтобы запустить и поиграть.";
+function applyMode() {
+  const code = codeMode();
+  $("modebadge").hidden = !code;
+  $("welcomep").textContent = code ? WELCOME_CODE : WELCOME_CHAT;
+  $("attach").hidden = code;
+  setReplyLang(replyLang, false);   // подсказка в поле ввода зависит от режима
+}
+function showChat(c) {
+  chat = c; history = [...(c.msgs || [])];
+  $("thread").querySelectorAll(".row, .note").forEach(e => e.remove());
+  history.forEach((t, i) => addRow(i % 2 ? "bot" : "me", t));
+  $("welcome").hidden = history.length > 0;
+  $("cands").innerHTML = '<p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p>';
+  $("alts").innerHTML = "";
+  try { if (pendingPic) clearPic(); } catch (e) {}
+  applyMode(); renderChats();
+  if (profile.cur !== c.id) setProfile("cur", c.id);
+}
+function openChat(id) {
+  if (busy) return;
+  const c = chatList().find(c => c.id === id);
+  if (c && c !== chat) showChat(c);
+  setChats(false); refocus();
+}
+function newChat(mode = "chat") {
+  if (busy) return;
+  if (chat && !history.length && chat.mode === mode) { setChats(false); refocus(); return; }   // уже пустой чат нужного вида
+  showChat({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mode, title: "", t: Date.now(), msgs: [] });
+  setChats(false); refocus();
+}
+function deleteChat(id) {
+  if (busy) return;
+  const list = chatList(), i = list.findIndex(c => c.id === id);
+  if (i < 0) return;
+  const [gone] = list.splice(i, 1);
+  setProfile("chats", list);
+  if (gone === chat) {
+    const next = list.find(c => c.mode === gone.mode) || list[0];
+    if (next) showChat(next); else { chat = null; newChat(gone.mode); setChats(true); }
+  }
+  renderChats();
+}
+function whenText(t) {
+  const d = new Date(t), now = new Date();
+  if (d.toDateString() === now.toDateString()) return "сегодня, " + d.toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString("ru", { day: "numeric", month: "long" });
+}
+function renderChats() {
+  if (!$("list-chat")) return;
+  for (const mode of ["chat", "code"]) {
+    const ul = $("list-" + mode); ul.innerHTML = "";
+    const items = chatList().filter(c => c.mode === mode && c.msgs.length);
+    if (chat && chat.mode === mode && !items.includes(chat)) items.unshift(chat);   // новый, ещё пустой
+    if (!items.length) {
+      const e = document.createElement("li"); e.className = "empty";
+      e.textContent = mode === "code" ? "Здесь будут чаты, где Аид пишет программы" : "Пока нет разговоров"; ul.append(e);
+    }
+    for (const c of items) {
+      const li = document.createElement("li"); if (c === chat) li.className = "cur";
+      const o = document.createElement("button"); o.type = "button"; o.className = "open";
+      const b = document.createElement("b"); b.textContent = c.title || (mode === "code" ? "Новый чат для кода" : "Новый разговор");
+      const sm = document.createElement("small"); sm.textContent = c.msgs.length ? whenText(c.t) + " · " + Math.ceil(c.msgs.length / 2) + " сообщ." : "пустой";
+      o.append(b, sm); o.onclick = () => openChat(c.id);
+      if (c === chat) o.setAttribute("aria-current", "true");
+      li.append(o);
+      if (c.msgs.length) {   // удалить: первое нажатие спрашивает, второе удаляет
+        const d = document.createElement("button"); d.type = "button"; d.className = "del"; d.title = "Удалить чат"; d.setAttribute("aria-label", "Удалить чат «" + b.textContent + "»");
+        d.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+        let t = null;
+        d.onclick = () => {
+          if (!d.classList.contains("sure")) { d.classList.add("sure"); d.textContent = "Удалить?"; t = setTimeout(() => renderChats(), 3000); return; }
+          clearTimeout(t); deleteChat(c.id);
+        };
+        li.append(d);
+      }
+      ul.append(li);
+    }
+  }
+  $("chatswhere").textContent = account.ref ? "Чаты сохраняются в твоём аккаунте Claude и есть на любом устройстве." : "Чаты сохраняются в этом браузере.";
+}
+function setChats(open) {
+  $("chats").hidden = !open; $("chatsback").hidden = !open;
+  $("chatsbtn").setAttribute("aria-expanded", String(open));
+  if (open) { renderChats(); ($("chats").querySelector("li.cur .open") || $("chatsclose")).focus(); }
+}
+$("chatsbtn").onclick = () => setChats($("chats").hidden);
+$("chatsclose").onclick = () => setChats(false);
+$("chatsback").onclick = () => setChats(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("chats").hidden) setChats(false); });
+for (const b of document.querySelectorAll("[data-new]")) b.onclick = () => newChat(b.dataset.new);
 
 function showAlts(info, el) {
   document.querySelectorAll(".tok.sel").forEach(e => e.classList.remove("sel"));
@@ -585,7 +741,7 @@ async function answer() {
   const want = replyLang || targetLang(history);   // язык выбран вручную — отвечаем только на нём
   // пример с числами: решаем его несколько раз аккуратно и берём ответ, который получался чаще всего
   const last = history[history.length - 1] || "";
-  const code = !!curModel.code && isCode(last);   // «напиши игру угадай число»: код, две попытки, без истории
+  const code = !!curModel.code && (codeMode() || isCode(last));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
   const math = !code && isMath(last);
   if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2 });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
@@ -687,6 +843,7 @@ function setReplyLang(lg, save = true) {
   for (const b of $("langpick").querySelectorAll("button")) b.setAttribute("aria-checked", String((b.dataset.lang || null) === replyLang));
   // язык выбран в настройках: напоминаем об этом в поле ввода
   const narrow = matchMedia("(max-width: 560px)").matches;
+  if (typeof chat !== "undefined" && chat && chat.mode === "code") { q.placeholder = narrow ? "Какую программу написать?" : "Какую программу написать? Например: игра угадай число от 1 до 50"; return; }
   q.placeholder = { ru: "Напиши Аиду · ответ по-русски", kk: "Аидқа жаз · жауап қазақша", en: "Write to Aid · replies in English" }[replyLang]
     || (narrow ? "Напиши Аиду…" : "Напиши Аиду · Аидқа жаз · Write to Aid…");
 }
@@ -704,6 +861,12 @@ $("form").addEventListener("submit", async e => {
   if (pendingPic && !busy && gpt) { const f = pendingPic; clearPic(); return sendImage(f); }   // картинка с подписью
   const text = q.value.trim();
   if (!text || busy || !gpt) return;
+  if (codeMode() && !curModel.code) {   // код пишет только модель plus
+    const coder = MODELS.find(m => m.code && m.ok !== false);
+    if (!coder) { addNote("Программы пишет только " + MODELS.find(m => m.code).name + ", а она ещё обучается. Пока можно поговорить в обычном чате."); return; }
+    await switchModel(coder.id);
+    if (!curModel.code) return;
+  }
   busy = true; q.value = ""; fit(); canSend();
   addRow("me", text);
   let hint = null;   // «2+2» без слов — на языке, на котором шёл разговор
@@ -785,15 +948,7 @@ for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, e => {
 for (const ev of ["dragleave", "drop"]) document.addEventListener(ev, e => { if (ev === "dragleave" && e.relatedTarget) return; document.querySelector(".box").classList.remove("drop"); });
 document.addEventListener("drop", e => { const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith("image/")); if (f) { e.preventDefault(); setPic(f); } });
 
-$("reset").onclick = () => {
-  if (busy) return;
-  history = []; saveChat();
-  $("thread").querySelectorAll(".row, .note").forEach(e => e.remove());
-  $("welcome").hidden = false;
-  $("cands").innerHTML = '<p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p>';
-  $("alts").innerHTML = "";
-  refocus();
-};
+$("reset").onclick = () => newChat(chat ? chat.mode : "chat");
 
 // ---------- знакомство ----------
 let KEEP = [], BANS = { ru: [], kk: [], en: [] };
@@ -1051,12 +1206,14 @@ $("modelsel").addEventListener("change", e => switchModel(e.target.value));
     setReplyLang(profile.lang, false);   // язык из аккаунта, если ты выбирал его на другом устройстве
     showName();
     // восстанавливаем прошлый разговор
-    const old = profile.chat;
-    if (Array.isArray(old) && old.length) {
-      history = old;
-      old.forEach((t, i) => addRow(i % 2 ? "bot" : "me", t));
-      addNote("Продолжаем прошлый разговор");
+    // разговор из прошлой версии страницы (был один) становится первым чатом в списке
+    if (!Array.isArray(profile.chats)) {
+      const old = profile.chat;
+      setProfile("chats", Array.isArray(old) && old.length ? [{ id: "c0", mode: "chat", title: titleOf(old), t: Date.now(), msgs: old }] : []);
     }
+    const last = chatList().find(c => c.id === profile.cur) || chatList()[0];
+    if (last) { showChat(last); if (history.length) addNote("Продолжаем: " + (last.title || "прошлый разговор")); }
+    else newChat("chat");
     $("loader").hidden = true;
     if (!profile.name) await askName();
     setStatus("on", "на связи");
