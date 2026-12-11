@@ -16,7 +16,7 @@ from model import GPT, Config
 from tokenizer import BPETokenizer, SEP, EOD, PAD, UNK, TXT
 
 HERE = Path(__file__).parent
-torch.set_num_threads(4)
+torch.set_num_threads(int(__import__("os").environ.get("THREADS", 4)))
 
 import os
 import re
