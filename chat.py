@@ -97,6 +97,40 @@ def retarget_math(t, lang):
         return t
     return ASK[lang].format(a=m[1], op=MATH_W[lang][OP_WORD[m[2].lower()]], b=m[3])
 
+# ---- просьбы о переводе слова: любую формулировку приводим к той, на которой модель переводит лучше всего ----
+# (замер на 30 словах словаря: «Как будет кошка по-казахски?» модель путает, «Как по-казахски кошка?» — 27-28 из 30)
+TR_TGT = [("en", r"по-английски|на английск\w*|ағылшынша\w*|ағылшын тілі\w*|(?:in|to|into) english"),
+          ("kk", r"по-казахски|на казахск\w*|қазақша\w*|қазақ тілі\w*|(?:in|to|into) kazakh"),
+          ("ru", r"по-русски|на русск\w*|орысша\w*|орыс тілі\w*|(?:in|to|into) russian")]
+TR_ASK = re.compile(r"(?i)переве|перевод|как будет|как сказать|как по-|как на |translat|how (?:do you|to|do i) say|what(?: is|'s)|аудар|қалай болады|қалай айтылады|қалай деймін|деген сөз")
+TR_FILL = re.compile(r"(?i)(?<!\w)(переведи(?:те)?|перевести|перевод|перевод слова|как|будет|сказать|слово|слова|язык|языке|пожалуйста|мне|а|это|"
+                     r"translate|translation|of|how|do|you|i|to|say|what|is|what's|the|word|please|in|into|"
+                     r"аудар|аударшы|аударып|бер|берші|қалай|болады|айтылады|деймін|деген|сөз\w*|тіліне|тілінде)(?!\w)")
+TR_CANON = {("ru", "en"): "Как по-английски {w}?", ("ru", "kk"): "Как по-казахски {w}?", ("en", "ru"): "What is {w} in Russian?",
+            ("en", "kk"): "Translate to Kazakh: {w}", ("kk", "ru"): "Орысша қалай болады: {w}", ("kk", "en"): "Translate to English: {w}"}
+
+
+def translate_canon(t):
+    """«Переведи на английский слово собака» -> «Как по-английски собака?»; None, если это не просьба перевести 1-3 слова."""
+    for tgt, pat in TR_TGT:
+        m = re.search(pat, t, re.I)
+        if m:
+            break
+    else:
+        return None
+    rest = t[:m.start()] + " " + t[m.end():]
+    if not TR_ASK.search(t) and len(rest.split()) > 2:
+        return None
+    w = TR_FILL.sub(" ", re.sub(r"[«»\"'“”„?!.,:;—()-]", " ", rest))
+    w = re.sub(r"\s+", " ", w).strip()
+    if not w or len(w.split()) > 3 or re.search(r"\d", w):
+        return None
+    # язык слова: латиница — английский; казахское слово или вся просьба по-казахски — казахский
+    src = "en" if re.search(r"[A-Za-z]", w) else "kk" if "kk" in (lang_of(w), lang_of(rest)) else "ru"
+    if src == tgt:
+        return None
+    return TR_CANON[(src, tgt)].format(w=w.lower())
+
 
 def normalize(t, hint=None):
     """Пользователь пишет «привет», «қалайсың», «how are you». В обучающих диалогах реплики выглядят
@@ -104,6 +138,9 @@ def normalize(t, hint=None):
     t = re.sub(r"\s+", " ", t.strip())
     if not t:
         return t
+    c = translate_canon(t)
+    if c:
+        return c
     t = math_words(t, hint)
     t = t[0].upper() + t[1:]
     t = re.sub(r"\bi\b", "I", t)
