@@ -190,7 +190,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         # человек пишет на другом языке: метка «(in English)» подсказывает модели язык ответа (см. crossling.py)
         ctx = ctx[:-1] + [tagged(ctx[-1], lang)]
     ids = context_ids(ctx, max_new)
-    ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want else [])
+    ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
     cands = {}
     tries = 0
     while tries < n_cand or (want and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)):
