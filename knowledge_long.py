@@ -318,6 +318,9 @@ from recipes_data import RECIPES as _R, LIFE as _L  # noqa: E402
 _new = {id(e) for e in _R + _L}
 EXPLAIN_OLD = [e for e in EXPLAIN if id(e) not in _new]
 OLD_P = float(__import__("os").environ.get("OLD_P", 0))
+# быт и рецепты: с вероятностью LIFE_P тема берётся только из них (дообучение на быте)
+LIFE_P = float(__import__("os").environ.get("LIFE_P", 0))
+EXPLAIN_LIFE = [e for e in EXPLAIN if id(e) in _new]
 
 
 def entry_name(e):
@@ -370,7 +373,10 @@ def long_pairs(rnd, lang, n):
             ctx = [ask(rnd, lang, e), desc(e, lang), rnd.choice(MORE_Q[lang])]
             out.append((ctx, MORE[entry_name(e)][names[lang]]))
         else:                  # «почему?» коротко, «объясни подробно» длинно, «а подробнее?» — продолжение
-            qs, short, long = rnd.choice(EXPLAIN_OLD if rnd.random() < OLD_P else EXPLAIN)
+            if LIFE_P and rnd.random() < LIFE_P:
+                qs, short, long = rnd.choice(EXPLAIN_LIFE)
+            else:
+                qs, short, long = rnd.choice(EXPLAIN_OLD if rnd.random() < OLD_P else EXPLAIN)
             q = rnd.choice(qs[lang])
             if rnd.random() < 0.4:   # тот же вопрос, но сказанный по-разному: «Подскажи, …», «Аид, …», без «?»
                 q = wrap(rnd, q, lang)
