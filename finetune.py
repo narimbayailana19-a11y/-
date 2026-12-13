@@ -216,6 +216,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     # маленький код: «напиши игру угадай число» и ещё 9 программ (code_data.py)
     from code_data import code_pair
     multi += [make_example(*code_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("CODE_N", 0)))]
+    # игры с интерфейсом (game_data.py): HTML + CSS + JS, на сайте запускаются в окне-песочнице
+    from game_data import game_pair
+    multi += [make_example(*game_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("GAME_N", 0)))]
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:
