@@ -332,5 +332,5 @@ if __name__ == "__main__":
         print("отобрано:", len(select(rows)))
     else:
         train(int(sys.argv[2]) if len(sys.argv) > 2 else 3000,
-              lr=float(sys.argv[4]) if len(sys.argv) > 4 else 3e-4,
+              lr=float(sys.argv[4]) if len(sys.argv) > 4 else 3e-4, batch=int(os.environ.get("BATCH", 64)),
               init=sys.argv[3] if len(sys.argv) > 3 else "data/model_base.pt")
