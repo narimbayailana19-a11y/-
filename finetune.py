@@ -218,6 +218,10 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     multi += [make_example(*code_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("CODE_N", 0)))]
     # игры с интерфейсом (game_data.py): HTML + CSS + JS, на сайте запускаются в окне-песочнице
     from game_data import game_pair
+    # словарь: перевод отдельных слов и фраз (persona.translate_q по WORDS), DICT_N примеров
+    from persona import translate_q, WORDS as _TW
+    multi += [make_example([q], a, True) for q, a in (translate_q(rnd, rnd.choice(["ru", "kk", "en"]), rnd.choice(_TW))
+                                                       for _ in range(int(os.environ.get("DICT_N", 0))))]
     # новые знания: факты-определения из Википедии (wiki_data.py)
     from wiki_data import wiki_pair
     multi += [make_example(*wiki_pair(rnd), True) for _ in range(int(os.environ.get("WIKI_N", 0)))]
@@ -286,11 +290,13 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
             with torch.autocast("cpu", dtype=torch.bfloat16):
                 logits, loss = model(x, y)
                 if teacher is not None:   # не забывать старое: держим ответы близко к учителю (KL на токенах ответа)
+                    tc = min(x.size(1), teacher.c.ctx)   # окно учителя может быть короче (512 при 1024 у ученика)
                     with torch.no_grad():
-                        tl, _ = teacher(x)
+                        tl, _ = teacher(x[:, :tc])
+                    yt = y[:, :tc]
                     # держим только то, что учитель и так знает (его догадка = правильный ответ): новое учить не мешаем
-                    m = ((y != -1) & (tl.argmax(-1) == y)).float() if KD_GATE else (y != -1).float()
-                    kl = F.kl_div(F.log_softmax(logits.float(), -1), F.log_softmax(tl.float(), -1),
+                    m = ((yt != -1) & (tl.argmax(-1) == yt)).float() if KD_GATE else (yt != -1).float()
+                    kl = F.kl_div(F.log_softmax(logits[:, :tc].float(), -1), F.log_softmax(tl.float(), -1),
                                   log_target=True, reduction="none").sum(-1)
                     loss = loss + KD_W * (kl * m).sum() / m.sum().clamp(min=1)
             (loss / ACCUM).backward()
