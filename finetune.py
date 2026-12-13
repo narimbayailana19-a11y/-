@@ -260,7 +260,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     print(f"ошибка на ответах до дообучения: {evaluate():.3f}")
     model.train()
     t0 = time.time()
-    n_persona = batch // 5  # каждый пятый пример — про Аида (на трёх языках)
+    n_persona = batch // int(os.environ.get("PERSONA_DIV", 5))  # по умолчанию каждый пятый — про Аида и живой разговор
     n_kk = batch // int(os.environ.get("KK_DIV", 8))       # каждый восьмой — казахский «вопрос -> отзыв»
     n_multi = batch // int(os.environ.get("MULTI_DIV", 4))    # по умолчанию каждый четвёртый — знания, перевод и математика
     for step in range(1, steps + 1):
