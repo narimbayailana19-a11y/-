@@ -195,7 +195,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     rnd = random.Random(7)
     multi = [make_example(pq(c, lg), a, True) for lg in ("ru", "kk", "en") for c, a in kb_pairs(rnd, lg, 15_000)]
     groups = load_tr()
-    multi += [make_example(*sample_tr(rnd, groups), True) for _ in range(90_000)]
+    multi += [make_example(*sample_tr(rnd, groups), True) for _ in range(int(os.environ.get("TR_N", 90_000)))]
     # математика: отдельный вопрос или посреди разговора
     for _ in range(int(os.environ.get("MATH_N", 80_000))):
         lg = rnd.choice(["ru", "kk", "en"])
@@ -251,6 +251,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         return tot / (len(val) / 50)
 
     teacher, KD_W = None, float(os.environ.get("KD_W", 1.0))
+    KD_GATE = os.environ.get("KD_GATE") == "1"
     if os.environ.get("TEACHER"):
         teacher, _ = load(os.environ["TEACHER"])
         teacher.eval()
@@ -281,7 +282,8 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
                 if teacher is not None:   # не забывать старое: держим ответы близко к учителю (KL на токенах ответа)
                     with torch.no_grad():
                         tl, _ = teacher(x)
-                    m = (y != -1).float()
+                    # держим только то, что учитель и так знает (его догадка = правильный ответ): новое учить не мешаем
+                    m = ((y != -1) & (tl.argmax(-1) == y)).float() if KD_GATE else (y != -1).float()
                     kl = F.kl_div(F.log_softmax(logits.float(), -1), F.log_softmax(tl.float(), -1),
                                   log_target=True, reduction="none").sum(-1)
                     loss = loss + KD_W * (kl * m).sum() / m.sum().clamp(min=1)

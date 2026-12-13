@@ -5,7 +5,12 @@
 """
 import random
 
+import os
+
 from translate_dict import WORDS
+if os.environ.get("TR_BIG"):
+    from translate_dict2 import WORDS2
+    WORDS = WORDS + WORDS2
 
 ASK = {  # (откуда, куда) -> шаблоны на разных языках
     ("ru", "en"): ["Переведи на английский: {s}", "Как сказать по-английски: {s}", "Translate to English: {s}", "Ағылшыншаға аудар: {s}"],
@@ -37,6 +42,15 @@ def load_all(n_ru_en=60_000, seed=3):
     kk_en = _load("data/tatoeba/eng-kaz.tsv", "en", "kk")
     # словарь Аида тоже: слово -> перевод на все три языка
     words = [{"ru": r, "kk": k, "en": e} for r, k, e in WORDS]
+    if os.environ.get("TR_BIG"):   # короткие казахские пары из OPUS (TED2020, QED): казахских примеров в Tatoeba мало
+        for name, a, b, dst in (("TED2020", "kk", "ru", kk_ru), ("QED", "kk", "ru", kk_ru), ("TED2020", "en", "kk", kk_en), ("QED", "en", "kk", kk_en)):
+            pair = "-".join(sorted((a, b)))
+            d = f"data/opus/OPUS-{name}_{'v1' if name == 'TED2020' else 'v2.0a'}_moses_{pair}.txt/{name}.{pair}"
+            if os.path.exists(f"{d}.{a}"):
+                for x, y in zip(open(f"{d}.{a}", encoding="utf-8"), open(f"{d}.{b}", encoding="utf-8")):
+                    x, y = x.strip(), y.strip()
+                    if 1 < len(x) <= 70 and 1 < len(y) <= 70 and not any(c in x + y for c in "«»()[]"):
+                        dst.append({a: x, b: y})
     return {"ru_en": ru_en[:n_ru_en], "kk_ru": kk_ru, "kk_en": kk_en, "words": words}
 
 

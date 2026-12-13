@@ -105,7 +105,13 @@ TR_TGT = [("en", r"по-английски|на английск\w*|ағылшы
 TR_ASK = re.compile(r"(?i)переве|перевод|как будет|как сказать|как по-|как на |translat|how (?:do you|to|do i) say|what(?: is|'s)|аудар|қалай болады|қалай айтылады|қалай деймін|деген сөз")
 TR_FILL = re.compile(r"(?i)(?<!\w)(переведи(?:те)?|перевести|перевод|перевод слова|как|будет|сказать|слово|слова|язык|языке|пожалуйста|мне|а|это|"
                      r"translate|translation|of|how|do|you|i|to|say|what|is|what's|the|word|please|in|into|"
-                     r"аудар|аударшы|аударып|бер|берші|қалай|болады|айтылады|деймін|деген|сөз\w*|тіліне|тілінде)(?!\w)")
+                     r"аудар|аударшы|аударып|бер|берші|қалай|болады|айтылады|деймін|деген|сөз\w*|тіліне|тілінде|"
+                     r"что|значит|означает|переводится|does|mean|meaning|не|дегеніміз|мағынасы)(?!\w)")
+from translate_dict import WORDS as _W1
+from translate_dict2 import WORDS2 as _W2
+KK_DICT = {w[1].lower() for w in _W1 + _W2} - {w[0].lower() for w in _W1 + _W2}
+# «Что значит window?», «Как переводится слово teacher?», «Алма деген не?» — язык перевода не назван: переводим на язык вопроса
+TR_MEAN = re.compile(r"(?i)что (?:значит|означает)|как переводится|перевод слова|what does .+ mean|meaning of|деген (?:не|сөз не)|дегеніміз не|мағынасы")
 TR_CANON = {("ru", "en"): "Как по-английски {w}?", ("ru", "kk"): "Как по-казахски {w}?", ("en", "ru"): "What is {w} in Russian?",
             ("en", "kk"): "Как по-казахски {w}?", ("kk", "ru"): "Переведи на русский: {w}", ("kk", "en"): "Как по-английски {w}?"}
 
@@ -117,16 +123,23 @@ def translate_canon(t):
         if m:
             break
     else:
-        return None
+        if not TR_MEAN.search(t):
+            return None
+        tgt, m = None, re.match(r"", t)
     rest = t[:m.start()] + " " + t[m.end():]
-    if not TR_ASK.search(t) and len(rest.split()) > 2:
+    if not TR_ASK.search(t) and not TR_MEAN.search(t) and len(rest.split()) > 2:
         return None
     w = TR_FILL.sub(" ", re.sub(r"[«»\"'“”„?!.,:;—()-]", " ", rest))
     w = re.sub(r"\s+", " ", w).strip()
     if not w or len(w.split()) > 3 or re.search(r"\d", w):
         return None
     # язык слова: латиница — английский; казахское слово или вся просьба по-казахски — казахский
-    src = "en" if re.search(r"[A-Za-z]", w) else "kk" if "kk" in (lang_of(w), lang_of(rest)) else "ru"
+    src = "en" if re.search(r"[A-Za-z]", w) else "kk" if "kk" in (lang_of(w), lang_of(rest)) or w.lower() in KK_DICT else "ru"
+    if tgt is None:   # язык вопроса без самого слова
+        q = "kk" if re.search(r"(?i)деген|дегеніміз|мағынасы", t) else lang_of(re.sub(re.escape(w), " ", t, flags=re.I)) or "ru"
+        if q == src:   # «Что значит любовь?» — это вопрос о смысле, а не перевод
+            return None
+        tgt = q
     if src == tgt:
         return None
     return TR_CANON[(src, tgt)].format(w=w.lower())

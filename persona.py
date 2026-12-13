@@ -4,7 +4,11 @@
 при дообучении из них собираются тысячи пар (вопрос -> ответ).
 """
 import random
+import os
 from translate_dict import WORDS
+if os.environ.get("TR_BIG"):   # большой словарь: ещё ~450 слов и фраз
+    from translate_dict2 import WORDS2
+    WORDS = WORDS + WORDS2
 
 INTENTS_RU = [
     # (вопросы, ответы)
@@ -470,6 +474,17 @@ T_TEMPL = {  # язык вопроса -> (язык исходного слов�
            ("ru", "en", ["Translate to English: {w}", "What does the Russian word {w} mean?"]),
            ("kk", "en", ["Translate to English: {w}", "What does the Kazakh word {w} mean?"])],
 }
+
+
+if os.environ.get("TR_BIG"):   # больше живых формулировок просьбы о переводе
+    T_TEMPL["ru"][0][2].extend(["Скажи по-казахски: {w}", "{w} — как это по-казахски?", "Как перевести на казахский {w}?"])
+    T_TEMPL["ru"][1][2].extend(["Скажи по-английски: {w}", "{w} — как это по-английски?", "Как перевести на английский {w}?"])
+    T_TEMPL["ru"][2][2].extend(["Что значит казахское слово {w}?", "{w} — это что по-русски?"])
+    T_TEMPL["ru"][3][2].extend(["Что значит английское слово {w}?", "{w} — это что по-русски?"])
+    T_TEMPL["kk"][0][2].extend(["{w} деген орысша не?", "Орысша айтшы: {w}"])
+    T_TEMPL["kk"][1][2].extend(["{w} деген ағылшынша не?", "Ағылшынша айтшы: {w}"])
+    T_TEMPL["en"][0][2].extend(["Say {w} in Kazakh", "What's the Kazakh for {w}?"])
+    T_TEMPL["en"][1][2].extend(["Say {w} in Russian", "What's the Russian for {w}?"])
 
 
 def translate_q(rnd, lang, w):
