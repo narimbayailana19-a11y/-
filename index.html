@@ -147,6 +147,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .console { border-top: 1px solid var(--line); padding: 8px 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; max-height: 260px; overflow-y: auto; white-space: pre-wrap; }
 .console .err { color: #c0392b; }
 .console .sys { color: var(--muted); font-style: italic; }
+.gameframe { display: block; width: 100%; height: 380px; border: 0; border-top: 1px solid var(--line); background: #fff; }
 .console form { display: flex; gap: 6px; margin-top: 4px; }
 .console input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--accent); background: var(--surface); color: var(--ink); }
 .pic { position: relative; width: fit-content; max-width: 100%; border-radius: 12px; overflow: hidden; }
@@ -592,6 +593,26 @@ function renderBot(b, text) {
   box.innerHTML = '<div class="codebar"><span class="lang">JavaScript</span><button type="button" class="run">▶ Запустить</button><button type="button" class="stop" hidden>■ Стоп</button><button type="button" class="copy">Копировать</button></div><pre><code></code></pre><div class="console" hidden></div>';
   box.querySelector("code").textContent = code;
   const con = box.querySelector(".console"), run = box.querySelector(".run"), stop = box.querySelector(".stop");
+  if (/^\s*</.test(code)) {   // игра с интерфейсом (HTML): запускаем в отдельном окне-песочнице, без доступа к странице
+    box.querySelector(".lang").textContent = "HTML";
+    let fr = null;
+    const close = () => { if (fr) fr.remove(); fr = null; run.disabled = false; run.textContent = "▶ Ещё раз"; stop.hidden = true; };
+    run.onclick = () => {
+      if (fr) fr.remove();
+      fr = document.createElement("iframe");
+      fr.setAttribute("sandbox", "allow-scripts"); fr.className = "gameframe"; fr.title = "Игра";
+      fr.srcdoc = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + code;
+      box.append(fr); run.textContent = "▶ Заново"; stop.hidden = false;
+    };
+    stop.onclick = close;
+    box.querySelector(".copy").onclick = async e => {
+      try { await navigator.clipboard.writeText(code); e.target.textContent = "Скопировано"; } catch (err) { e.target.textContent = "Не вышло"; }
+      setTimeout(() => e.target.textContent = "Копировать", 1500);
+    };
+    b.append(box);
+    if (outro) b.append(document.createTextNode(outro));
+    return;
+  }
   let w = null, timer = null;
   const line = (t, cls) => { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = t; con.append(d); con.scrollTop = con.scrollHeight; return d; };
   const finish = (msg, cls) => {
