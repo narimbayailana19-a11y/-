@@ -321,6 +321,10 @@ OLD_P = float(__import__("os").environ.get("OLD_P", 0))
 # быт и рецепты: с вероятностью LIFE_P тема берётся только из них (дообучение на быте)
 LIFE_P = float(__import__("os").environ.get("LIFE_P", 0))
 EXPLAIN_LIFE = [e for e in EXPLAIN if id(e) in _new]
+# советы (help_data.py): с вероятностью HELP_P тема берётся только из них
+HELP_P = float(__import__("os").environ.get("HELP_P", 0))
+_help = {id(e) for e in HELP}
+EXPLAIN_HELP = [e for e in EXPLAIN if id(e) in _help and id(e) not in _new]
 
 
 def entry_name(e):
@@ -373,7 +377,10 @@ def long_pairs(rnd, lang, n):
             ctx = [ask(rnd, lang, e), desc(e, lang), rnd.choice(MORE_Q[lang])]
             out.append((ctx, MORE[entry_name(e)][names[lang]]))
         else:                  # «почему?» коротко, «объясни подробно» длинно, «а подробнее?» — продолжение
-            if LIFE_P and rnd.random() < LIFE_P:
+            r2 = rnd.random()
+            if HELP_P and r2 < HELP_P:
+                qs, short, long = rnd.choice(EXPLAIN_HELP)
+            elif LIFE_P and r2 < HELP_P + LIFE_P:
                 qs, short, long = rnd.choice(EXPLAIN_LIFE)
             else:
                 qs, short, long = rnd.choice(EXPLAIN_OLD if rnd.random() < OLD_P else EXPLAIN)
