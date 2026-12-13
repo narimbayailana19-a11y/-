@@ -20,6 +20,7 @@ import time
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from model import GPT, Config
 from persona import persona_pairs
@@ -249,6 +250,13 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         model.train()
         return tot / (len(val) / 50)
 
+    teacher, KD_W = None, float(os.environ.get("KD_W", 1.0))
+    if os.environ.get("TEACHER"):
+        teacher, _ = load(os.environ["TEACHER"])
+        teacher.eval()
+        for p_ in teacher.parameters():
+            p_.requires_grad_(False)
+        print(f"учитель: {os.environ['TEACHER']}, вес KL {KD_W}")
     print(f"ошибка на ответах до дообучения: {evaluate():.3f}")
     model.train()
     t0 = time.time()
@@ -269,7 +277,14 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         for part in parts:
             x, y = mk(part)
             with torch.autocast("cpu", dtype=torch.bfloat16):
-                _, loss = model(x, y)
+                logits, loss = model(x, y)
+                if teacher is not None:   # не забывать старое: держим ответы близко к учителю (KL на токенах ответа)
+                    with torch.no_grad():
+                        tl, _ = teacher(x)
+                    m = (y != -1).float()
+                    kl = F.kl_div(F.log_softmax(logits.float(), -1), F.log_softmax(tl.float(), -1),
+                                  log_target=True, reduction="none").sum(-1)
+                    loss = loss + KD_W * (kl * m).sum() / m.sum().clamp(min=1)
             (loss / ACCUM).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
