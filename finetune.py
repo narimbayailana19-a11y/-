@@ -276,7 +276,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     n_multi = batch // int(os.environ.get("MULTI_DIV", 4))    # по умолчанию каждый четвёртый — знания, перевод и математика
     TOK_BUDGET = int(os.environ.get("TOK_BUDGET", 0))
     for step in range(1, steps + 1):
-        cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
+        cur = lr * min(1, step / int(os.environ.get("WARMUP", 100))) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
         for g in opt.param_groups:
             g["lr"] = cur
         ex = (random.sample(data, batch - n_persona - n_kk - n_multi) + random.sample(persona, n_persona)
