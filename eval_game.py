@@ -11,19 +11,17 @@ TESTS = ["Сделай мне кликер на HTML", "Хочу простую 
 
 
 def run(html):
-    from playwright.sync_api import sync_playwright
-    errs = []
-    with sync_playwright() as p:
-        b = p.chromium.launch(); pg = b.new_page()
-        pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.set_content(html); pg.wait_for_timeout(300)
-        n = pg.locator("button, canvas, [onclick]").count()
-        try:
-            (pg.locator("button, canvas, [onclick]").first.click(timeout=1500) if n else pg.mouse.click(100, 100))
-        except Exception as e:
-            errs.append("click: " + str(e)[:80])
-        pg.wait_for_timeout(300); b.close()
-    return n > 0 and not errs, errs
+    import json, subprocess, tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
+        f.write(html)
+    r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_game.js"), f.name],
+                       capture_output=True, text=True, timeout=60)
+    os.unlink(f.name)
+    try:
+        j = json.loads(r.stdout.strip().splitlines()[-1])
+        return j["ok"], j["errs"] + ([] if j["n"] else ["нет кнопок"])
+    except Exception:
+        return False, [r.stderr[-120:]]
 
 
 torch.manual_seed(int(os.environ.get("SEED", 0))); ok = 0
