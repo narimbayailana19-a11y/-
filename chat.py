@@ -209,6 +209,7 @@ def is_code(t):
 
 GAME_Q = re.compile(r"(?i)(игр|game|ойын|кликер|clicker|крестики|tic.?tac|noughts|секундомер|stopwatch|кубик|dice|сүйек|монетк|coin|тиын|"
                     r"реакци|reaction|викторин|quiz|\bhtml\b|интерфейс|браузер|browser|кнопк|button)")
+GAME_PRE = {"ru": "Вот игра «", "kk": "Міне, «", "en": "Here is"}
 GAME_MAX = int(__import__("os").environ.get("GAME_MAX", 850))   # игра на HTML: до ~800 токенов (game_data.py)
 
 
@@ -271,6 +272,10 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         # человек пишет на другом языке: метка «(in English)» подсказывает модели язык ответа (см. crossling.py)
         ctx = ctx[:-1] + [tagged(ctx[-1], lang)]
     ids = context_ids(ctx, max_new)
+    pre = ""
+    if game:   # игра: начало ответа подсказываем («Вот игра «…»), дальше модель пишет сама
+        pre = GAME_PRE.get(want or lang_of(history[-1]) or "ru", GAME_PRE["ru"])
+        ids = ids + tok.encode(" " + pre)
     ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
     cands = {}
     tries = 0
@@ -287,7 +292,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     for c in cands:
         cond = logprob(ids, list(c))
         unc = logprob([EOD, SEP], list(c))
-        scored.append((cond - mmi * unc, tok.decode(c).strip(), cond, unc))
+        scored.append((cond - mmi * unc, (pre + tok.decode(c)).strip(), cond, unc))
     # 1) оборванные ответы (без точки, «!» или «?» в конце) идут в конец списка;
     # 2) варианты, которые сама модель считает гораздо менее вероятными, чем лучший, тоже
     #    (иначе штраф за общие фразы поощряет странные обрывки вроде «Сә.»)

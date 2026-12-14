@@ -7,6 +7,7 @@
 
 game_pair(rnd, lang) -> (контекст, ответ). Ответ: фраза, код между ``` и подсказка про ▶.
 """
+import os
 import random
 import re
 
@@ -293,9 +294,10 @@ def build(rnd, kind, lang):
 
 def game_pair(rnd, lang, kind=None):
     kind = kind or rnd.choice(KINDS)
-    code, op = build(rnd, kind, lang)
+    canon = os.environ.get("GAME_CANON") == "1"   # одна и та же программа на каждую игру и язык: легче выучить точно
+    code, op = build(random.Random(KINDS.index(kind)) if canon else rnd, kind, lang)
     q = ask(rnd, kind, lang, op)
-    intro = rnd.choice(INTRO[lang]).format(name=TITLE[kind][LI[lang]])
+    intro = (INTRO[lang][0] if canon else rnd.choice(INTRO[lang])).format(name=TITLE[kind][LI[lang]])
     return [q], f"{intro}\n{FENCE}\n{code}\n{FENCE}\n{OUTRO[lang]}"
 
 
