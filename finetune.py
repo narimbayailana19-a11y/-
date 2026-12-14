@@ -311,7 +311,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
             (loss * (len(part) / len(ex) if TOK_BUDGET else 1 / ACCUM)).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
-        if step % 100 == 0:
+        if step % 100 == 0 or step in (10, 30):
             el = time.time() - t0
             print(f"шаг {step}/{steps} loss {loss.item():.3f} | {el / 60:.1f} мин, "
                   f"осталось ~{el / step * (steps - step) / 60:.0f} мин", flush=True)
