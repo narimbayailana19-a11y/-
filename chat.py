@@ -276,7 +276,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     if game:   # игра: начало ответа подсказываем («Вот игра «…»), дальше модель пишет сама
         pre = GAME_PRE.get(want or lang_of(history[-1]) or "ru", GAME_PRE["ru"])
         ids = ids + tok.encode(" " + pre)
-    ban = [PAD, UNK, EOD, TXT] + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
+    ban = [PAD, EOD, TXT] + ([] if code else [UNK]) + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
     cands = {}
     tries = 0
     while tries < n_cand or (want and not code and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)) \

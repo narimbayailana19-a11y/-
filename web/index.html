@@ -826,7 +826,7 @@ async function answer() {
   const game = !!curModel.game && isGame(last);   // AID 1 Normal: игра на HTML с интерфейсом
   const code = game || (!!curModel.code && (codeMode() || isCode(last)));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
   const math = !code && isMath(last);
-  if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2 });
+  if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2, code: true });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
   // длинный ответ дольше считается, поэтому вариантов придумываем меньше
   const long = !math && !code && wantsLong(last);

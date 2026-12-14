@@ -136,6 +136,8 @@ class BPETokenizer:
         for i in ids:
             if i >= len(SPECIALS):
                 out.append(self.vocab[i])
+            elif i == UNK:          # в словаре нет «/», он кодируется как UNK (код: </script>, a / b)
+                out.append("/")
         return "".join(out)
 
     # ---------------- сохранение ----------------

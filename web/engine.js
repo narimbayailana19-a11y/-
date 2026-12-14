@@ -32,7 +32,7 @@ class Tokenizer {
     return ids;
   }
   encode(text) { return (text.match(WORD_RE) || []).flatMap(w => this.encodeWord(w)); }
-  piece(i) { return i >= NSPEC ? this.vocab[i] : ""; }
+  piece(i) { return i >= NSPEC ? this.vocab[i] : i === UNK ? "/" : ""; }   // «/» нет в словаре: UNK
 }
 
 // ======================= Трансформер (повторяет model.py) =======================
@@ -134,7 +134,7 @@ class GPT {
 // ======================= Выбор следующего токена =======================
 function pick(logits, generated, s) {
   const V = logits.length, l = Float32Array.from(logits);
-  l[PAD] = -Infinity; l[UNK] = -Infinity; l[EOD] = -Infinity; l[TXT] = -Infinity;
+  l[PAD] = -Infinity; if (!s.code) l[UNK] = -Infinity; l[EOD] = -Infinity; l[TXT] = -Infinity;
   if (s.ban) for (const i of s.ban) l[i] = -Infinity;   // кусочки слов чужого языка
   for (const t of new Set(generated)) l[t] = l[t] > 0 ? l[t] / s.rep : l[t] * s.rep;
   for (let i = 0; i < V; i++) l[i] /= Math.max(s.temp, 1e-5);
