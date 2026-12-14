@@ -88,7 +88,7 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 .dbtn{width:62px;height:62px;border-radius:50%;border:none;background:rgba(255,255,255,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:24px;color:#3a2a10;box-shadow:0 4px 14px rgba(0,0,0,.18);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .dbtn.on{background:#ffd54a;transform:scale(.94)}
 @media(pointer:coarse){#drone .dpad{display:grid}#drone .dalt{display:flex}#drone .dhint{display:none}}
-@media(max-width:430px){#bBee .lbl{display:none}}
+@media(max-width:430px){#bBee .lbl,#bWx .lbl{display:none}}
 body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 #toasts{position:fixed;top:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:9}
 .toast{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 14px;border-radius:20px;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out;white-space:normal;max-width:calc(100vw - 28px);text-align:center;line-height:1.3}
@@ -155,7 +155,7 @@ body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 <div id="top" class="hide">
   <div id="brand" class="card">
     <div><h1>Манговый остров</h1><div id="clock">—</div></div>
-    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bIsl">Новый остров</button><button class="ghost sm" id="bBee" title="Пчёлки (клавиша B)">🐝<span class="lbl"> Пчёлки</span></button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
+    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bIsl">Новый остров</button><button class="ghost sm" id="bWx" title="Погода как у тебя за окном">☀️<span class="lbl"> Погода</span></button><button class="ghost sm" id="bBee" title="Пчёлки (клавиша B)">🐝<span class="lbl"> Пчёлки</span></button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
   </div>
   <div id="quest" class="card"></div>
 </div>
@@ -209,7 +209,7 @@ const KINDS=['mango','coconut','orange','mandarin'];
 const tmo=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
 let cloudRef=null,CLOUD_S=null;
 try{if(window.claude?.use){const [db,us]=await tmo(Promise.all([claude.use('db'),claude.use('user')]),7000)||[];
- const uid=db&&us?await tmo(us.id(),4000):null;if(uid){cloudRef=db.doc('data/users/'+uid+'/'+(TURBO?'turbo':'save'));const sn=await tmo(cloudRef.get(),7000);
+ const uid=db&&us?await tmo(us.id(),4000):null;if(uid){cloudRef=db.doc('data/users/'+uid+'/'+(TURBO?'turbo':'save'));window.__wxRef=db.doc('data/users/'+uid+'/weather');const sn=await tmo(cloudRef.get(),7000);
   if(sn&&sn.exists){const d=sn.data();if(d&&typeof d.s==='string')CLOUD_S=JSON.parse(d.s)}}}}catch(e){}
 document.getElementById('boot')?.remove();
 let cloudBusy=false,cloudDirty=false,cloudLast=0,cloudOff=false;
@@ -304,7 +304,7 @@ function ambience(){
  const g=AC.createGain();g.gain.value=.06;const l=AC.createOscillator();l.frequency.value=.09;const lg=AC.createGain();lg.gain.value=.045;l.connect(lg).connect(g.gain);
  s.connect(f).connect(g).connect(master);s.start();l.start();
  setInterval(()=>{if(!S.sound||document.hidden||mode!=='garden')return;
-  if(dayK>.5&&Math.random()<.35){const b=2400+Math.random()*1800;for(let i=0;i<2+Math.random()*4;i++)tone({t:i*.11,f:b,f2:b*(1.2+Math.random()*.4),dur:.07,g:.035})}
+  if(dayK>.5&&Math.random()<.35&&!(typeof W!=='undefined'&&W.k>.2)){const b=2400+Math.random()*1800;for(let i=0;i<2+Math.random()*4;i++)tone({t:i*.11,f:b,f2:b*(1.2+Math.random()*.4),dur:.07,g:.035})}
   if(nightK>.5&&Math.random()<.6){for(let i=0;i<6;i++)tone({t:i*.05,f:4400,dur:.03,g:.012})}},1400);
 }
 
@@ -567,7 +567,7 @@ const PLOT_POS=[...Array(PLOTS)].map((_,i)=>{if(i<P1){const a=i/P1*TAU+.2;return
 const ZERO3=new V3(),BDIR=C2.clone().normalize(),BANG=Math.atan2(BDIR.z,BDIR.x),BANG2=Math.atan2(-BDIR.z,-BDIR.x);
 const angNear=(a,b,w)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<w;
 function onIsl2(){return S.isl2&&controls.target.distanceTo(C2)<controls.target.length()}
-const grassU={uTime:gTime,uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PLOT_POS.map(p=>new V3(p.x,p.z,0))}};
+const grassU={uTime:gTime,uSnow:{value:0},uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PLOT_POS.map(p=>new V3(p.x,p.z,0))}};
 {const bg=new THREE.PlaneGeometry(.08,.5,2,3);bg.translate(0,.25,0);const p=bg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),x=p.getX(i);p.setX(i,x*(1-y/.52));p.setZ(i,(x===0?.008:0)+.07*(y/.5)*(y/.5))}bg.computeVertexNormals();
  const N=10000,gm=new THREE.ShaderMaterial({uniforms:grassU,side:THREE.DoubleSide,
   vertexShader:`uniform float uTime;uniform vec3 uTrees[${PLOTS}];varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;
@@ -575,14 +575,14 @@ const grassU={uTime:gTime,uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PL
   float wd=sin(uTime*1.5+w.x*.32+w.z*.22)*.55+sin(uTime*2.7+w.x*.9-w.z*.4)*.25;w.x+=wd*.17*vH*vH;w.z+=wd*.09*vH*vH;
   float s=0.;for(int i=0;i<${PLOTS};i++){float d=distance(w.xz,uTrees[i].xy);s=max(s,uTrees[i].z*(1.-smoothstep(.9,2.8,d)));}vS=s;
   gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform vec3 uLight;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;
+  fragmentShader:`uniform vec3 uLight;uniform float uSnow;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;
   void main(){vec3 hi=vec3(.32,.55,.1)+vR*vec3(.12,.08,0.);
    hi=mix(hi,vec3(.2,.48,.2),step(.72,vR2)*.6);hi=mix(hi,vec3(.48,.6,.13),step(.86,fract(vR2*7.))*.7);
    vec3 c=mix(vec3(.04,.12,.025),hi,smoothstep(0.,.9,vH));
    c=mix(c,vec3(.66,.6,.3),step(.88,fract(vR*13.))*smoothstep(.65,1.,vH)*.7);
    c=mix(c,vec3(.56,.47,.24)*(.55+.45*vH),step(.965,vR2));
    float e=abs(vX-.5)*2.;c*=.9+.22*(1.-smoothstep(0.,.18,e))+.05*sin(vX*37.7);c*=1.-.18*smoothstep(.7,1.,e);
-   c*=uLight*(1.-vS*.55)*1.15;gl_FragColor=vec4(c,1.);}`});
+   c*=uLight*(1.-vS*.55)*1.15;c=mix(c,vec3(.9,.93,.98)*max(uLight.g,.3),uSnow*(.25+.6*vH)*(.7+.3*vR));gl_FragColor=vec4(c,1.);}`});
  grassMat=gm;grassGeo=bg;const im=new THREE.InstancedMesh(bg,gm,N);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
  for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9||Math.hypot(P.x-3.6,P.z-2.4)<1.6||onBr(P))continue;
   Q.setFromAxisAngle(UP,ISL()*TAU);const s=.6+ISL()*.9;Sv.set(1,s,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
@@ -1430,9 +1430,16 @@ function updateChin(dt){chObUpd(dt);const t=gTime.value,u=chin.userData,hun=chHu
  // ночью на Большом острове Пуша уходит спать в свой домик
  if(sleepy&&S.isl2&&!inHouse&&!(A&&A.type==='sleep')){if(!chGoal||chGoal.tag!=='bed'){ch.chill=false;ch.cold=0;chBeach=null;chStay=null;chGoal={tag:'bed',pts:[HOUSE.door.clone(),HOUSE.inside.clone()]}}}
  else if(sleepy&&(!A||A.type!=='sleep')){chAct('sleep',1e9);if(chGoal&&chGoal.tag==='bed')chGoal=null;ch.chill=false;ch.cold=0;chBeach=null}
- if(A&&A.type==='sleep'&&!sleepy){ch.act=null;if(inHouse)chGoal={tag:'out',pts:[HOUSE.door.clone()]}}
+ const rainy=wxBad();
+ if(A&&A.type==='sleep'&&!sleepy){ch.act=null;if(rainy&&(inHouse||!S.isl2))chAct('hide',1e9);else if(inHouse)chGoal={tag:'out',pts:[HOUSE.door.clone()]}}
+ // в дождь и снег Пуша прячется в домик (или под дерево, пока домика нет) и сидит там, пока не прояснится
+ if(rainy&&!(ch.act&&(ch.act.type==='hide'||ch.act.type==='sleep'))){
+  if(S.isl2){if(!inHouse){if(!chGoal||chGoal.tag!=='bed'){ch.chill=false;ch.cold=0;chBeach=null;chStay=null;ch.act=null;chGoal={tag:'bed',pts:[HOUSE.door.clone(),HOUSE.inside.clone()]};if(!W.toldCh){W.toldCh=1;toast(W.type==='snow'?'Пуша убежала от снега в свой домик':'Пуша убежала прятаться от дождя в домик');chSqueak(2)}}}
+   else{chGoal=null;chAct('hide',1e9)}}
+  else if(!chGoal||chGoal.tag!=='shelter'){ch.chill=false;ch.cold=0;chBeach=null;ch.act=null;const w=warmSpot();chGoal={tag:'shelter',pts:[w.sp],then:()=>{chAct('hide',1e9);ch.act.tree=w.q}};if(!W.toldCh){W.toldCh=1;toast('Пуша прячется от непогоды под деревом')}}}
+ if(ch.act&&ch.act.type==='hide'&&!rainy){ch.act=null;W.toldCh=0;if(inHouse)chGoal={tag:'out',pts:[HOUSE.door.clone()]};toast('Прояснилось — Пуша выходит погулять');chSqueak(2)}
  if(A&&A.type==='warm'&&A.tree){let dy=Math.atan2(A.tree.x-chin.position.x,A.tree.z-chin.position.z)-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*3)}
- if(inHouse&&A&&A.type==='sleep'){let dy=HOUSE.yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*3)}
+ if(inHouse&&A&&(A.type==='sleep'||A.type==='hide')){let dy=HOUSE.yaw-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*3)}
  let rigX=0,rigY=0,rollZ=0,bodyY=0,headX=0,headY=0,headZ=0,earBack=0,eyeOpen=1,handK=0,walk=false,tailK=0;
  if(ch.spin>0){ch.spin-=dt/1.3;const e=1-Math.max(0,ch.spin);u.body.rotation.y=e*TAU*2;bodyY=Math.sin(Math.PI*e)*.35;rigX=-.2*Math.sin(Math.PI*e)}
  else{u.body.rotation.y=dmp(u.body.rotation.y%TAU,0,8,dt);
@@ -1463,6 +1470,7 @@ function updateChin(dt){chObUpd(dt);const t=gTime.value,u=chin.userData,hun=chHu
    else if(A.type==='warm'){const k=Math.max(0,1-A.t/10);rigY=-.07;headX=.35;eyeOpen=.25+.15*Math.sin(t*.7);earBack=1;tailK=.2;u.torso.scale.y=1+Math.sin(t*1.8)*.03;rollZ=.12+Math.sin(t*50)*.02*k;
     if(Math.random()<dt*1.2)fxa.emit(chin.position.clone().add(new V3(0,.75,0)),new V3((Math.random()-.5)*.3,.6,(Math.random()-.5)*.3),0xffb070,.12,1.4,0);
     if(A.t>=A.dur-.05){ch.chill=false;ch.cold=0;toast('Пуша согрелась у дерева и снова бодрая');chSqueak(2)}}
+   else if(A.type==='hide'){rigY=-.04;headX=.1+Math.sin(t*.4)*.06;headY=Math.sin(t*.27)*.55;eyeOpen=.9;earBack=.55;tailK=.15;u.torso.scale.y=1+Math.sin(t*1.7)*.02;if(A.tree){let dy=Math.atan2(chin.position.x-A.tree.x,chin.position.z-A.tree.z)-chin.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));chin.rotation.y+=dy*Math.min(1,dt*2)}}
    else if(A.type==='sleep'){rigY=-.06;headX=.45;eyeOpen=0;earBack=1;u.torso.scale.y=1+Math.sin(t*1.4)*.035;u.zs.forEach((z,k)=>{const q=(t*.35+k/3)%1;z.visible=true;z.position.set(.15+q*.25,.6+q*.6,.1);z.material.opacity=Math.sin(Math.PI*q);z.scale.setScalar(.1+q*.12)})}
    if(A.type!=='sleep')u.zs.forEach(z=>z.visible=false);if(A.t>=A.dur)ch.act=null}
   else{u.zs.forEach(z=>z.visible=false);
@@ -1908,9 +1916,13 @@ function avoid(p,m=.3){for(const o of OBST){const dx=p.x-o.x,dz=p.z-o.z,dh=Math.
 function beePick(b){const sp=FL_SPOTS.filter(s=>!s.i||S.isl2);if(!sp.length){b.tgt=new V3((Math.random()-.5)*16,2,(Math.random()-.5)*16);return}
  const far=Math.random()<.22,near=sp.filter(s=>Math.hypot(s.x-b.pos.x,s.z-b.pos.z)<(far?999:12)&&(!far||Math.hypot(s.x-b.pos.x,s.z-b.pos.z)>14)),L=near.length?near:sp,s=L[Math.floor(Math.random()*L.length)];
  b.tgt=new V3(s.x,s.y+.34*s.s+.12,s.z);b.hover=0}
-function beeAuto(b,dt){if(!b.tgt)beePick(b);const to=b.tgt.clone().sub(b.pos),dh=Math.hypot(to.x,to.z),d3=to.length();
+function beeShelter(b){let best=null,bd=1e9;for(const o of OBST){const d=Math.hypot(o.x-b.pos.x,o.z-b.pos.z);if(d<bd){bd=d;best=o}}
+ if(best){const a=Math.random()*TAU,r=Math.min(.6,best.r*.45);return new V3(best.x+Math.cos(a)*r,Math.max(best.y0-.2,groundAt(best.x,best.z)+.5),best.z+Math.sin(a)*r)}
+ const c=S.isl2&&islOf(b.pos)?HOUSE.door.clone().addScaledVector(HOUSE.F,-.55):BOOTH_POS.clone();return c.setY(1.1).add(new V3((Math.random()-.5)*.4,0,(Math.random()-.5)*.4))}
+function beeAuto(b,dt){if(wxBad()){if(!b.shel){b.shel=beeShelter(b);b.tgt=b.shel.clone();b.hover=0}}else if(b.shel){b.shel=null;beePick(b)}
+ if(!b.tgt)beePick(b);const to=b.tgt.clone().sub(b.pos),dh=Math.hypot(to.x,to.z),d3=to.length();
  if(b.hover>0){b.hover-=dt;b.inp.f=0;b.inp.t=0;b.inp.u=clamp((b.tgt.y+.05*Math.sin(gTime.value*2+b.ph)-b.pos.y)*3,-1,1);if(b.hover<=0)beePick(b);return}
- if(d3<.22){b.hover=1.5+Math.random()*3;return}
+ if(d3<.22){b.hover=b.shel?1e9:1.5+Math.random()*3;return}
  const dy=Math.atan2(Math.sin(Math.atan2(to.x,to.z)-b.yaw),Math.cos(Math.atan2(to.x,to.z)-b.yaw));b.inp.t=clamp(dy*2.2,-1,1);
  b.inp.f=Math.max(0,Math.cos(dy))*clamp(dh*.35,.12,1)*(dh>8?1:.75);const alt=dh>3.5?Math.max(b.tgt.y,dh>18?6:4.6):b.tgt.y;b.inp.u=clamp((alt-b.pos.y)*1.3,-1,1);if(dh>2.5&&OBST.some(o=>Math.hypot(b.pos.x+Math.sin(b.yaw)*2-o.x,b.pos.z+Math.cos(b.yaw)*2-o.z)<o.r+.8&&b.pos.y<o.y1+.6))b.inp.u=1}
 function beeStep(b,dt,ctl){const I=b.inp;b.yaw+=I.t*(ctl?2.1:2.6)*dt;const f=new V3(Math.sin(b.yaw),0,Math.cos(b.yaw)),SP=ctl?7.5:4.2;
@@ -1956,10 +1968,92 @@ const dUp=e=>{if(!drone)return;e.stopImmediatePropagation();dPtr.delete(e.pointe
 canvas.addEventListener('pointerup',dUp,true);canvas.addEventListener('pointercancel',dUp,true);
 canvas.addEventListener('click',e=>{if(drone)e.stopImmediatePropagation()},true);
 canvas.addEventListener('wheel',e=>{if(!drone)return;e.preventDefault();e.stopImmediatePropagation();drone.zoom=clamp(drone.zoom*Math.exp(e.deltaY*.001),.5,3)},{capture:true,passive:false});
+/* ================= погода: дождь, ливень с грозой, снег — как у игрока за окном ================= */
+S.wx??={set:null,at:0};
+const W={type:'clear',k:0,cover:0,flash:0,src:'none',real:null,nextBolt:0,wetT:0,pond:0};
+const WX_NAME={clear:'ясно',rain:'дождь',storm:'гроза',snow:'снег'},WX_ICO={clear:'☀️',rain:'🌧',storm:'⛈',snow:'❄️'};
+function wxTarget(){if(W.real&&Date.now()-W.real.at<3*HOUR&&WX_NAME[W.real.type])return{type:W.real.type,src:'real'};
+ if(S.wx.set==='auto'){const h=Math.floor(now()/HOUR),r=hash(Math.floor(h/3)*7.13+1.7),m=new Date(now()).getMonth();if(r<.2)return{type:(m<2||m===11)&&r<.12?'snow':hash(h*1.37)<.3?'storm':'rain',src:'auto'};return{type:'clear',src:'auto'}}
+ if(S.wx.set)return{type:S.wx.set,src:'manual'};return{type:'clear',src:'none'}}
+const wxBad=()=>W.type!=='clear'&&W.k>.25;
+// капли дождя: отрезки, которые падают вокруг камеры (мир «стоит», капли не едут за камерой)
+const rainU={uT:gTime,uK:{value:0},uC:{value:new V3()},uCol:{value:new THREE.Color(0xcfdceb)}};
+const snowU={uT:gTime,uK:{value:0},uC:{value:new V3()},uPx:{value:600}};
+{const N=7000,g=new THREE.BufferGeometry(),a=new Float32Array(N*2*3),e=new Float32Array(N*2);for(let i=0;i<N;i++){const x=Math.random(),y=Math.random(),z=Math.random();for(let k=0;k<2;k++){a.set([x,y,z],(i*2+k)*3);e[i*2+k]=k}}
+ g.setAttribute('position',new THREE.BufferAttribute(a,3));g.setAttribute('aE',new THREE.BufferAttribute(e,1));
+ const m=new THREE.ShaderMaterial({uniforms:rainU,transparent:true,depthWrite:false,
+  vertexShader:`uniform float uT,uK;uniform vec3 uC;attribute float aE;varying float vA;
+  void main(){vec3 B=vec3(34.,18.,34.);vec3 r=position;float sp=16.+r.z*6.;vec3 o=uC-B*.5;
+   vec3 p=vec3(o.x+mod(r.x*B.x-o.x,B.x),o.y+mod(r.y*B.y-uT*sp-o.y,B.y),o.z+mod(r.z*B.z-o.z,B.z));
+   p+=aE*vec3(.06,.42,.02);float on=step(fract(r.x*917.3+r.z*41.1),uK);vA=on*(.26+.4*aE)*smoothstep(-.4,.2,p.y);
+   vec4 mv=modelViewMatrix*vec4(p,1.);vA*=smoothstep(.3,2.,-mv.z)*(1.-smoothstep(12.,17.,-mv.z));gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 uCol;varying float vA;void main(){if(vA<.01)discard;gl_FragColor=vec4(uCol,vA);}`});
+ const L=new THREE.LineSegments(g,m);L.frustumCulled=false;L.renderOrder=5;L.visible=false;scene.add(L);W.rainObj=L}
+{const N=5000,g=new THREE.BufferGeometry(),a=new Float32Array(N*3);for(let i=0;i<N*3;i++)a[i]=Math.random();g.setAttribute('position',new THREE.BufferAttribute(a,3));
+ const m=new THREE.ShaderMaterial({uniforms:snowU,transparent:true,depthWrite:false,
+  vertexShader:`uniform float uT,uK,uPx;uniform vec3 uC;varying float vA;
+  void main(){vec3 B=vec3(30.,16.,30.);vec3 r=position;vec3 o=uC-B*.5;float t=uT;
+   vec3 p=vec3(o.x+mod(r.x*B.x+sin(t*.7+r.y*20.)*.6+t*.5-o.x,B.x),o.y+mod(r.y*B.y-t*(.9+r.z*.6)-o.y,B.y),o.z+mod(r.z*B.z+cos(t*.6+r.x*17.)*.6-o.z,B.z));
+   float on=step(fract(r.x*517.3+r.z*91.1),uK);vec4 mv=modelViewMatrix*vec4(p,1.);vA=on*smoothstep(.2,1.,-mv.z)*(1.-smoothstep(10.,15.,-mv.z))*smoothstep(-.3,.1,p.y);
+   gl_PointSize=uPx*(.035+.03*fract(r.y*77.))/-mv.z;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`varying float vA;void main(){float d=length(gl_PointCoord-.5);if(d>.5||vA<.01)discard;gl_FragColor=vec4(1.,1.,1.,vA*(1.-smoothstep(.15,.5,d))*.9);}`});
+ const P=new THREE.Points(g,m);P.frustumCulled=false;P.visible=false;P.renderOrder=5;scene.add(P);W.snowObj=P}
+const _wxGrey=new THREE.Color(),_wxC=new THREE.Color(),cloudMat=clouds.children[0].children[0].material;scene.fog=new THREE.Fog(0x8a949e,1e4,2e4);
+// вызывается после updateSky: затягивает небо, гасит солнце, мочит землю, рисует капли, молнии
+function wxApply(dt){const tg=wxTarget();if(tg.type!==W.type&&W.k<.05){W.type=tg.type}W.src=tg.src;
+ const want=tg.type===W.type&&W.type!=='clear'?1:0;W.k=clamp(W.k+(want?dt/18:-dt/25));if(W.type!=='clear'&&W.k<=0&&tg.type==='clear')W.type='clear';
+ const k=W.k,storm=W.type==='storm',snow=W.type==='snow',rain=!snow&&W.type!=='clear';
+ _wxGrey.setRGB(.42,.46,.52).multiplyScalar(lerp(.25,1,dayK));skyU.uTop.value.lerp(_wxGrey,k*(storm?.85:.7));skyU.uHor.value.lerp(_wxC.copy(_wxGrey).multiplyScalar(1.15),k*.75);
+ sun.intensity*=1-k*.82;scene.fog.color.copy(skyU.uHor.value);scene.fog.near=lerp(1e4,W.type==='snow'?14:22,Math.min(1,k*1.2));scene.fog.far=lerp(2e4,W.type==='storm'?90:130,Math.min(1,k*1.2));hemi.intensity*=1-k*.22;renderer.toneMappingExposure*=1-k*(storm?.22:.12);
+ cloudMat.color.setScalar(1-k*.55);cloudMat.emissiveIntensity=.25*(1-k);clouds.position.y=-12*k;clouds.scale.setScalar(1+.5*k);
+ W.wetT=clamp(W.wetT+(rain&&k>.3?dt/40:-dt/240));W.cover=clamp(W.cover+(snow&&k>.3?dt/90:-dt/200));
+ const wet=W.wetT;ground.material.color.setScalar(1-wet*.25);beach.material.color.setScalar(1-wet*.3);ground.material.emissive.setScalar(W.cover*.42);beach.material.emissive.setScalar(W.cover*.2);
+ grassU.uLight.value.multiplyScalar(1-k*.2);grassU.uSnow.value=W.cover;
+ // молнии
+ if(storm&&k>.6){if(gTime.value>W.nextBolt){W.nextBolt=gTime.value+6+Math.random()*12;W.flash=1;const d=.6+Math.random()*2.2;setTimeout(()=>wxThunder(d),d*1000)}}
+ if(W.flash>0){const f=W.flash*(.6+.4*Math.sin(gTime.value*60));hemi.intensity+=f*4;renderer.toneMappingExposure+=f*.6;W.flash=Math.max(0,W.flash-dt*4)}
+ // капли и снежинки около камеры
+ const cc=camera.position;rainU.uC.value.copy(cc);snowU.uC.value.copy(cc);rainU.uK.value=rain?k:0;snowU.uK.value=snow?k:0;W.rainObj.visible=rain&&k>0;W.snowObj.visible=snow&&k>0;
+ rainU.uCol.value.setRGB(.8,.86,.92).multiplyScalar(lerp(.35,1,dayK));snowU.uPx.value=renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360));
+ if(rain&&k>.05&&mode==='garden'){const tgt=drone?camera.position:controls.target;
+  for(let n=Math.floor(k*dt*90+Math.random());n>0;n--){const a=Math.random()*TAU,r=Math.sqrt(Math.random())*(drone?8:22),x=tgt.x+Math.cos(a)*r,z=tgt.z+Math.sin(a)*r;
+   if(groundAt(x,z)<-.3){wDrop(x,z,.018+Math.random()*.02,.35)}else if(Math.random()<.5)fx.emit(new V3(x,groundAt(x,z)+.03,z),new V3((Math.random()-.5)*.5,.7+Math.random()*.6,(Math.random()-.5)*.5),0xd8e6f2,.025,.25,-9)}}
+ // дождь поливает деревья
+ if(rain&&k>.5){W.pond+=dt;if(W.pond>8){W.pond=0;let n=0;S.plots.forEach((pl,i)=>{if(!pl||!plots[i].g.visible)return;if(pl.wet<now()+WET-HOUR){commit(pl);pl.wet=now()+WET;n++}});if(n){panelSig='';save();if(!W.toldRain){W.toldRain=1;toast('Дождь полил все деревья 🌧')}}}}
+ if(!rain)W.toldRain=0;
+ if(W.type!=='clear'&&k>.2)clockText+=' · '+WX_ICO[W.type]+' '+WX_NAME[W.type];
+ wxAudio(dt)}
+// ---------- звук: шум дождя, ветер, гром и атмосферная музыка ----------
+const WXA={rg:null,wg:null,mg:null,next:0,bar:0};
+function wxAudioInit(){if(!AC||WXA.rg)return;const mk=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=nbuf;s.loop=true;s.playbackRate.value=.7+Math.random()*.2;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(fl).connect(g).connect(master);s.start();return g};
+ WXA.rg=mk('bandpass',2600,.4);WXA.rl=mk('lowpass',380,.7);WXA.wg=mk('bandpass',520,1.6);WXA.mg=AC.createGain();WXA.mg.gain.value=0;WXA.mg.connect(wbus);WXA.next=AC.currentTime+.5}
+function wxThunder(d){if(!AC||!S.sound)return;const g=Math.max(.15,.55-d*.12);nz({dur:2.8+Math.random(),f:90+Math.random()*60,type:'lowpass',q:.8,g});nz({t:.05,dur:.5,f:900,type:'lowpass',q:.5,g:g*.5});nz({t:.6,dur:2.2,f:60,type:'lowpass',q:1,g:g*.8})}
+const mtof=m=>440*2**((m-69)/12);
+const WX_CH=[[57,64,67,71,74],[53,60,64,69,72],[48,55,64,67,71],[55,62,66,69,74],[52,59,62,67,71]],WX_SC=[69,72,74,76,79,81,84,86,88];
+function wxPad(m,T,dur,g){for(const det of[-4,4]){const o=AC.createOscillator();o.type=det<0?'triangle':'sine';o.frequency.value=mtof(m);o.detune.value=det;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=700;const e=AC.createGain();
+ e.gain.setValueAtTime(0,T);e.gain.linearRampToValueAtTime(g,T+2.2);e.gain.setValueAtTime(g,T+dur-1);e.gain.linearRampToValueAtTime(0,T+dur+2.5);o.connect(f).connect(e).connect(WXA.mg);o.start(T);o.stop(T+dur+2.6)}}
+function wxPluck(m,T,g,bell){const o=AC.createOscillator(),o2=AC.createOscillator(),e=AC.createGain();o.type='sine';o2.type=bell?'sine':'triangle';o.frequency.value=mtof(m);o2.frequency.value=mtof(m)*(bell?2.76:2);
+ const e2=AC.createGain();e2.gain.value=bell?.35:.12;o2.connect(e2).connect(e);o.connect(e);e.gain.setValueAtTime(0,T);e.gain.linearRampToValueAtTime(g,T+.01);e.gain.exponentialRampToValueAtTime(.0005,T+(bell?3.5:2.2));e.connect(WXA.mg);o.start(T);o2.start(T);o.stop(T+3.6);o2.stop(T+3.6)}
+function wxBar(T){const ch=WX_CH[WXA.bar++%WX_CH.length],snow=W.type==='snow',L=6.4;ch.forEach((m,i)=>wxPad(m-(i?0:12),T,L,i?.018:.03));wxPad(ch[0]-24,T,L,.022);
+ const n=snow?3+Math.floor(Math.random()*3):2+Math.floor(Math.random()*4);for(let i=0;i<n;i++){const s=WX_SC[Math.floor(Math.random()*WX_SC.length)]+(snow?12:0);wxPluck(s,T+.4+Math.floor(Math.random()*12)*L/12,snow?.03:.045,snow)}return L}
+function wxAudio(dt){if(!AC)return;wxAudioInit();const T=AC.currentTime,k=W.k,snow=W.type==='snow',on=S.sound&&mode==='garden'&&!document.hidden;
+ WXA.rg.gain.setTargetAtTime(on&&!snow?k*(W.type==='storm'?.2:.13):0,T,.6);WXA.rl.gain.setTargetAtTime(on&&!snow?k*.12:0,T,.6);WXA.wg.gain.setTargetAtTime(on&&snow?k*.07:0,T,.8);
+ const play=on&&W.type!=='clear'&&k>.15;WXA.mg.gain.setTargetAtTime(play?1.1*Math.min(1,k*1.5):0,T,1.5);
+ if(play&&WXA.next<T+1.2){if(WXA.next<T)WXA.next=T+.1;WXA.next+=wxBar(WXA.next)}
+ // капли стучат по крыше домика рядом с Пушей
+ if(on&&!snow&&k>.4&&S.isl2&&Math.random()<dt*6&&chin.position.distanceTo(HOUSE.HW)<3)tone({f:1800+Math.random()*1500,dur:.03,g:.012,type:'sine'})}
+// настоящая погода из хранилища (её может присылать Claude по расписанию)
+async function wxPoll(){try{if(!window.__wxRef)return;const sn=await tmo(window.__wxRef.get(),6000);if(sn&&sn.exists){const d=sn.data();if(d&&d.type&&d.at)W.real={type:String(d.type),at:+d.at,place:String(d.place||'')}}}catch(e){}}
+wxPoll();setInterval(wxPoll,5*60000);
+function wxBtn(){const t=wxTarget().type;$('bWx').firstChild.textContent=WX_ICO[t]}
+function openWx(){const t=wxTarget();modal({title:'Погода на острове',text:(t.src==='real'?`Сейчас на острове как у тебя${W.real.place?' ('+W.real.place+')':''}: ${WX_NAME[t.type]}. Погода обновляется сама.`:'Какая погода у тебя за окном? На острове будет так же. Когда дождь кончится — нажми «Ясно», и Пуша выйдет из домика.')+(t.src==='real'?'':` Сейчас: ${WX_NAME[t.type]}.`),
+ btns:[{label:'☀️ Ясно',fn:()=>wxSet('clear')},{label:'🌧 Дождь',fn:()=>wxSet('rain')},{label:'⛈ Гроза',fn:()=>wxSet('storm')},{label:'❄️ Снег',fn:()=>wxSet('snow')},{label:'🎲 Пусть остров решает сам',cls:'ghost',fn:()=>wxSet('auto')}]})}
+function wxSet(v){S.wx={set:v,at:Date.now()};save();wxBtn();if(v!=='clear'&&v!=='auto')toast(v==='snow'?'Пошёл снег…':'Начинается дождь…');else if(v==='clear'&&W.k>0)toast('Тучи расходятся')}
+$('bWx').onclick=()=>{audio();openWx()};wxBtn();setInterval(wxBtn,30000);
 /* ================= цикл ================= */
 let last=performance.now(),hudT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;gTime.value+=dt;
- if(mode==='garden'){updateSky();updateGarden(dt);updateBees(dt);
+ if(mode==='garden'){updateSky();wxApply(dt);updateGarden(dt);updateBees(dt);
   if(drone){}else{if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,.06);camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,.05));camera.position.copy(controls.target).add(off);
    if(controls.target.distanceTo(focusGoal.t)<.01&&Math.abs(L-focusGoal.d)<.05)focusGoal=null}
   controls.autoRotate=!skim&&sel<0&&performance.now()-lastInteract>9000;controls.update()}
@@ -1993,7 +2087,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={chStep:dt=>updateChin(dt),chinO:()=>chin,chGo:(x,z)=>{chGoal={tag:'t',pts:[new V3(x,0,z)]};ch.act=null;ch.pause=0;ch.pet=0},chObs:()=>CH_OB,scene,chBeachWalk,chGetCold,nearSea,COLD_T,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={wx:()=>W,wxSet,bees,chStep:dt=>updateChin(dt),chinO:()=>chin,chGo:(x,z)=>{chGoal={tag:'t',pts:[new V3(x,0,z)]};ch.act=null;ch.pause=0;ch.pet=0},chObs:()=>CH_OB,scene,chBeachWalk,chGetCold,nearSea,COLD_T,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
