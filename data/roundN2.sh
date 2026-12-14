@@ -1,0 +1,2 @@
+# Normal: игры с интерфейсом + факты из интернета (WIKI_K) + словарь, учитель 71n держит старое
+STEPS=${STEPS:-150} BATCH=128 PERSONA_DIV=8 KK_DIV=16 TR_BIG=1 DICT_N=150000 TR_N=40000 GAME_N=150000 WIKI_N=200000 WIKI_K=${WIKI_K:-1500} MATH_N=30000 MEMORY_N=20000 LONG_N=30000 CROSS_N=20000 CODE_N=10000 TOK_BUDGET=1536 MALLOC_ARENA_MAX=2 TEACHER=data/model_ft71n.pt KD_W=1.0 KD_GATE=1 VARIETY=1 THREADS=4 LR=${LR:-1e-4} PARA_P=0.3 bash data/pipeline71.sh ${IN:-data/model_normal1d.pt} data/model_normal2.pt

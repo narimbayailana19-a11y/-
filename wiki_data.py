@@ -60,7 +60,12 @@ def build():
 
 
 def load():
-    return json.load(open(CACHE)) if os.path.exists(CACHE) else build()
+    fs = json.load(open(CACHE)) if os.path.exists(CACHE) else build()
+    k = int(os.environ.get("WIKI_K", 0))   # учим не всё сразу, а K фактов (одни и те же), чтобы они запомнились
+    if k:
+        random.Random(7).shuffle(fs)
+        fs = fs[:k]
+    return fs
 
 
 _F = None
