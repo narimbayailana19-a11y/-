@@ -278,6 +278,7 @@ const GAME_RE = /(игр|game|ойын|кликер|clicker|крестики|tic
 const GAME_ASK = /напиш|сдела|написа|придума|созда|запрограммир|нужен|нужна|хочу|write|make|create|build|code|жаз|жаса/i;
 const GAME_NEG = /поигра|сыгра|(?<!\p{L})play(?!\p{L})|ойнайық|ойнаймыз/iu;
 const GAME_MAX = 850;
+const GAME_PRE = { ru: "Вот игра «", kk: "Міне, «", en: "Here is" };   // начало ответа-игры подсказываем (как в chat.py)
 function isGame(t) { return GAME_RE.test(t) && GAME_ASK.test(t) && !GAME_NEG.test(t); }
 // просят рассказать подробно или объяснить — как wants_long в chat.py
 const LONG_RE = new RegExp("подробн|побольше|расскажи (про|о |об |мне|ещё|еще)|объясни|почему|зачем|как работает|как появляется|как летает|tell me (about|more)|explain|\\bwhy\\b|how does|how do|in detail|go on|толығырақ|кеңірек|түсіндір|туралы айт|неге|қалай жұмыс|тағы айт|^ещё|^еще|посоветуй|дай совет|помоги|help me|advice|кеңес бер|көмектес", "i");
