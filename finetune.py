@@ -274,6 +274,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     n_persona = batch // int(os.environ.get("PERSONA_DIV", 5))  # по умолчанию каждый пятый — про Аида и живой разговор
     n_kk = batch // int(os.environ.get("KK_DIV", 8))       # каждый восьмой — казахский «вопрос -> отзыв»
     n_multi = batch // int(os.environ.get("MULTI_DIV", 4))    # по умолчанию каждый четвёртый — знания, перевод и математика
+    TOK_BUDGET = int(os.environ.get("TOK_BUDGET", 0))
     for step in range(1, steps + 1):
         cur = lr * min(1, step / 100) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
         for g in opt.param_groups:
@@ -283,8 +284,16 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         # порция делится на части (ACCUM), чтобы длинные примеры с окном 512 помещались в память
         opt.zero_grad(set_to_none=True)
         ex.sort(key=lambda e: len(e[0]))
-        k = -(-len(ex) // ACCUM)
-        parts = [ex[i:i + k] for i in range(0, len(ex), k)]   # похожие по длине вместе: меньше пустых токенов
+        if TOK_BUDGET:   # части по числу токенов: длинные примеры идут малыми частями, короткие — большими
+            parts, cur_p = [], []
+            for e in ex:
+                if cur_p and (len(cur_p) + 1) * len(e[0]) > TOK_BUDGET:
+                    parts.append(cur_p); cur_p = []
+                cur_p.append(e)
+            parts.append(cur_p)
+        else:
+            k = -(-len(ex) // ACCUM)
+            parts = [ex[i:i + k] for i in range(0, len(ex), k)]   # похожие по длине вместе: меньше пустых токенов
         for part in parts:
             x, y = mk(part)
             with torch.autocast("cpu", dtype=torch.bfloat16):
@@ -299,7 +308,7 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
                     kl = F.kl_div(F.log_softmax(logits[:, :tc].float(), -1), F.log_softmax(tl.float(), -1),
                                   log_target=True, reduction="none").sum(-1)
                     loss = loss + KD_W * (kl * m).sum() / m.sum().clamp(min=1)
-            (loss / ACCUM).backward()
+            (loss * (len(part) / len(ex) if TOK_BUDGET else 1 / ACCUM)).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
         if step % 100 == 0:
