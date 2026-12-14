@@ -823,13 +823,14 @@ async function answer() {
   const want = replyLang || targetLang(history);   // язык выбран вручную — отвечаем только на нём
   // пример с числами: решаем его несколько раз аккуратно и берём ответ, который получался чаще всего
   const last = history[history.length - 1] || "";
-  const code = !!curModel.code && (codeMode() || isCode(last));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
+  const game = !!curModel.game && isGame(last);   // AID 1 Normal: игра на HTML с интерфейсом
+  const code = game || (!!curModel.code && (codeMode() || isCode(last)));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
   const math = !code && isMath(last);
   if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2 });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
   // длинный ответ дольше считается, поэтому вариантов придумываем меньше
   const long = !math && !code && wantsLong(last);
-  const maxNew = code ? CODE_MAX : long ? curModel.maxNewLong : curModel.maxNew;
+  const maxNew = game ? GAME_MAX : code ? CODE_MAX : long ? curModel.maxNewLong : curModel.maxNew;
   if (long) s.ncand = Math.min(s.ncand, 3);
   const fresh = code || math || freshContext(history) || knowledgeQ(history[history.length - 1] || "") || (long && newTopic(history[history.length - 1] || ""));
   // «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
@@ -848,6 +849,7 @@ async function answer() {
   // если ни один вариант не на нужном языке, придумываем ещё (до двух раз больше)
   // код: годится только вариант с непустой программой без синтаксических ошибок; если таких нет — ещё попытки (до 4)
   const codeOk = t => { const m = t.split(FENCE); if (m.length < 3 || !m[1].trim()) return 0;
+    if (/^\s*(html\s*)?</i.test(m[1])) return /<\/(script|html|body)>/i.test(m[1]) ? 1 : 0;   // HTML-игра: целиком
     try { new AsyncFn("print", "input", m[1]); return 1; } catch { return 0; } };
   const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)));
   for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < 4 && !anyCode()); k++) {
