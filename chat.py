@@ -207,6 +207,17 @@ def is_code(t):
     return bool(CODE_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|придума|созда|код|write|make|create|code|жаз|жаса|хочу|программ|program|бағдарлама", t))
 
 
+GAME_Q = re.compile(r"(?i)(игр|game|ойын|кликер|clicker|крестики|tic.?tac|noughts|секундомер|stopwatch|кубик|dice|сүйек|монетк|coin|тиын|"
+                    r"реакци|reaction|викторин|quiz|\bhtml\b|интерфейс|браузер|browser|кнопк|button)")
+GAME_MAX = int(__import__("os").environ.get("GAME_MAX", 850))   # игра на HTML: до ~800 токенов (game_data.py)
+
+
+def is_game(t):
+    """Просьба сделать игру/страничку с интерфейсом: длинный HTML-ответ."""
+    return bool(GAME_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|придума|созда|запрограммир|нужен|нужна|хочу|write|make|create|build|code|жаз|жаса", t)) \
+        and not re.search(r"(?i)поигра|сыгра|\bplay\b|ойнайық|ойнайық|ойнаймыз", t)
+
+
 def is_math(t):
     """Вопрос с числами (пример, сравнение, задача) — на него отвечаем по одному вопросу и без фантазий."""
     return bool(MATH.search(t))
@@ -217,6 +228,8 @@ def code_ok(t):
     m = t.split(FENCE)
     if len(m) < 3 or not m[1].strip():
         return False
+    if m[1].lstrip().split("\n", 1)[-1].lstrip().startswith("<") or m[1].lstrip().startswith("<"):   # HTML-игра: целиком, с закрытыми тегами
+        return "</script>" in m[1] or "</html>" in m[1] or "</body>" in m[1]
     import shutil, subprocess, tempfile
     node = shutil.which("node")
     if not node:
@@ -242,13 +255,14 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     if lang:   # язык ответа выбран вручную: всегда отвечаем на нём
         history[-1] = retarget_math(history[-1], lang)
     want = lang or target_lang(history)
-    code = is_code(history[-1])
+    game = is_game(history[-1])
+    code = game or is_code(history[-1])
     math = not code and is_math(history[-1])
     if code:
         temperature, rep_penalty, mmi, n_cand = 0.3, 1.0, 0.0, 2
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
         temperature, rep_penalty, mmi, n_cand = 0.6, 1.0, 0.0, MATH_VOTES
-    max_new = CODE_MAX if code else MAX_NEW_LONG if wants_long(history[-1]) and not math else MAX_NEW
+    max_new = GAME_MAX if game else CODE_MAX if code else MAX_NEW_LONG if wants_long(history[-1]) and not math else MAX_NEW
     fresh = code or math or fresh_context(history) or knowledge_q(history[-1]) or (max_new == MAX_NEW_LONG and new_topic(history[-1]))
     # «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
     more = max_new == MAX_NEW_LONG and not fresh
