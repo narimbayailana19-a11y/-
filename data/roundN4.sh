@@ -1,0 +1,2 @@
+# Normal: словарь крупной порцией + немного игр (чтобы не забыть) + факты
+STEPS=${STEPS:-150} BATCH=256 PERSONA_DIV=8 KK_DIV=16 TR_BIG=1 DICT_N=600000 TR_N=60000 GAME_CANON=1 GAME_N=${GAME_N:-40000} WIKI_N=${WIKI_N:-20000} WIKI_K=${WIKI_K:-600} MATH_N=30000 MEMORY_N=20000 LONG_N=0 CROSS_N=20000 CODE_N=0 WARMUP=${WARMUP:-5} TOK_BUDGET=1536 MALLOC_ARENA_MAX=2 TEACHER=data/model_ft71n.pt KD_W=1.0 KD_GATE=1 VARIETY=1 THREADS=4 LR=${LR:-1.5e-4} PARA_P=0.3 bash data/pipeline71.sh ${IN:-data/model_normal11.pt} ${OUT:-data/model_normal12.pt}
