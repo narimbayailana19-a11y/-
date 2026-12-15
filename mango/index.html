@@ -274,8 +274,28 @@ function tone({t=0,f=440,f2,dur=.2,type='sine',g=.25,out,a:at=.01}={}){if(!AC)re
  const a=AC.createGain();a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+at);a.gain.exponentialRampToValueAtTime(.001,T+dur);o.connect(a).connect(out||master);o.start(T);o.stop(T+dur+.05)}
 const sfx={
  pop(){tone({f:420,f2:1100,dur:.14,type:'triangle',g:.3});tone({t:.06,f:900,f2:1600,dur:.1,g:.12})},
- bite(){nz({dur:.07,f:2600,q:.7,g:.55});nz({t:.03,dur:.16,f:900,f2:400,q:1.5,g:.35,type:'lowpass'});tone({f:150,f2:60,dur:.1,g:.25})},
- squish(){nz({dur:.3,f:900,f2:260,q:4,g:.35})},
+ // сочный укус: зубы прорезают кожицу, мякоть рвётся волокнами, брызжет сок — без «удара»
+ bite(){if(!AC)return;const r=Math.random,p=.9+r()*.2;
+  // тонкий надрыв кожицы
+  nz({dur:.045,f:3800*p,q:1.2,g:.16});nz({t:.01,dur:.06,f:7000,q:.6,g:.06,type:'highpass'});
+  // волокна мякоти рвутся — россыпь мелких мягких щелчков
+  for(let i=0;i<14;i++)nz({t:.015+i*.009+r()*.006,dur:.008+r()*.012,f:(1600+r()*2600)*p,q:2+r()*3,g:.05+r()*.07});
+  // влажное «чвак»: резонансный всплеск мякоти
+  nz({t:.03,dur:.16,f:1300*p,f2:420,q:5,g:.2});
+  sfx.wet(.04,(520+r()*200)*p,.11);sfx.wet(.075,(760+r()*260)*p,.07);
+  // шипение сока
+  nz({t:.04,dur:.22,f:5200*p,f2:3000,q:.7,g:.05})},
+ // влажный пузырёк/причмокивание (мягкий, приглушённый)
+ wet(t,f,g){if(!AC)return;const T=AC.currentTime+t,o=AC.createOscillator(),lp=AC.createBiquadFilter(),a=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(f,T);o.frequency.exponentialRampToValueAtTime(f*(1.6+Math.random()*.6),T+.04);
+  lp.type='lowpass';lp.frequency.value=1800;a.gain.setValueAtTime(0,T);a.gain.linearRampToValueAtTime(g,T+.004);a.gain.exponentialRampToValueAtTime(.001,T+.05);
+  o.connect(lp).connect(a).connect(master);o.start(T);o.stop(T+.07)},
+ // сочное причмокивание и капли сока после укуса
+ squish(){if(!AC)return;const r=Math.random;
+  nz({dur:.18,f:700+r()*200,f2:1600,q:6,g:.13});
+  for(let i=0;i<4;i++)sfx.wet(.03+i*.05+r()*.03,500+r()*700,.05+r()*.05);
+  nz({t:.02,dur:.35,f:4200,f2:2400,q:.6,g:.035});
+  for(let i=0;i<3;i++)sfx.drip(.18+r()*.35,.03+r()*.03)},
  crack(){nz({dur:.06,f:2500,q:.4,g:.8,type:'highpass'});tone({f:220,f2:70,dur:.16,type:'square',g:.08});nz({t:.02,dur:.25,f:400,q:2,g:.3})},
  split(){sfx.crack();nz({t:.08,dur:.5,f:1800,f2:300,q:.8,g:.4});tone({t:.05,f:110,f2:50,dur:.4,g:.3})},
  water(){nz({dur:1.6,f:2200,f2:900,q:.5,g:.22});for(let i=0;i<6;i++)tone({t:.1+i*.17,f:900+Math.random()*900,f2:400,dur:.08,g:.05})},
@@ -2087,7 +2107,7 @@ if(!S.started){$('intro').classList.remove('hide');controls.autoRotate=true;last
 else{showGame();const el=now()-lastG;if(el>60000){const lines=[];S.plots.forEach(pl=>{if(!pl)return;const p1=clamp(grownAt(pl,Math.max(lastG,pl.t))/GROW),p2=prog(pl),rc=ripeCount(pl);
   if(p2>p1)lines.push(`${INFO[pl.k].tree}: подросло на ${((p2-p1)*100).toFixed(2)}% (сейчас ${(p2*100).toFixed(1)}%)`);if(rc)lines.push(`${INFO[pl.k].tree}: спелых плодов — ${rc}`);if(thirsty(pl))lines.push(`${INFO[pl.k].tree} хочет пить`);if(hungry(pl))lines.push(`${INFO[pl.k].tree} просит подкормку`)});
   modal({title:'С возвращением!',text:`Тебя не было ${fmt(el)}. Пока ты отдыхал, остров жил своей жизнью.`,list:lines.length?lines:['Посади что-нибудь — и в следующий раз здесь будет что рассказать.'],btns:[{label:'В сад'}]})}}
-window.__g={wx:()=>W,wxSet,bees,chStep:dt=>updateChin(dt),chinO:()=>chin,chGo:(x,z)=>{chGoal={tag:'t',pts:[new V3(x,0,z)]};ch.act=null;ch.pause=0;ch.pet=0},chObs:()=>CH_OB,scene,chBeachWalk,chGetCold,nearSea,COLD_T,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
+window.__g={sfx,audio,wx:()=>W,wxSet,bees,chStep:dt=>updateChin(dt),chinO:()=>chin,chGo:(x,z)=>{chGoal={tag:'t',pts:[new V3(x,0,z)]};ch.act=null;ch.pause=0;ch.pet=0},chObs:()=>CH_OB,scene,chBeachWalk,chGetCold,nearSea,COLD_T,HOUSE,dbgCh:()=>({g:chGoal&&chGoal.tag,n:chGoal&&chGoal.pts.length,stay:!!chStay}),chBath,chHomeCall,openHouse,booth,booth2,openBooth2,raiseIsl,flyIsl,isl2,bridge,C2,BR0,BR1,chAct,ch,chin,openChin,feedChin,petChin,takePel,chSpin,startSkim,endSkim,throwStone,PD,openCollection,catchFish,openBottle,takeShell,shellObjs:()=>shellObjs,bottle,fish,forceBottle:()=>{S.btT=0},openBooth,takeFert,splashAt,wDrop,fishJump,select,startEat,S,plots,harvest,camera,controls};$('bStart').onclick=()=>{audio();S.started=true;S.born=now();save();$('intro').classList.add('hide');showGame();if(S.seeds.mango>0&&!S.plots.some(Boolean))select(0)};
 </script>
 </body>
 </html>
