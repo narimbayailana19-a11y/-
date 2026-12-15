@@ -1,0 +1,3 @@
+# Normal: возврат к пропорциям Easy free plus (подробные ответы, память, код, математика по умолчанию pipeline71)
+# + советы/быт (HELP_P/LIFE_P) + немного словаря, игр и фактов, чтобы не забыть
+STEPS=${STEPS:-110} BATCH=128 PERSONA_DIV=8 KK_DIV=16 TR_BIG=1 HELP_P=0.4 LIFE_P=0.3 DICT_N=${DICT_N:-80000} TR_N=20000 GAME_CANON=1 GAME_N=${GAME_N:-40000} WIKI_N=20000 WIKI_K=600 WARMUP=5 SAVE_EVERY=20 TOK_BUDGET=1536 MALLOC_ARENA_MAX=2 TEACHER=data/model_ft71n.pt KD_W=1.0 KD_GATE=1 VARIETY=1 THREADS=4 LR=${LR:-6e-5} PARA_P=0.3 bash data/pipeline71.sh ${IN:-data/model_normal14.pt} ${OUT:-data/model_normal15.pt}
