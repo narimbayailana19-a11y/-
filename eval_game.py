@@ -25,7 +25,7 @@ def run(html):
 
 
 torch.manual_seed(int(os.environ.get("SEED", 0))); ok = 0
-for q in TESTS:
+for q in TESTS[int(os.environ.get("START", 0)):]:
     r = chat.reply([q])
     m = re.search(re.escape(FENCE) + r"\w*\n(.*?)(?:\n" + re.escape(FENCE) + "|$)", r, re.S)
     good, errs = run(m.group(1)) if m and "<" in m.group(1) else (False, ["нет кода"])
