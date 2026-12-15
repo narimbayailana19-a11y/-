@@ -248,12 +248,12 @@ function rateAt(pl,x){let r=1;if(x>pl.wet+THIRST)r*=.35;if(x>pl.food+HUNGER)r*=.
 function grownAt(pl,T){let g=pl.g,x=pl.t;if(T<=x)return g;const bp=[pl.wet+THIRST,pl.food+HUNGER].filter(b=>b>x&&b<T).sort((a,b)=>a-b);bp.push(T);
  for(const b of bp){g+=(b-x)*rateAt(pl,(x+b)/2);x=b;if(g>=GROW)return GROW}return g}
 function commit(pl){pl.g=grownAt(pl,now());pl.t=now()}
-const prog=pl=>clamp(grownAt(pl,now())/GROW);
+const prog=pl=>{const p=clamp(grownAt(pl,now())/GROW);return p>.99995?1:p};
 const thirsty=pl=>now()>pl.wet,hungry=pl=>now()>pl.food;
 S.fert??=0;S.booth??=5;while(S.plots.length<PLOTS)S.plots.push(null);S.isl2??=false;delete S.cmp;
 S.plots.forEach(pl=>{if(pl&&pl.g==null){pl.g=Math.min(GROW,Math.max(0,now()-pl.at));pl.t=now();pl.food=now()+FOOD;pl.sl=pl.sl.map(x=>x<=pl.at+GROW+1?null:x)}});
 function slotsOf(pl){const b=INFO[pl.k].slots,n=b+Math.min(2,Math.floor(pl.love/3));while(pl.sl.length<n)pl.sl.push(pl.sl.length<b||prog(pl)<1?null:now()+REGROW);return n}
-function ripe(pl,i){const ra=pl.sl[i];return ra==null?(prog(pl)-.8)/.2:1-(ra-now())/REGROW}
+function ripe(pl,i){const ra=pl.sl[i];const r=ra==null?(prog(pl)-.8)/.2:1-(ra-now())/REGROW;return r>.9995?1:r}
 function ripeCount(pl){if(prog(pl)<.78)return 0;slotsOf(pl);let n=0;for(let i=0;i<pl.sl.length;i++)if(ripe(pl,i)>=1)n++;return n}
 function fmt(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),c=s%60;
  return d?`${d} д ${h} ч ${m} мин`:h?`${h} ч ${m} мин ${c} с`:m?`${m} мин ${c} с`:`${c} с`}
@@ -1833,7 +1833,7 @@ let panelMore=false;
 function renderPanel(){const P=$('panel');if(sel<0||mode!=='garden'){P.classList.add('hide');document.body.classList.remove('pnl');return}P.classList.remove('hide');document.body.classList.add('pnl');P.classList.toggle('more',panelMore);const pl=S.plots[sel];
  const sig=sel+'|'+(pl?[pl.k,stageOf(pl.k,prog(pl))[1],ripeCount(pl),pl.love,digConfirm>performance.now(),slotsOf(pl),S.fert].join():KINDS.map(k=>S.seeds[k]+''+S.open[k]).join());
  if(sig!==panelSig){panelSig=sig;P.innerHTML=buildPanel(sel)}
- if(pl){const p=prog(pl);$('ppct').textContent=(p*100).toFixed(TURBO?2:4)+'%';$('pbar').style.width=p*100+'%';
+ if(pl){const p=prog(pl);$('ppct').textContent=(p>=1?100:Math.min(Math.floor(p*1e6)/1e4,99.9999)).toFixed(TURBO?2:4)+'%';$('pbar').style.width=p*100+'%';
   const rt=rateAt(pl,now()+1);$('pleft').innerHTML=p<1?`до урожая<br><b>${fmt((GROW-grownAt(pl,now()))/rt)}</b>`:'<b>взрослое дерево</b>';
   const pw=$('pwet');pw.textContent=!thirsty(pl)?`влажная ещё ${fmt(pl.wet-now())}`:now()>pl.wet+THIRST?'засыхает! полей скорее':`хочет пить · засохнет через ${fmt(pl.wet+THIRST-now())}`;pw.className=thirsty(pl)?'bad':'';
   const pf=$('pfood');pf.textContent=!hungry(pl)?`хватит ещё ${fmt(pl.food-now())}`:now()>pl.food+HUNGER?'голодает! подкорми':`просит подкормку · ещё ${fmt(pl.food+HUNGER-now())}`;pf.className=hungry(pl)?'bad':'';
