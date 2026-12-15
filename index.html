@@ -1201,7 +1201,7 @@ const MODELS = [
   { id: "auto", name: "AID 1 auto free", meta: "meta.json", key: "w", about: "31.7 млн параметров · быстрее отвечает", maxNew: 56, maxNewLong: 160 },
   { id: "easy", name: "AID 1 Easy free", meta: "meta2.json", key: "w2", about: "52.9 млн параметров · знает рецепты и помогает в быту", maxNew: 56, maxNewLong: 160 },
   { id: "plus", name: "AID 1 Easy free plus", meta: "meta3.json", key: "w3", about: "70.6 млн параметров · отвечает подробнее и пишет маленький код с кнопкой ▶", maxNew: 200, maxNewLong: 340, code: true, vision2: true },
-  { id: "normal", name: "AID 1 Normal free", meta: "meta4.json", key: "w4", about: "124 млн параметров · промежуточная версия: ещё учится писать игры с интерфейсом, лучше переводит слова", maxNew: 200, maxNewLong: 340, code: true, game: true, vision2: true },
+  { id: "normal", name: "AID 1 Normal free", meta: "meta4.json", key: "w4", about: "124 млн параметров · промежуточная версия: пишет маленькие игры с кнопками (▶), лучше переводит слова", maxNew: 200, maxNewLong: 340, code: true, game: true, vision2: true },
 ];
 let curModel = null;
 const modelOf = id => MODELS.find(m => m.id === id && m.ok !== false) || MODELS[0];
