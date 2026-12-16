@@ -2904,3 +2904,7 @@
   0.7 ok=1 ch=0 guess | Create a number guessing game with an input box with a UI
 итерация 47: средняя награда 0.58 (последние 5: 0.50), обучено на 12 вариантах, KL 0.0107 | 103.3 мин
 == RL N21 -> N21rl 23:53:11
+  0.0 ok=0 не та: guess | Quick reaction timer game that runs in the browser please
+  0.0 ok=0 не та: guess | Quick reaction timer game that runs in the browser please
+  0.0 нет кода | Quick reaction timer game that runs in the browser please
+  0.0 ok=0 не та: guess | Quick reaction timer game that runs in the browser please
