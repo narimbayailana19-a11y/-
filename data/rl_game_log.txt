@@ -2856,3 +2856,20 @@
   0.0 ok=1 не та: reaction | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
   1.0 ok=1 ch=1 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
   0.4 ok=0 ch=0 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.7 ok=1 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.0 нет кода | Build a rock paper scissors game with a UI for the browser
+  0.0 нет кода | Build a rock paper scissors game with a UI for the browser
+  0.4 ok=0 ch=0 rps | Build a rock paper scissors game with a UI for the browser
+  0.0 нет кода | Build a rock paper scissors game with a UI for the browser
+  0.0 нет кода | Make a reaction time game
+  0.0 ok=1 не та: quiz | Make a reaction time game
+  0.0 ok=0 не та: quiz | Make a reaction time game
+  0.0 ok=0 не та: quiz | Make a reaction time game
+итерация 45: средняя награда 0.29 (последние 5: 0.40), обучено на 12 вариантах, KL 0.0194 | 98.5 мин
+  1.0 ok=1 ch=1 coin | Слушай, запрограммируй подбрасывание монетки
+  1.0 ok=1 ch=1 coin | Слушай, запрограммируй подбрасывание монетки
+  1.0 ok=1 ch=1 coin | Слушай, запрограммируй подбрасывание монетки
+  1.0 ok=1 ch=1 coin | Слушай, запрограммируй подбрасывание монетки
