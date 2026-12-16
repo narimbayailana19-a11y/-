@@ -2358,3 +2358,424 @@
   0.0 ok=1 не та: coin | Сделай простую игру бросить кубик на HTML
   0.0 ok=0 не та: guess | Сделай простую игру бросить кубик на HTML
   0.0 ok=0 не та: guess | Сделай простую игру бросить кубик на HTML
+итерация 15: средняя награда 0.31 (последние 5: 0.23), обучено на 4 вариантах, KL 0.0037 | 30.2 мин
+  1.0 ok=1 ch=1 stopwatch | Слушай, напиши секундомер со стартом и стопом на JavaScript с кнопками
+  0.4 ok=0 ch=1 stopwatch | Слушай, напиши секундомер со стартом и стопом на JavaScript с кнопками
+  1.0 ok=1 ch=1 stopwatch | Слушай, напиши секундомер со стартом и стопом на JavaScript с кнопками
+  0.4 ok=0 ch=0 stopwatch | Слушай, напиши секундомер со стартом и стопом на JavaScript с кнопками
+  0.0 нет кода | Can you make a stopwatch with start and stop buttons with buttons?
+  0.0 нет кода | Can you make a stopwatch with start and stop buttons with buttons?
+  0.4 ok=0 ch=0 stopwatch | Can you make a stopwatch with start and stop buttons with buttons?
+  0.4 ok=0 ch=0 stopwatch | Can you make a stopwatch with start and stop buttons with buttons?
+  1.0 ok=1 ch=1 clicker | Аид, напиши простую игру, где надо нажимать на кнопку и считаются нажатия на JavaScript с кнопками
+  1.0 ok=1 ch=1 clicker | Аид, напиши простую игру, где надо нажимать на кнопку и считаются нажатия на JavaScript с кнопками
+  1.0 ok=1 ch=1 clicker | Аид, напиши простую игру, где надо нажимать на кнопку и считаются нажатия на JavaScript с кнопками
+  1.0 ok=1 ch=1 clicker | Аид, напиши простую игру, где надо нажимать на кнопку и считаются нажатия на JavaScript с кнопками
+  1.0 ok=1 ch=1 dice | Make a dice roller with a button for the browser
+  0.0 ok=1 не та: coin | Make a dice roller with a button for the browser
+  1.0 ok=1 ch=1 dice | Make a dice roller with a button for the browser
+  1.0 ok=1 ch=1 dice | Make a dice roller with a button for the browser
+итерация 16: средняя награда 0.66 (последние 5: 0.30), обучено на 12 вариантах, KL 0.0072 | 32.5 мин
+  0.0 ok=0 не та: dice | Айқыш-ноль ойынын жасашы
+  0.0 ok=1 не та: clicker | Айқыш-ноль ойынын жасашы
+  0.0 ok=1 не та: coin | Айқыш-ноль ойынын жасашы
+  0.0 ok=1 не та: coin | Айқыш-ноль ойынын жасашы
+  1.0 ok=1 ch=1 coin | Пожалуйста, напиши простую игру орёл или решка с интерфейсом
+  0.0 ok=0 не та: dice | Пожалуйста, напиши простую игру орёл или решка с интерфейсом
+  0.0 ok=1 не та: stopwatch | Пожалуйста, напиши простую игру орёл или решка с интерфейсом
+  0.0 ok=1 не та: dice | Пожалуйста, напиши простую игру орёл или решка с интерфейсом
+  0.7 ok=1 ch=0 guess | Can you make a guess the number game with a button with buttons?
+  0.7 ok=1 ch=0 guess | Can you make a guess the number game with a button with buttons?
+  0.7 ok=1 ch=0 guess | Can you make a guess the number game with a button with buttons?
+  0.7 ok=1 ch=0 guess | Can you make a guess the number game with a button with buttons?
+  0.0 ok=0 не та: catch | Сделай мне простую игру камень, ножницы, бумага с интерфейсом
+  1.0 ok=1 ch=1 rps | Сделай мне простую игру камень, ножницы, бумага с интерфейсом
+  0.0 ok=0 не та: catch | Сделай мне простую игру камень, ножницы, бумага с интерфейсом
+  0.0 ok=0 не та: catch | Сделай мне простую игру камень, ножницы, бумага с интерфейсом
+итерация 17: средняя награда 0.30 (последние 5: 0.32), обучено на 8 вариантах, KL 0.0113 | 35.4 мин
+  0.0 нет кода | Write a quiz with arithmetic problems for the browser
+  0.0 нет кода | Write a quiz with arithmetic problems for the browser
+  0.0 ok=0 не та: clicker | Write a quiz with arithmetic problems for the browser
+  0.0 ok=0 не та: guess | Write a quiz with arithmetic problems for the browser
+  1.0 ok=1 ch=1 dice | А можешь написать игру бросить кубик?
+  1.0 ok=1 ch=1 dice | А можешь написать игру бросить кубик?
+  1.0 ok=1 ch=1 dice | А можешь написать игру бросить кубик?
+  1.0 ok=1 ch=1 dice | А можешь написать игру бросить кубик?
+  1.0 ok=1 ch=1 coin | Елтаңба әлде сан ойынын жаз
+  1.0 ok=1 ch=1 coin | Елтаңба әлде сан ойынын жаз
+  1.0 ok=1 ch=1 coin | Елтаңба әлде сан ойынын жаз
+  1.0 ok=1 ch=1 coin | Елтаңба әлде сан ойынын жаз
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+итерация 18: средняя награда 0.75 (последние 5: 0.42), обучено на 0 вариантах, KL 0.0000 | 37.5 мин
+  1.0 ok=1 ch=1 stopwatch | I need a stopwatch page with start and stop
+  0.4 ok=0 ch=0 stopwatch | I need a stopwatch page with start and stop
+  0.7 ok=1 ch=0 stopwatch | I need a stopwatch page with start and stop
+  0.4 ok=0 ch=0 stopwatch | I need a stopwatch page with start and stop
+  0.0 ok=1 не та: coin | Өтінемін, батырмалары бар секундомер жаз
+  0.0 ok=1 не та: coin | Өтінемін, батырмалары бар секундомер жаз
+  0.0 ok=1 не та: coin | Өтінемін, батырмалары бар секундомер жаз
+  0.4 ok=0 ch=0 stopwatch | Өтінемін, батырмалары бар секундомер жаз
+  0.0 ok=1 не та: clicker | Сделай игру, где квадрат прыгает, а я по нему кликаю
+  0.0 ok=1 не та: clicker | Сделай игру, где квадрат прыгает, а я по нему кликаю
+  0.0 ok=1 не та: clicker | Сделай игру, где квадрат прыгает, а я по нему кликаю
+  0.0 ok=1 не та: clicker | Сделай игру, где квадрат прыгает, а я по нему кликаю
+  1.0 ok=1 ch=1 clicker | Build a clicker game in HTML
+  0.4 ok=0 ch=0 clicker | Build a clicker game in HTML
+  1.0 ok=1 ch=1 clicker | Build a clicker game in HTML
+  1.0 ok=1 ch=1 clicker | Build a clicker game in HTML
+итерация 19: средняя награда 0.39 (последние 5: 0.48), обучено на 12 вариантах, KL 0.0047 | 39.8 мин
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.0 ok=0 не та: quiz | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.0 ok=0 не та: dice | Хочу игру, где я жму на кнопку и растёт счёт
+  0.0 ok=1 не та: coin | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: coin | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: coin | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: clicker | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: coin | Сыграть вдвоём в крестики и нолики, сделай страничку
+итерация 20: средняя награда 0.26 (последние 5: 0.47), обучено на 8 вариантах, KL 0.0047 | 41.7 мин
+  1.0 ok=1 ch=1 clicker | Басуларды санайтын ойынды жасап бер
+  1.0 ok=1 ch=1 clicker | Басуларды санайтын ойынды жасап бер
+  1.0 ok=1 ch=1 clicker | Басуларды санайтын ойынды жасап бер
+  1.0 ok=1 ch=1 clicker | Басуларды санайтын ойынды жасап бер
+  0.0 ok=1 не та: coin | Number guessing game please, with an input field
+  0.0 ok=1 не та: coin | Number guessing game please, with an input field
+  0.0 ok=1 не та: quiz | Number guessing game please, with an input field
+  0.0 ok=1 не та: coin | Number guessing game please, with an input field
+  0.0 ok=1 не та: clicker | Пожалуйста, создай тест на скорость реакции с кнопками
+  0.0 ok=1 не та: clicker | Пожалуйста, создай тест на скорость реакции с кнопками
+  0.0 ok=1 не та: coin | Пожалуйста, создай тест на скорость реакции с кнопками
+  0.0 ok=1 не та: clicker | Пожалуйста, создай тест на скорость реакции с кнопками
+  0.0 нет кода | Test my reflexes with a small web game
+  0.0 нет кода | Test my reflexes with a small web game
+  0.0 нет кода | Test my reflexes with a small web game
+  0.0 нет кода | Test my reflexes with a small web game
+итерация 21: средняя награда 0.25 (последние 5: 0.39), обучено на 0 вариантах, KL 0.0000 | 43.1 мин
+  0.0 ok=1 не та: coin | Create a reaction time game with buttons
+  0.0 ok=1 не та: clicker | Create a reaction time game with buttons
+  0.0 ok=1 не та: clicker | Create a reaction time game with buttons
+  0.0 ok=1 не та: coin | Create a reaction time game with buttons
+  0.0 ok=0 не та: guess | Реакция ойынын жаз
+  0.0 ok=1 не та: coin | Реакция ойынын жаз
+  0.0 ok=1 не та: clicker | Реакция ойынын жаз
+  0.0 ok=1 не та: guess | Реакция ойынын жаз
+  0.7 ok=1 ch=0 guess | А можешь сделать угадайку чисел с кнопкой для браузера?
+  0.7 ok=1 ch=0 guess | А можешь сделать угадайку чисел с кнопкой для браузера?
+  0.7 ok=1 ch=0 guess | А можешь сделать угадайку чисел с кнопкой для браузера?
+  0.7 ok=1 ch=0 guess | А можешь сделать угадайку чисел с кнопкой для браузера?
+  0.0 ok=0 не та: guess | Write noughts and crosses for two players with a UI
+  0.0 ok=0 не та: guess | Write noughts and crosses for two players with a UI
+  0.0 ok=0 не та: guess | Write noughts and crosses for two players with a UI
+  0.0 ok=0 не та: clicker | Write noughts and crosses for two players with a UI
+итерация 22: средняя награда 0.17 (последние 5: 0.36), обучено на 0 вариантах, KL 0.0000 | 44.9 мин
+  0.0 ok=1 не та: coin | Өтінемін, секіретін шаршыны басу ойынын жаз
+  0.0 ok=1 не та: coin | Өтінемін, секіретін шаршыны басу ойынын жаз
+  0.0 ok=1 не та: coin | Өтінемін, секіретін шаршыны басу ойынын жаз
+  0.0 ok=1 не та: coin | Өтінемін, секіретін шаршыны басу ойынын жаз
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  0.4 ok=0 ch=0 guess | Давай игру: компьютер загадал число, а я угадываю
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  0.4 ok=0 ch=0 catch | Build an aim trainer with a jumping square
+  0.4 ok=0 ch=0 catch | Build an aim trainer with a jumping square
+  0.0 нет кода | Build an aim trainer with a jumping square
+  0.0 ok=0 не та: quiz | Build an aim trainer with a jumping square
+итерация 23: средняя награда 0.40 (последние 5: 0.30), обучено на 4 вариантах, KL 0.0217 | 46.9 мин
+  0.0 ok=1 не та: coin | Пожалуйста, сделай камень ножницы бумага с кнопками
+  1.0 ok=1 ch=1 rps | Пожалуйста, сделай камень ножницы бумага с кнопками
+  0.4 ok=0 ch=0 rps | Пожалуйста, сделай камень ножницы бумага с кнопками
+  0.0 ok=0 не та: guess | Пожалуйста, сделай камень ножницы бумага с кнопками
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  0.0 ok=1 не та: coin | Өтінемін, терезесі бар сан табу ойынын жаз
+  0.7 ok=1 ch=0 guess | Өтінемін, терезесі бар сан табу ойынын жаз
+  0.0 ok=1 не та: dice | Өтінемін, терезесі бар сан табу ойынын жаз
+  0.0 ok=1 не та: coin | Өтінемін, терезесі бар сан табу ойынын жаз
+  0.0 ok=1 не та: clicker | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: clicker | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: clicker | Сыграть вдвоём в крестики и нолики, сделай страничку
+итерация 24: средняя награда 0.38 (последние 5: 0.29), обучено на 8 вариантах, KL 0.0063 | 49.3 мин
+  0.7 ok=1 ch=0 guess | Аид, батырмасы бар санды тап ойынын жасашы
+  0.0 ok=1 не та: coin | Аид, батырмасы бар санды тап ойынын жасашы
+  0.7 ok=1 ch=0 guess | Аид, батырмасы бар санды тап ойынын жасашы
+  0.7 ok=1 ch=0 guess | Аид, батырмасы бар санды тап ойынын жасашы
+  0.4 ok=0 ch=0 quiz | Create a mental math game with multiplication problems in HTML
+  0.0 нет кода | Create a mental math game with multiplication problems in HTML
+  0.0 нет кода | Create a mental math game with multiplication problems in HTML
+  0.0 нет кода | Create a mental math game with multiplication problems in HTML
+  0.0 нет кода | I need noughts and crosses in the browser
+  0.0 нет кода | I need noughts and crosses in the browser
+  0.0 нет кода | I need noughts and crosses in the browser
+  0.0 ok=1 не та: coin | I need noughts and crosses in the browser
+  0.0 ok=1 не та: clicker | Брось мне кубик, сделай кнопку для этого
+  0.0 ok=1 не та: clicker | Брось мне кубик, сделай кнопку для этого
+  1.0 ok=1 ch=1 dice | Брось мне кубик, сделай кнопку для этого
+  0.0 ok=1 не та: clicker | Брось мне кубик, сделай кнопку для этого
+итерация 25: средняя награда 0.22 (последние 5: 0.29), обучено на 12 вариантах, KL 0.0091 | 51.7 мин
+  0.0 ok=1 не та: coin | слушай, сделай тест на скорость реакции с кнопками
+  0.0 ok=1 не та: stopwatch | слушай, сделай тест на скорость реакции с кнопками
+  0.0 ok=1 не та: coin | слушай, сделай тест на скорость реакции с кнопками
+  0.0 ok=1 не та: clicker | слушай, сделай тест на скорость реакции с кнопками
+  1.0 ok=1 ch=1 stopwatch | Build a stopwatch with start and stop buttons in HTML
+  1.0 ok=1 ch=1 stopwatch | Build a stopwatch with start and stop buttons in HTML
+  1.0 ok=1 ch=1 stopwatch | Build a stopwatch with start and stop buttons in HTML
+  1.0 ok=1 ch=1 stopwatch | Build a stopwatch with start and stop buttons in HTML
+  0.0 ok=1 не та: coin | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=1 не та: coin | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=0 не та: guess | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=1 не та: coin | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 нет кода | Make me an aim game with a moving square in HTML
+  0.0 ok=1 не та: coin | Make me an aim game with a moving square in HTML
+  0.4 ok=0 ch=0 catch | Make me an aim game with a moving square in HTML
+  0.0 нет кода | Make me an aim game with a moving square in HTML
+итерация 26: средняя награда 0.28 (последние 5: 0.29), обучено на 4 вариантах, KL 0.0276 | 54.5 мин
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 stopwatch | Аид, батырмалары бар секундомер жасап бер
+  1.0 ok=1 ch=1 stopwatch | Аид, батырмалары бар секундомер жасап бер
+  1.0 ok=1 ch=1 stopwatch | Аид, батырмалары бар секундомер жасап бер
+  1.0 ok=1 ch=1 stopwatch | Аид, батырмалары бар секундомер жасап бер
+  1.0 ok=1 ch=1 clicker | Сделай счётчик нажатий для браузера
+  1.0 ok=1 ch=1 clicker | Сделай счётчик нажатий для браузера
+  1.0 ok=1 ch=1 clicker | Сделай счётчик нажатий для браузера
+  1.0 ok=1 ch=1 clicker | Сделай счётчик нажатий для браузера
+  0.0 ok=1 не та: clicker | Запрограммируй простую игру на меткость: кликай по квадрату
+  0.0 ok=1 не та: guess | Запрограммируй простую игру на меткость: кликай по квадрату
+  0.0 ok=1 не та: guess | Запрограммируй простую игру на меткость: кликай по квадрату
+  0.0 ok=1 не та: guess | Запрограммируй простую игру на меткость: кликай по квадрату
+итерация 27: средняя награда 0.75 (последние 5: 0.40), обучено на 0 вариантах, KL 0.0000 | 56.6 мин
+  0.4 ok=0 ch=0 guess | а можешь написать маленькую игру угадай число с интерфейсом?
+  0.4 ok=0 ch=0 guess | а можешь написать маленькую игру угадай число с интерфейсом?
+  0.4 ok=0 ch=0 guess | а можешь написать маленькую игру угадай число с интерфейсом?
+  0.4 ok=0 ch=0 guess | а можешь написать маленькую игру угадай число с интерфейсом?
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасап бер
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасап бер
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасап бер
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасап бер
+  0.0 ok=1 не та: coin | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 нет кода | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=0 не та: guess | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=1 не та: coin | Проверь мою реакцию: сделай такую игру на страничке
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасашы
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасашы
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасашы
+  1.0 ok=1 ch=1 coin | Өтінемін, елтаңба әлде сан ойынын жасашы
+итерация 28: средняя награда 0.60 (последние 5: 0.45), обучено на 0 вариантах, KL 0.0000 | 58.7 мин
+  0.0 ok=0 не та: quiz | write noughts and crosses for two players with a ui
+  0.0 нет кода | write noughts and crosses for two players with a ui
+  0.0 ok=1 не та: clicker | write noughts and crosses for two players with a ui
+  0.0 ok=0 не та: dice | write noughts and crosses for two players with a ui
+  0.7 ok=1 ch=0 guess | напиши мне маленькую угадай число с полем ввода с кнопками
+  0.4 ok=0 ch=0 guess | напиши мне маленькую угадай число с полем ввода с кнопками
+  0.4 ok=0 ch=0 guess | напиши мне маленькую угадай число с полем ввода с кнопками
+  0.7 ok=1 ch=0 guess | напиши мне маленькую угадай число с полем ввода с кнопками
+  1.0 ok=1 ch=1 stopwatch | Өтінемін, батырмалары бар секундомер жаз
+  1.0 ok=1 ch=1 stopwatch | Өтінемін, батырмалары бар секундомер жаз
+  1.0 ok=1 ch=1 stopwatch | Өтінемін, батырмалары бар секундомер жаз
+  1.0 ok=1 ch=1 stopwatch | Өтінемін, батырмалары бар секундомер жаз
+  0.4 ok=0 ch=1 stopwatch | Make me a stopwatch with start and stop buttons with a UI
+  1.0 ok=1 ch=1 stopwatch | Make me a stopwatch with start and stop buttons with a UI
+  1.0 ok=1 ch=1 stopwatch | Make me a stopwatch with start and stop buttons with a UI
+  0.0 ok=1 не та: coin | Make me a stopwatch with start and stop buttons with a UI
+итерация 29: средняя награда 0.54 (последние 5: 0.48), обучено на 8 вариантах, KL 0.0031 | 61.2 мин
+  1.0 ok=1 ch=1 dice | Брось мне кубик, сделай кнопку для этого
+  1.0 ok=1 ch=1 dice | Брось мне кубик, сделай кнопку для этого
+  0.0 ok=1 не та: clicker | Брось мне кубик, сделай кнопку для этого
+  1.0 ok=1 ch=1 dice | Брось мне кубик, сделай кнопку для этого
+  0.0 ok=0 не та: guess | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=0 не та: guess | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=0 не та: stopwatch | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 нет кода | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=1 не та: clicker | Слушай, сделай мне игру на реакцию с интерфейсом
+  0.0 ok=1 не та: clicker | Слушай, сделай мне игру на реакцию с интерфейсом
+  0.0 ok=1 не та: clicker | Слушай, сделай мне игру на реакцию с интерфейсом
+  0.0 ok=0 не та: clicker | Слушай, сделай мне игру на реакцию с интерфейсом
+  0.0 ok=1 не та: clicker | Аид, напиши мне простую игру на счёт в уме на HTML
+  0.7 ok=1 ch=0 quiz | Аид, напиши мне простую игру на счёт в уме на HTML
+  0.0 ok=1 не та: clicker | Аид, напиши мне простую игру на счёт в уме на HTML
+  0.0 ok=0 не та: coin | Аид, напиши мне простую игру на счёт в уме на HTML
+итерация 30: средняя награда 0.23 (последние 5: 0.48), обучено на 8 вариантах, KL 0.0054 | 63.3 мин
+  0.0 ok=1 не та: clicker | Сделай мне таймер со стартом и стопом на HTML
+  0.0 ok=0 не та: rps | Сделай мне таймер со стартом и стопом на HTML
+  0.0 ok=1 не та: clicker | Сделай мне таймер со стартом и стопом на HTML
+  1.0 ok=1 ch=1 stopwatch | Сделай мне таймер со стартом и стопом на HTML
+  0.0 нет кода | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: clicker | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: coin | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: clicker | Сыграть вдвоём в крестики и нолики, сделай страничку
+  1.0 ok=1 ch=1 dice | Roll a die for me, make a page with a button
+  1.0 ok=1 ch=1 dice | Roll a die for me, make a page with a button
+  0.0 нет кода | Roll a die for me, make a page with a button
+  0.0 ok=1 не та: stopwatch | Roll a die for me, make a page with a button
+  0.0 ok=0 не та: clicker | Брось мне кубик, сделай кнопку для этого
+  0.4 ok=0 ch=0 dice | Брось мне кубик, сделай кнопку для этого
+  1.0 ok=1 ch=1 dice | Брось мне кубик, сделай кнопку для этого
+  1.0 ok=1 ch=1 dice | Брось мне кубик, сделай кнопку для этого
+итерация 31: средняя награда 0.34 (последние 5: 0.49), обучено на 12 вариантах, KL 0.0108 | 65.6 мин
+  1.0 ok=1 ch=1 clicker | Өтінемін, кликер ойынын жасашы
+  1.0 ok=1 ch=1 clicker | Өтінемін, кликер ойынын жасашы
+  0.0 ok=1 не та: dice | Өтінемін, кликер ойынын жасашы
+  1.0 ok=1 ch=1 clicker | Өтінемін, кликер ойынын жасашы
+  1.0 ok=1 ch=1 clicker | write a click counter game
+  1.0 ok=1 ch=1 clicker | write a click counter game
+  1.0 ok=1 ch=1 clicker | write a click counter game
+  1.0 ok=1 ch=1 clicker | write a click counter game
+  0.7 ok=1 ch=0 guess | Слушай, напиши угадайку чисел с кнопкой с кнопками
+  0.7 ok=1 ch=0 guess | Слушай, напиши угадайку чисел с кнопкой с кнопками
+  0.7 ok=1 ch=0 guess | Слушай, напиши угадайку чисел с кнопкой с кнопками
+  0.7 ok=1 ch=0 guess | Слушай, напиши угадайку чисел с кнопкой с кнопками
+  0.0 ok=1 не та: clicker | Сделай маленькую игру, где надо ловить прыгающий квадрат на HTML
+  0.0 ok=1 не та: clicker | Сделай маленькую игру, где надо ловить прыгающий квадрат на HTML
+  0.0 ok=1 не та: clicker | Сделай маленькую игру, где надо ловить прыгающий квадрат на HTML
+  0.0 ok=1 не та: clicker | Сделай маленькую игру, где надо ловить прыгающий квадрат на HTML
+итерация 32: средняя награда 0.61 (последние 5: 0.46), обучено на 4 вариантах, KL 0.0042 | 67.3 мин
+  0.0 ok=1 не та: guess | Слушай, сделай маленькую игру на меткость: кликай по квадрату на JavaScript с кнопками
+  0.0 ok=1 не та: clicker | Слушай, сделай маленькую игру на меткость: кликай по квадрату на JavaScript с кнопками
+  0.0 ok=0 не та: rps | Слушай, сделай маленькую игру на меткость: кликай по квадрату на JavaScript с кнопками
+  0.0 ok=0 не та: rps | Слушай, сделай маленькую игру на меткость: кликай по квадрату на JavaScript с кнопками
+  0.0 ok=0 не та: guess | make a mental math game with subtraction problems
+  0.0 нет кода | make a mental math game with subtraction problems
+  0.0 ok=1 не та: guess | make a mental math game with subtraction problems
+  0.4 ok=0 ch=0 quiz | make a mental math game with subtraction problems
+  0.4 ok=0 ch=0 guess | Аид, запрограммируй угадай число с полем ввода для браузера
+  0.7 ok=1 ch=0 guess | Аид, запрограммируй угадай число с полем ввода для браузера
+  0.4 ok=0 ch=0 guess | Аид, запрограммируй угадай число с полем ввода для браузера
+  0.4 ok=0 ch=0 guess | Аид, запрограммируй угадай число с полем ввода для браузера
+  0.0 нет кода | Build an aim trainer with a jumping square
+  0.4 ok=0 ch=0 catch | Build an aim trainer with a jumping square
+  0.0 ok=0 не та: guess | Build an aim trainer with a jumping square
+  0.4 ok=0 ch=0 catch | Build an aim trainer with a jumping square
+итерация 33: средняя награда 0.19 (последние 5: 0.38), обучено на 12 вариантах, KL 0.0500 | 69.9 мин
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.0 ok=1 не та: coin | I need noughts and crosses in the browser
+  0.0 нет кода | I need noughts and crosses in the browser
+  0.0 ok=1 не та: guess | I need noughts and crosses in the browser
+  0.0 ok=0 не та: quiz | I need noughts and crosses in the browser
+  1.0 ok=1 ch=1 rps | слушай, сделай игру камень, ножницы, бумага с интерфейсом на javascript с кнопками
+  1.0 ok=1 ch=1 rps | слушай, сделай игру камень, ножницы, бумага с интерфейсом на javascript с кнопками
+  1.0 ok=1 ch=1 rps | слушай, сделай игру камень, ножницы, бумага с интерфейсом на javascript с кнопками
+  1.0 ok=1 ch=1 rps | слушай, сделай игру камень, ножницы, бумага с интерфейсом на javascript с кнопками
+  1.0 ok=1 ch=1 stopwatch | Секундомер жасашы
+  1.0 ok=1 ch=1 stopwatch | Секундомер жасашы
+  1.0 ok=1 ch=1 stopwatch | Секундомер жасашы
+  1.0 ok=1 ch=1 stopwatch | Секундомер жасашы
+итерация 34: средняя награда 0.68 (последние 5: 0.41), обучено на 0 вариантах, KL 0.0000 | 72.2 мин
+  0.0 ok=0 не та: guess | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 нет кода | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=1 не та: guess | Проверь мою реакцию: сделай такую игру на страничке
+  0.0 ok=0 не та: rps | Проверь мою реакцию: сделай такую игру на страничке
+  1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
+  0.0 ok=1 не та: clicker | Подкинь монету: сделай для этого кнопку на страничке
+  0.0 ok=1 не та: clicker | Подкинь монету: сделай для этого кнопку на страничке
+  0.0 ok=1 не та: clicker | Подкинь монету: сделай для этого кнопку на страничке
+  0.0 ok=0 не та: dice | Make me tic tac toe with a UI
+  0.0 ok=1 не та: guess | Make me tic tac toe with a UI
+  0.0 ok=1 не та: guess | Make me tic tac toe with a UI
+  0.0 ok=1 не та: coin | Make me tic tac toe with a UI
+  0.7 ok=1 ch=0 guess | Пожалуйста, создай угадайку чисел с кнопкой
+  0.7 ok=1 ch=0 guess | Пожалуйста, создай угадайку чисел с кнопкой
+  0.7 ok=1 ch=0 guess | Пожалуйста, создай угадайку чисел с кнопкой
+  0.7 ok=1 ch=0 guess | Пожалуйста, создай угадайку чисел с кнопкой
+итерация 35: средняя награда 0.24 (последние 5: 0.41), обучено на 4 вариантах, KL 0.0034 | 74.2 мин
+  0.0 ok=1 не та: guess | Can you make a reaction test in HTML?
+  0.0 ok=1 не та: clicker | Can you make a reaction test in HTML?
+  0.0 ok=0 не та: rps | Can you make a reaction test in HTML?
+  0.0 ok=0 не та: quiz | Can you make a reaction test in HTML?
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.0 ok=1 не та: quiz | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.0 ok=0 не та: quiz | Number guessing game please, with an input field
+  0.0 ok=1 не та: quiz | Айқыш-ноль ойынын жаз
+  0.0 ok=1 не та: dice | Айқыш-ноль ойынын жаз
+  0.0 ok=1 не та: clicker | Айқыш-ноль ойынын жаз
+  0.0 ok=1 не та: stopwatch | Айқыш-ноль ойынын жаз
+  0.0 ok=1 не та: dice | Аид, айқыш-ноль ойынын жазып бер
+  0.0 ok=1 не та: clicker | Аид, айқыш-ноль ойынын жазып бер
+  0.0 ok=1 не та: stopwatch | Аид, айқыш-ноль ойынын жазып бер
+  0.0 ok=1 не та: clicker | Аид, айқыш-ноль ойынын жазып бер
+итерация 36: средняя награда 0.09 (последние 5: 0.36), обучено на 4 вариантах, KL 0.0067 | 76.7 мин
+  1.0 ok=1 ch=1 dice | А можешь написать кубик с кнопкой?
+  1.0 ok=1 ch=1 dice | А можешь написать кубик с кнопкой?
+  1.0 ok=1 ch=1 dice | А можешь написать кубик с кнопкой?
+  1.0 ok=1 ch=1 dice | А можешь написать кубик с кнопкой?
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  1.0 ok=1 ch=1 clicker | Хочу игру, где я жму на кнопку и растёт счёт
+  0.0 нет кода | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=1 не та: coin | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.0 ok=0 не та: guess | Сыграть вдвоём в крестики и нолики, сделай страничку
+  0.4 ok=0 ch=0 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=0 не та: guess | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=0 не та: guess | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=0 не та: guess | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+итерация 37: средняя награда 0.53 (последние 5: 0.34), обучено на 4 вариантах, KL 0.0026 | 78.7 мин
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  1.0 ok=1 ch=1 coin | Flip a coin for me, make a little page
+  0.0 ok=1 не та: stopwatch | Flip a coin for me, make a little page
+  0.0 ok=1 не та: stopwatch | Flip a coin for me, make a little page
+  0.0 ok=1 не та: rps | Өтінемін, реакция жылдамдығын тексеретін ойынды жаз
+  0.0 ok=0 не та: dice | Өтінемін, реакция жылдамдығын тексеретін ойынды жаз
+  0.0 ok=1 не та: guess | Өтінемін, реакция жылдамдығын тексеретін ойынды жаз
+  0.0 ok=1 не та: guess | Өтінемін, реакция жылдамдығын тексеретін ойынды жаз
+  1.0 ok=1 ch=1 dice | Build a dice roller with a button with a UI
+  1.0 ok=1 ch=1 dice | Build a dice roller with a button with a UI
+  1.0 ok=1 ch=1 dice | Build a dice roller with a button with a UI
+  1.0 ok=1 ch=1 dice | Build a dice roller with a button with a UI
+  0.4 ok=0 ch=0 stopwatch | А можешь написать секундомер со стартом и стопом на HTML?
+  0.4 ok=0 ch=0 stopwatch | А можешь написать секундомер со стартом и стопом на HTML?
+  0.4 ok=0 ch=0 stopwatch | А можешь написать секундомер со стартом и стопом на HTML?
+  0.4 ok=0 ch=0 stopwatch | А можешь написать секундомер со стартом и стопом на HTML?
+итерация 38: средняя награда 0.47 (последние 5: 0.40), обучено на 4 вариантах, KL 0.0029 | 80.8 мин
+  0.4 ok=0 ch=0 reaction | А можешь написать игру, где надо нажать, когда станет зелёным с интерфейсом?
+  0.0 ok=0 не та: rps | А можешь написать игру, где надо нажать, когда станет зелёным с интерфейсом?
+  0.0 ok=1 не та: clicker | А можешь написать игру, где надо нажать, когда станет зелёным с интерфейсом?
+  0.0 ok=0 не та: rps | А можешь написать игру, где надо нажать, когда станет зелёным с интерфейсом?
+  0.0 ok=0 не та: dice | Напиши мне викторину с примерами на вычитание на HTML
+  0.0 ok=0 не та: coin | Напиши мне викторину с примерами на вычитание на HTML
+  0.4 ok=0 ch=0 quiz | Напиши мне викторину с примерами на вычитание на HTML
+  0.0 ok=1 не та: coin | Напиши мне викторину с примерами на вычитание на HTML
+  0.0 ok=0 не та: guess | Создай маленькую игру, где надо ловить прыгающий квадрат для браузера
+  0.0 ok=0 не та: rps | Создай маленькую игру, где надо ловить прыгающий квадрат для браузера
+  0.0 ok=1 не та: guess | Создай маленькую игру, где надо ловить прыгающий квадрат для браузера
+  0.0 ok=1 не та: clicker | Создай маленькую игру, где надо ловить прыгающий квадрат для браузера
+  0.0 ok=0 не та: guess | I need noughts and crosses in the browser
+  0.0 ok=0 не та: coin | I need noughts and crosses in the browser
+  0.0 ok=0 не та: quiz | I need noughts and crosses in the browser
+  0.0 ok=1 не та: guess | I need noughts and crosses in the browser
+итерация 39: средняя награда 0.05 (последние 5: 0.28), обучено на 8 вариантах, KL 0.0141 | 83.6 мин
+  1.0 ok=1 ch=1 rps | Аид, батырмалары бар тас қайшы қағаз ойынын жазып бер
+  1.0 ok=1 ch=1 rps | Аид, батырмалары бар тас қайшы қағаз ойынын жазып бер
+  0.4 ok=0 ch=0 rps | Аид, батырмалары бар тас қайшы қағаз ойынын жазып бер
+  1.0 ok=1 ch=1 rps | Аид, батырмалары бар тас қайшы қағаз ойынын жазып бер
+  0.0 ok=1 не та: dice | Өтінемін, батырманы басу ойынын жаз
+  0.0 ok=1 не та: guess | Өтінемін, батырманы басу ойынын жаз
+  0.0 ok=1 не та: dice | Өтінемін, батырманы басу ойынын жаз
+  0.0 ok=0 не та: guess | Өтінемін, батырманы басу ойынын жаз
+  1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
+  1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
+  1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
+  1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
