@@ -1,0 +1,31 @@
+✓ виноград → Grapes.
+✓ тёплый → Warm.
+✗ будь здоров → Blot.
+✓ мяч → Ball.
+✓ игра → Game.
+✓ мыло → Soap.
+✓ воздух → Air.
+✓ рис → Rice.
+✓ секунда → Second.
+✓ мысль → Thought.
+✓ здание → Building.
+✓ ответ → Answer.
+✓ плавать → To swim.
+✓ инженер → Engineer.
+✓ начало → Beginning.
+✓ кожа → Skin.
+✓ шапка → Hat.
+✓ доска → Board.
+✓ телефон → Phone.
+✓ говори медленнее → Speak more slowly.
+✓ поэт → Poet.
+✓ аэропорт → Airport.
+✗ важный → Small.
+✓ идея → Idea.
+✓ музыка → Music.
+✓ дверь → Door.
+✓ строить → To build.
+✓ библиотека → Library.
+✓ волна → Wave.
+✓ отдыхать → To rest.
+ru->en 28 /30

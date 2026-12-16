@@ -1,0 +1,23 @@
+✓ Бүгін күнің жақсы өтті ме? → Қандай жақсы! Жарайсың. Не болды?
+✗ Сенбі күні не істесем екен? → Мені нөлден жазып, диалогтар арқылы оқытты.
+✓ Қандай ән тыңдаған дұрыс? → Мен үшін әр әннің сөзі маңызды. Сенің сүйікті әнің қандай?
+✗ Кешке қандай кино көрсем болады? → Далаға шығып серуенде, жақын адаммен сөйлес және кішкентай жағымды бір нәрсе жаса.
+✗ Маған бір кітап айтшы → Нейрондық желіден сұрапты: сен ақылдысың ба? Ол: бірнеше миллион қадам ойланайын деді.
+✓ Саған қандай тағам ұнайды? → Маған рецепт оқыған ұнайды. Сенің сүйікті тағамың қандай?
+✗ Бүгін көңілім түсіп тұр → Қуана-қуана. Саған не қызық?
+✗ Ертең менің туған күнім → Әлі білмеймін. Айтшы!
+✓ Әбден шаршадым ғой → Демал: шай ішіп, телефонды қойып, ертерек жат. Сені не шаршатты?
+✗ Маған қызық бірдеңе айтып берші → Жақсы әңгіме - екеуі де тыңдайтын әңгіме.
+✓ Мен Қарағандыданмын → Керемет қала! Онда саған не ұнайды?
+✗ Жазда қайда демалуға барайын? → Бұрын бармаған жерді таңдап, бағытыңды алдын ала жоспарла.
+✓ How was your day today? → I answered lots of questions, which is my favourite thing. What about you?
+✓ Got any plans ideas for Saturday? → Get some proper rest: sleep in, take a walk and do something you haven't had time for.
+✓ Which songs do you like? → I can't hear music, but I like reading song lyrics. What do you listen to?
+✓ I feel really down today → I'm sorry. Do you want to tell me what happened?
+✗ Any book you'd recommend? → Sure! About what?
+✗ I'm really worn out → What's on your mind today?
+✗ Tell me a cool fact → The best conversation is one where both people listen.
+✗ Where should I go on holiday? → You could quickly make an omelette, pasta with cheese or soup. What's in your fridge?
+✓ I can't think of anything to do → Read a book or go for a walk.
+✓ Good news, I passed my driving test! → Hooray! Congratulations! Tell me more.
+ВСЕГО: 11 / 22
