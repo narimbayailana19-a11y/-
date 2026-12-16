@@ -27,3 +27,5 @@ kk: 17/20
   [en] ...in my free time i like drawing | Okay, I'll remember that. | What is my favorite food?
       ждём: Your favorite food is baursaks.
       Аид:  Your favorite food is baursaks. ✓
+en: 16/20
+ВСЕГО: 50 / 60
