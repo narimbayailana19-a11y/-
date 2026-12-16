@@ -2779,3 +2779,80 @@
   1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
   1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
   1.0 ok=1 ch=1 coin | Подкинь монету: сделай для этого кнопку на страничке
+  1.0 ok=1 ch=1 dice | Өтінемін, батырмасы бар ойын сүйегін жазып бер
+  1.0 ok=1 ch=1 dice | Өтінемін, батырмасы бар ойын сүйегін жазып бер
+  1.0 ok=1 ch=1 dice | Өтінемін, батырмасы бар ойын сүйегін жазып бер
+  1.0 ok=1 ch=1 dice | Өтінемін, батырмасы бар ойын сүйегін жазып бер
+итерация 40: средняя награда 0.71 (последние 5: 0.37), обучено на 4 вариантах, KL 0.0048 | 85.6 мин
+  0.7 ok=1 ch=0 quiz | Қосу есептері бар ойынды жасап бер
+  0.7 ok=1 ch=0 quiz | Қосу есептері бар ойынды жасап бер
+  0.0 ok=1 не та: guess | Қосу есептері бар ойынды жасап бер
+  0.0 ok=1 не та: guess | Қосу есептері бар ойынды жасап бер
+  1.0 ok=1 ch=1 clicker | Аид, запрограммируй маленькую игру, где надо нажимать на кнопку и считаются нажатия на HTML
+  0.0 ok=0 не та: rps | Аид, запрограммируй маленькую игру, где надо нажимать на кнопку и считаются нажатия на HTML
+  0.0 ok=1 не та: guess | Аид, запрограммируй маленькую игру, где надо нажимать на кнопку и считаются нажатия на HTML
+  0.0 ok=0 не та: rps | Аид, запрограммируй маленькую игру, где надо нажимать на кнопку и считаются нажатия на HTML
+  0.0 ok=0 не та: guess | Can you make a catch the square game?
+  0.4 ok=0 ch=0 catch | Can you make a catch the square game?
+  0.0 ok=0 не та: quiz | Can you make a catch the square game?
+  0.0 ok=0 не та: guess | Can you make a catch the square game?
+  0.0 ok=0 не та: guess | А можешь написать игру камень, ножницы, бумага с интерфейсом с кнопками?
+  1.0 ok=1 ch=1 rps | А можешь написать игру камень, ножницы, бумага с интерфейсом с кнопками?
+  1.0 ok=1 ch=1 rps | А можешь написать игру камень, ножницы, бумага с интерфейсом с кнопками?
+  0.0 ok=1 не та: coin | А можешь написать игру камень, ножницы, бумага с интерфейсом с кнопками?
+итерация 41: средняя награда 0.30 (последние 5: 0.41), обучено на 16 вариантах, KL 0.0158 | 88.8 мин
+  0.0 ok=1 не та: rps | А можешь написать простую бросатель кубика с кнопкой на JavaScript с кнопками?
+  0.0 ok=1 не та: guess | А можешь написать простую бросатель кубика с кнопкой на JavaScript с кнопками?
+  0.4 ok=0 ch=0 dice | А можешь написать простую бросатель кубика с кнопкой на JavaScript с кнопками?
+  0.0 ok=1 не та: guess | А можешь написать простую бросатель кубика с кнопкой на JavaScript с кнопками?
+  1.0 ok=1 ch=1 dice | Roll a die for me, make a page with a button
+  0.0 ok=0 не та: coin | Roll a die for me, make a page with a button
+  1.0 ok=1 ch=1 dice | Roll a die for me, make a page with a button
+  1.0 ok=1 ch=1 dice | Roll a die for me, make a page with a button
+  1.0 ok=1 ch=1 dice | Батырмасы бар ойын сүйегін жаз
+  1.0 ok=1 ch=1 dice | Батырмасы бар ойын сүйегін жаз
+  1.0 ok=1 ch=1 dice | Батырмасы бар ойын сүйегін жаз
+  1.0 ok=1 ch=1 dice | Батырмасы бар ойын сүйегін жаз
+  0.0 ok=0 не та: guess | Build a game where I click when it turns green for the browser
+  0.0 ok=0 не та: guess | Build a game where I click when it turns green for the browser
+  0.0 ok=0 не та: guess | Build a game where I click when it turns green for the browser
+  0.0 ok=0 не та: guess | Build a game where I click when it turns green for the browser
+итерация 42: средняя награда 0.46 (последние 5: 0.40), обучено на 8 вариантах, KL 0.0043 | 90.8 мин
+  0.0 нет кода | А можешь сделать игру крестики нолики для браузера?
+  0.0 нет кода | А можешь сделать игру крестики нолики для браузера?
+  0.0 ok=1 не та: dice | А можешь сделать игру крестики нолики для браузера?
+  0.0 нет кода | А можешь сделать игру крестики нолики для браузера?
+  0.0 ok=1 не та: guess | Make a page that asks me arithmetic questions
+  0.0 нет кода | Make a page that asks me arithmetic questions
+  0.0 нет кода | Make a page that asks me arithmetic questions
+  0.0 ok=0 не та: stopwatch | Make a page that asks me arithmetic questions
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  0.7 ok=1 ch=0 guess | Number guessing game please, with an input field
+  1.0 ok=1 ch=1 stopwatch | Сделай мне секундомер на HTML
+  0.0 ok=1 не та: guess | Сделай мне секундомер на HTML
+  0.0 ok=0 не та: clicker | Сделай мне секундомер на HTML
+  1.0 ok=1 ch=1 stopwatch | Сделай мне секундомер на HTML
+итерация 43: средняя награда 0.30 (последние 5: 0.36), обучено на 4 вариантах, KL 0.0043 | 92.9 мин
+  1.0 ok=1 ch=1 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.4 ok=0 ch=0 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 нет кода | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=0 не та: clicker | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  1.0 ok=1 ch=1 coin | Пожалуйста, сделай мне простую игру орёл или решка для браузера
+  1.0 ok=1 ch=1 coin | Пожалуйста, сделай мне простую игру орёл или решка для браузера
+  1.0 ok=1 ch=1 coin | Пожалуйста, сделай мне простую игру орёл или решка для браузера
+  1.0 ok=1 ch=1 coin | Пожалуйста, сделай мне простую игру орёл или решка для браузера
+  1.0 ok=1 ch=1 clicker | Can you make a clicker game for the browser?
+  1.0 ok=1 ch=1 clicker | Can you make a clicker game for the browser?
+  1.0 ok=1 ch=1 clicker | Can you make a clicker game for the browser?
+  1.0 ok=1 ch=1 clicker | Can you make a clicker game for the browser?
+  0.0 ok=0 не та: quiz | Write a clicker game
+  0.0 ok=0 не та: dice | Write a clicker game
+  1.0 ok=1 ch=1 clicker | Write a clicker game
+  0.0 ok=0 не та: quiz | Write a clicker game
+итерация 44: средняя награда 0.65 (последние 5: 0.48), обучено на 8 вариантах, KL 0.0167 | 95.3 мин
+  1.0 ok=1 ch=1 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.0 ok=1 не та: reaction | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  1.0 ok=1 ch=1 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку
+  0.4 ok=0 ch=0 rps | Хочу поиграть с компьютером в цу-е-фа, сделай страничку

@@ -208,14 +208,15 @@ def is_code(t):
 
 
 GAME_Q = re.compile(r"(?i)(игр|game|ойын|кликер|clicker|крестики|tic.?tac|noughts|секундомер|stopwatch|кубик|dice|сүйек|монетк|coin|тиын|"
-                    r"реакци|reaction|викторин|quiz|\bhtml\b|интерфейс|браузер|browser|кнопк|button)")
+                    r"реакци|reaction|викторин|quiz|\bhtml\b|интерфейс|браузер|browser|кнопк|button|"
+                    r"камень|ножниц|цу-?е-?фа|rock.?paper|scissors|roshambo|қайшы|айқыш|секундамер|засекалк|тапалк|тыкалк|клик|отгада|батырма)")
 GAME_PRE = {"ru": "Вот игра «", "kk": "Міне, «", "en": "Here is"}
 GAME_MAX = int(__import__("os").environ.get("GAME_MAX", 850))   # игра на HTML: до ~800 токенов (game_data.py)
 
 
 def is_game(t):
     """Просьба сделать игру/страничку с интерфейсом: длинный HTML-ответ."""
-    return bool(GAME_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|придума|созда|запрограммир|нужен|нужна|хочу|write|make|create|build|code|жаз|жаса", t)) \
+    return bool(GAME_Q.search(t)) and bool(re.search(r"(?i)напиш|сдела|написа|придума|созда|запрограммир|нужен|нужна|нужны|хочу|собер|сверста|закод|наброс|наки|сварган|покаж|изобраз|сгенерир|сооруд|мне бы|можешь|мог бы|давай|жду код|write|make|create|build|code|give me|i need|i want|can you|could you|whip|жаз|жаса|керек|қажет|құрастыр|бағдарлама|\bhtml\b|javascript|\bjs\b|браузер|веб|сайт|страничк|browser|web|файл|интерфейс|батырма", t)) \
         and not re.search(r"(?i)поигра|сыгра|\bplay\b|ойнайық|ойнайық|ойнаймыз", t)
 
 
