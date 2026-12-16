@@ -2902,3 +2902,4 @@
   0.7 ok=1 ch=0 guess | Create a number guessing game with an input box with a UI
   0.7 ok=1 ch=0 guess | Create a number guessing game with an input box with a UI
   0.7 ok=1 ch=0 guess | Create a number guessing game with an input box with a UI
+итерация 47: средняя награда 0.58 (последние 5: 0.50), обучено на 12 вариантах, KL 0.0107 | 103.3 мин
