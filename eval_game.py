@@ -24,11 +24,14 @@ def run(html):
         return False, [r.stderr[-120:]]
 
 
-torch.manual_seed(int(os.environ.get("SEED", 0))); ok = 0
+KIND = ["clicker", "ttt", "guess", "coin", "stopwatch", "rps", "clicker", "rps", "dice", "reaction", "ttt", "quiz"]
+from rl_game import kind_of   # какая игра получилась (по сходству с образцами game_data.py)
+torch.manual_seed(int(os.environ.get("SEED", 0))); ok = 0; right = 0
 for q in TESTS[int(os.environ.get("START", 0)):]:
     r = chat.reply([q])
     m = re.search(re.escape(FENCE) + r"\w*\n(.*?)(?:\n" + re.escape(FENCE) + "|$)", r, re.S)
     good, errs = run(m.group(1)) if m and "<" in m.group(1) else (False, ["нет кода"])
-    ok += good
-    print("✓" if good else "✗", q, "→", len(r), "симв.", errs[:2])
-print(f"ВСЕГО: {ok} / {len(TESTS)}")
+    k = kind_of(m.group(1)) if m else None
+    ok += good; right += good and k == KIND[TESTS.index(q)]
+    print("✓" if good else "✗", q, "→", len(r), "симв.", k, errs[:2])
+print(f"ВСЕГО: {ok} / {len(TESTS)} (из них та игра, что просили: {right})")
