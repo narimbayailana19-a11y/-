@@ -2103,3 +2103,4 @@
   0.4 ok=0 ch=0 stopwatch | I need a stopwatch page with start and stop
   1.0 ok=1 ch=1 stopwatch | I need a stopwatch page with start and stop
 итерация 56: средняя награда 0.42 (последние 5: 0.39), обучено на 4 вариантах, KL 0.0124 | 104.1 мин
+=== запуск 3: продолжение от 19rl2, те же настройки
