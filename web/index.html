@@ -850,10 +850,13 @@ async function answer() {
   // если ни один вариант не на нужном языке, придумываем ещё (до двух раз больше)
   // код: годится только вариант с непустой программой без синтаксических ошибок; если таких нет — ещё попытки (до 4)
   const codeOk = t => { const m = t.split(FENCE); if (m.length < 3 || !m[1].trim()) return 0;
-    if (/^\s*(html\s*)?</i.test(m[1])) return /<\/(script|html|body)>/i.test(m[1]) ? 1 : 0;   // HTML-игра: целиком
+    if (/^\s*(html\s*)?</i.test(m[1])) {   // HTML-игра: целиком, есть кнопка, скрипт без синтаксических ошибок
+      if (!/<\/(script|html|body)>/i.test(m[1]) || !/<button|onclick|addEventListener/i.test(m[1])) return 0;
+      const js = [...m[1].matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(x => x[1]).join("\n;\n");
+      try { new Function(js); return 1; } catch { return 0; } }
     try { new AsyncFn("print", "input", m[1]); return 1; } catch { return 0; } };
   const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)));
-  for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < 4 && !anyCode()); k++) {
+  for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()); k++) {
     note.textContent = s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
     await tick();

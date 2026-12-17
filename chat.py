@@ -225,19 +225,27 @@ def is_math(t):
     return bool(MATH.search(t))
 
 
+GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
+
+
 def code_ok(t):
     """В ответе непустая программа без синтаксических ошибок (проверка как в браузере: тело async-функции, node --check)."""
     m = t.split(FENCE)
     if len(m) < 3 or not m[1].strip():
         return False
-    if m[1].lstrip().split("\n", 1)[-1].lstrip().startswith("<") or m[1].lstrip().startswith("<"):   # HTML-игра: целиком, с закрытыми тегами
-        return "</script>" in m[1] or "</html>" in m[1] or "</body>" in m[1]
+    html = m[1].lstrip().split("\n", 1)[-1].lstrip().startswith("<") or m[1].lstrip().startswith("<")
+    if html:   # HTML-игра: целиком, с закрытыми тегами, есть кнопка, и скрипт без синтаксических ошибок
+        if not ("</script>" in m[1] or "</html>" in m[1] or "</body>" in m[1]):
+            return False
+        if not re.search(r"<button|onclick|addEventListener", m[1], re.I):
+            return False
+        body = "\n;\n".join(re.findall(r"<script[^>]*>(.*?)</script>", m[1], re.S | re.I))
     import shutil, subprocess, tempfile
     node = shutil.which("node")
     if not node:
         return True
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as f:
-        f.write("async function main(print, input) {\n" + m[1] + "\n}\n")
+        f.write(("function page() {\n" + body + "\n}\n") if html else ("async function main(print, input) {\n" + m[1] + "\n}\n"))
     r = subprocess.run([node, "--check", f.name], capture_output=True)
     __import__("os").unlink(f.name)
     return r.returncode == 0
@@ -281,7 +289,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     cands = {}
     tries = 0
     while tries < n_cand or (want and not code and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)) \
-            or (code and tries < 4 and not any(code_ok(tok.decode(c)) for c in cands)):
+            or (code and tries < (GAME_TRIES if game else 4) and not any(code_ok(tok.decode(c)) for c in cands)):
         tries += 1
         out = model.generate(ids, max_new=max_new, temperature=temperature, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
