@@ -228,12 +228,14 @@ def is_math(t):
 GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
 
 
-def code_ok(t):
+def code_ok(t, game=False):
     """В ответе непустая программа без синтаксических ошибок (проверка как в браузере: тело async-функции, node --check)."""
     m = t.split(FENCE)
     if len(m) < 3 or not m[1].strip():
         return False
     html = m[1].lstrip().split("\n", 1)[-1].lstrip().startswith("<") or m[1].lstrip().startswith("<")
+    if game and not html:   # просили игру с кнопками, а вышла консольная программа
+        return False
     if html:   # HTML-игра: целиком, с закрытыми тегами, есть кнопка, и скрипт без синтаксических ошибок
         if not ("</script>" in m[1] or "</html>" in m[1] or "</body>" in m[1]):
             return False
@@ -289,7 +291,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     cands = {}
     tries = 0
     while tries < n_cand or (want and not code and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)) \
-            or (code and tries < (GAME_TRIES if game else 4) and not any(code_ok(tok.decode(c)) for c in cands)):
+            or (code and tries < (GAME_TRIES if game else 4) and not any(code_ok(tok.decode(c), game) for c in cands)):
         tries += 1
         out = model.generate(ids, max_new=max_new, temperature=temperature, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
@@ -314,7 +316,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
                                    x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, sents(x[1]), x[0]), reverse=True)
     if code:   # рабочий код — первым
-        scored.sort(key=lambda x: code_ok(x[1]), reverse=True)
+        scored.sort(key=lambda x: code_ok(x[1], game), reverse=True)
     if math:   # голосование: несколько попыток решить пример, берём ответ, который получался чаще всего
         votes = {}
         for c, n in cands.items():
