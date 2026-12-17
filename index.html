@@ -854,6 +854,7 @@ async function answer() {
       if (!/<\/(script|html|body)>/i.test(m[1]) || !/<button|onclick|addEventListener/i.test(m[1])) return 0;
       const js = [...m[1].matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(x => x[1]).join("\n;\n");
       try { new Function(js); return 1; } catch { return 0; } }
+    if (game) return 0;   // просили игру с кнопками, а вышла консольная программа
     try { new AsyncFn("print", "input", m[1]); return 1; } catch { return 0; } };
   const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)));
   for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()); k++) {
