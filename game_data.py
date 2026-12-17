@@ -527,7 +527,8 @@ def build(rnd, kind, lang):
 
 
 def game_pair(rnd, lang, kind=None):
-    kind = kind or rnd.choice(KINDS)
+    focus = [k for k in os.environ.get("GAME_FOCUS", "").split(",") if k in KINDS]   # трудные игры почаще
+    kind = kind or (rnd.choice(focus) if focus and rnd.random() < 0.6 else rnd.choice(KINDS))
     canon = os.environ.get("GAME_CANON") == "1"   # одна и та же программа на каждую игру и язык: легче выучить точно
     code, op = build(random.Random(KINDS.index(kind)) if canon else rnd, kind, lang)
     q = ask(rnd, kind, lang, op)

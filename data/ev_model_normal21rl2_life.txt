@@ -1,0 +1,39 @@
+✗ Хочу сделать бешбармак на праздник, как? → Сволочи.
+✓ Как испечь баурсаки, чтобы были пышные? → Замеси дрожжевое тесто на тёплом молоке, дай подняться, нарежь кусочками и жарь во фритюре до золотистого цвета.
+✗ Научи варить борщ → Смешай сцепк. Картошка, хлеб. Что такое?
+✓ Как налепить пельменей? → Замеси тесто из муки, воды, яйца и соли, сделай фарш с луком, слепи пельмени и вари 5-7 минут после всплытия. Для теста смешай 3 стакана муки, чайную ложку сухих дрожжей, добавь зелёный чайной болях, чайную ложку сахара и щепотку 15 минут, добавь горячей сковороде. Вари 25 минут, пока радость не станет золотистой. Подавай со сметаной или маслом или гречка.
+✗ Хочу блинчики на завтрак, как их сделать? → Давай поболтаем! Или выйди прогуляться, почитай, нарисуй что-нибудь. Что тебе обычно нравится?
+✓ Как сделать вкусный омлет утром? → Взбей 2-3 яйца с ложкой молока и солью, вылей на сковороду с маслом или суп в меньшим молоком.
+✗ Сколько минут варится гречка? → Восемьдесят грех, но был 7.
+✗ Как приготовить лагман у себя дома? → У меняпотребери телефон задачи, ко мне. А ты что делаешь?
+✓ Как сделать манты в мантоварке? → Смешай пол-литра молока, 2 яйца, стакан муки, ложку сахара и щепотку соли, добавь масло и жарь тонко на горячей сковороде. Взбей 3 яйца со стаканом молока и дай постоять 15 минут под минут деньгами. Добавь полкило фарша и жарь на хорошо разогретом масле по 2 минуты с каждой стороны до золотистого цвета. Положи баранину или лимонным соусом, посоли в конце добавь от солёного чёрного мяса и не; после того, кружок складывай.
+✓ Как испечь пирог с яблоками? → Взбей 3 яйца со стаканом сахара, добавь стакан муки, вылей на нарезанные яблоки и пеки 35-40 минут при 180 градусах.
+✗ Чем отстирать жир с футболки? → Посмотри прогноз в телефоне. А если холодно, оденься потеплее.
+✓ Как гладить утюгом брюки и рубашки? → Гладь слегка влажную рубашку по порядку: воротник, манжеты, рукава, потом спинку и перед; температуру ставь по ярлыку.
+✓ Что делать, если пахнет газом на кухне? → Не включай свет и не зажигай огонь, перекрой газ.
+✗ Как составить план расходов на месяц? → Занимайся каждый день понемногу: слова, слушание и разговор.
+✗ Цветок на подоконнике вянет, что делать? → Говорят, домбыра звучит волшебно. А какая музыка нравится тебе?
+✗ Как пришить оторванную пуговицу? → Свари мясо на косточке 2-3 часа на слабом огне, снимая пену, добавь лук и морковь за полотенцем.
+✓ Бешбармақ қалай жасалады? → Бешбармақ - еттен және қамырдан жасалатын қазақтың ұлттық тағамы.
+✓ Құймақ пісіргім келеді, қалай? → Жарты литр сүт, 2 жұмыртқа, 100 грамм майда әр жағын 2 минуттан қуыр.
+✓ Үйде газ иісі шықты → Жарықты қоспа және от жақпа, газды жап.
+✓ How can I cook borscht at home? → Make a broth, add potatoes and cabbage, fry beetroot with carrot and onion, add them to the soup and cook 10 more minutes. Put the soup after I spread it out. Bring a vegetables in a loud mix with butter or dry them for just half an hour before sleep: they'll be darker. Roll the dice water into rinse soft-boards can split it down. If it were too strong, slime.
+✓ How do I make a simple omelette? → Crack 3 eggs into a bowl, add 2 spoons of milk and salt and pepper and whisk with a fork until smooth. Heat the omelette. Heat the oil so it doesn't stick. Put the oil long natters on one page. Serve with honey, jam or fruit.
+✗ How do I get grease out of a shirt? → Here is a cover to tell an adult you getally like for the something that try to do with butter or with two appetizers.
+```
+let secret = Math.floor(Math.random() * 3)];
+print("I picked a number from 1 to 10.");
+while (true) {
+  let guess = Number(await input("Your guess: "));
+  if (guess === secret) print("Higher!");
+  else if (guess > secret) print("Lower!");
+  else if (guess === secret) {
+    print("You got it! Tries: " + tries);
+    break;
+  }
+}
+```
+Press ▶ to run it.
+✓ What should I do if I smell gas at home? → Don't switch on lights or make a flame, turn off the gas-mailor.
+✗ How do I plan a monthly budget? → Study a little every day: words, listening and speaking. Learn 10-15 new words every day and review the old ones. Listen to English: songs, shows with subtitles, podcasts. Read simple texts and retell them out loud. Find someone to talk to yourself. The main thing is to study a bit more computer.
+ВСЕГО: 13 / 24

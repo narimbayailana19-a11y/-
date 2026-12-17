@@ -1,0 +1,13 @@
+✓ Сделай мне кликер на HTML → 379 симв. clicker []
+✓ Хочу простую игру крестики-нолики в браузере → 374 симв. clicker []
+✗ Напиши игру угадай число с кнопками → 504 симв. guess ['нет кнопок']
+✓ Сделай подбрасывание монетки с кнопкой → 411 симв. coin []
+✓ Нужен секундомер на страничке → 624 симв. stopwatch []
+✓ Сделай игру камень ножницы бумага → 397 симв. coin []
+✓ Кликер ойынын жасап берші → 376 симв. clicker []
+✗ Тас, қайшы, қағаз ойынын жаз → 628 симв. stopwatch ['ReferenceError: a is not defined']
+✓ Make me a simple dice roller game → 490 симв. dice []
+✓ Write a reaction time game in HTML → 378 симв. coin []
+✓ Can you make a tic-tac-toe game? → 378 симв. clicker []
+✓ Build a small quiz game for the browser → 461 симв. dice []
+ВСЕГО: 10 / 12 (из них та игра, что просили: 5)
