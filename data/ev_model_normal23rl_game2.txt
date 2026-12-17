@@ -9,3 +9,5 @@
 ✓ Make me a simple dice roller game → 461 симв. dice []
 ✓ Write a reaction time game in HTML → 367 симв. coin []
 ✗ Can you make a tic-tac-toe game? → 747 симв. quiz ["SyntaxError: Failed to execute 'write' on 'Document': Unexpected string"]
+✓ Build a small quiz game for the browser → 340 симв. coin []
+ВСЕГО: 8 / 12 (из них та игра, что просили: 4)
