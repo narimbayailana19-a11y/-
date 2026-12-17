@@ -11,3 +11,4 @@
 ✓ Мен Қарағандыданмын → Керемет қала! Онда саған не ұнайды?
 ✗ Жазда қайда демалуға барайын? → Бұрын бармаған жерді таңдап, бағытыңды алдын ала жоспарла.
 ✓ How was your day today? → I answered lots of questions, which is my favourite thing. What about you?
+✓ Got any plans ideas for Saturday? → Get some proper rest: sleep in, take a walk and do something you haven't had time for.
