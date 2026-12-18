@@ -856,7 +856,22 @@ async function answer() {
       try { new Function(js); return 1; } catch { return 0; } }
     if (game) return 0;   // просили игру с кнопками, а вышла консольная программа
     try { new AsyncFn("print", "input", m[1]); return 1; } catch { return 0; } };
-  const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)));
+  // какую игру просили и какая вышла (как game_kind.py): из рабочих вариантов берём ту игру, что просили
+  const ASK_KIND = [["ttt", /крестик|нолик|tic.?tac|noughts|айқыш/iu], ["rps", /камен|ножниц|цу-?е-?фа|rock|scissors|roshambo|қайшы|тас,/iu],
+    ["catch", /поймай|лови|catch|ұста|квадрат|шаршы|square|меткост|ловкост|дәлдік/iu],
+    ["guess", /угада|отгада|guess|сан(ды)? та[пб]|ойлаған сан|guess (the|a) number/iu],
+    ["reaction", /реакци|reaction|reflex|рефлекс|зелён|зелен|green|жасыл/iu],
+    ["stopwatch", /секундомер|секундамер|засекалк|stop ?watch|timer|таймер|уақыт өлшег/iu], ["dice", /кубик|(?<!\p{L})кости|dice|\bdie\b|сүйе/iu],
+    ["coin", /монет|орёл|орел|решк|coin|heads|tails|тиын|елтаңба/iu], ["quiz", /викторин|quiz|пример|есеп|математ|math/iu],
+    ["clicker", /кликер|clicker|клик|click|тапалк|тыкалк|нажат|басу|счётчик|счетчик|counter/iu]];
+  const CODE_KIND = [["ttt", /\[0,\s*1,\s*2\]|<\s*9\b/], ["rps", /%\s*3\b/], ["guess", /secret/], ["reaction", /Date\.now\(\)/],
+    ["catch", /style\.left/], ["stopwatch", /setInterval/], ["quiz", /function next\b|next\(\)/],
+    ["dice", /rolled|выпало|түсті|\*\s*(6|12|20)\)/], ["coin", /<\s*0\.5/], ["clicker", /\+\+/]];
+  const kindAsked = game ? (ASK_KIND.find(([, r]) => r.test(last)) || [null])[0] : null;
+  const kindOf = t => { const js = [...t.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(x => x[1]).join(" ") || t;
+    return (CODE_KIND.find(([, r]) => r.test(js)) || [null])[0]; };
+  const fits = t => !kindAsked || kindOf(t) === kindAsked ? 1 : 0;
+  const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)) && fits(textOf(g)));
   for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()); k++) {
     note.textContent = s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
@@ -879,7 +894,7 @@ async function answer() {
   const done = c => /[.!?"]$/.test(c.text) && c.cond >= bestCond - 0.6 ? 1 : 0;
   const okLang = c => !want || [want, null].includes(langOf(c.text)) ? 1 : 0;
   cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (b.score - a.score));
-  if (code) cands.sort((a, b) => codeOk(b.text) - codeOk(a.text));   // рабочий код — первым
+  if (code) cands.sort((a, b) => (codeOk(b.text) - codeOk(a.text)) || (fits(b.text) - fits(a.text)));   // рабочий код (и та игра) — первым
   if (long) {   // просили подробно: из законченных вариантов берём тот, где больше предложений
     const sents = c => Math.min((c.text.match(/[.!?]/g) || []).length, 4);
     cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (sents(b) - sents(a)) || (b.score - a.score));
