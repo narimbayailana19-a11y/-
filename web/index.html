@@ -876,7 +876,8 @@ async function answer() {
     note.textContent = s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
     await tick();
-    const g = generateOne(gpt, ids.concat(preIds), gs, maxNew);
+    // игра не та или не работает: следующие попытки смелее (иначе при 0.3 выходит одно и то же)
+    const g = generateOne(gpt, ids.concat(preIds), game ? { ...gs, temp: Math.min(gs.temp + 0.1 * k, 0.8) } : gs, maxNew);
     if (preIds.length) { g.out = preIds.concat(g.out); g.infos = preIds.map(i => ({ choice: i, prob: 1, top: [[i, 1]] })).concat(g.infos); }
     const key = g.out.join(",");
     if (g.out.length && !seen.has(key)) seen.set(key, g);
