@@ -200,14 +200,15 @@ def snake(rnd, s, c, n, speed):
         f"const N = {n};",
         "let snake = [[2, 2]], dx = 1, dy = 0, food = [5, 5], score = 0;",
         "const go = (a, b) => { dx = a; dy = b; };",
+        "const same = (p, a, b) => p[0] === a ? p[1] === b : false;",   # без «&&»: токенизатор режет его на редкую пару «&», «&»
         "u.onclick = () => go(0, -1); d.onclick = () => go(0, 1); l.onclick = () => go(-1, 0); r.onclick = () => go(1, 0);",
         "const timer = setInterval(() => {",
         "  const x = (snake[0][0] + dx + N) % N, y = (snake[0][1] + dy + N) % N;",
-        f'  if (snake.some(p => p[0] === x && p[1] === y)) {{ clearInterval(timer); t.textContent = "{s["over"]}" + score; return; }}',
+        f'  if (snake.some(p => same(p, x, y))) {{ clearInterval(timer); t.textContent = "{s["over"]}" + score; return; }}',
         "  snake.unshift([x, y]);",
-        "  if (x === food[0] && y === food[1]) { score++; food = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; } else snake.pop();",
+        "  if (same(food, x, y)) { score++; food = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; } else snake.pop();",
         '  let out = "";',
-        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => p[0] === i && p[1] === j) ? "#" : i === food[0] && j === food[1] ? "*" : "."; out += "\\n"; }',
+        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => same(p, i, j)) ? "#" : same(food, i, j) ? "*" : "."; out += "\\n"; }',
         f'  f.textContent = out; t.textContent = "{s["score"]}" + score;',
         f"}}, {speed});",
         "</script>"])
