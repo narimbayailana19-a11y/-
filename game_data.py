@@ -617,9 +617,10 @@ def follow_ask(rnd, kind, lang, op):
 def follow_pair(rnd, lang, kind=None):
     first = rnd.choice(KINDS)
     c0, a0 = game_pair(rnd, lang, first, follow=False)
-    if rnd.random() < 0.12:   # «Эм.» — переспросить
+    if rnd.random() < float(os.environ.get("HUH_P", 0.12)):   # «Эм.» — переспросить
         return c0 + [a0, rnd.choice(HUH[lang])], rnd.choice(HUH_A[lang])
-    kind = kind or rnd.choice([k for k in KINDS if k != first])
+    focus = [k for k in os.environ.get("GAME_FOCUS", "").split(",") if k in KINDS and k != first]
+    kind = kind or (rnd.choice(focus) if focus and rnd.random() < 0.6 else rnd.choice([k for k in KINDS if k != first]))
     canon = os.environ.get("GAME_CANON") == "1"
     code, op = build(random.Random(KINDS.index(kind)) if canon else rnd, kind, lang)
     intro = (INTRO[lang][0] if canon else rnd.choice(INTRO[lang])).format(name=TITLE[kind][LI[lang]])

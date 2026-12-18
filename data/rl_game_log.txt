@@ -9443,3 +9443,12 @@
   0.0 ok=0 не та: guess | Сваргань монетку с кнопкой на JS, спасибо
   0.0 нет кода | Сваргань монетку с кнопкой на JS, спасибо
   1.0 ok=1 ch=1 coin | Сваргань монетку с кнопкой на JS, спасибо
+  0.0 ok=1 не та: clicker | Нужна игра змейка на веб-странице плиз
+  0.0 ok=1 не та: clicker | Нужна игра змейка на веб-странице плиз
+  0.0 ok=1 не та: clicker | Нужна игра змейка на веб-странице плиз
+  0.0 ok=1 не та: coin | Нужна игра змейка на веб-странице плиз
+  0.4 ok=0 ch=0 rps | Hey, need a game of rock paper scissors pls
+  1.0 ok=1 ch=1 rps | Hey, need a game of rock paper scissors pls
+  1.0 ok=1 ch=1 rps | Hey, need a game of rock paper scissors pls
+  1.0 ok=1 ch=1 rps | Hey, need a game of rock paper scissors pls
+== N26 из N25: упор на змейку (N25 змейку не выучила)
