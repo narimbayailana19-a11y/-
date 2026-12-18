@@ -274,8 +274,8 @@ const CODE_ASK = /напиш|сдела|написа|придума|созда|�
 const CODE_MAX = 300;
 function isCode(t) { return CODE_RE.test(t) && CODE_ASK.test(t); }
 // просят игру/страничку с интерфейсом — как is_game в chat.py: длинный HTML-ответ
-const GAME_RE = /(игр|game|ойын|кликер|clicker|крестики|tic.?tac|noughts|секундомер|stopwatch|кубик|dice|сүйек|монетк|coin|тиын|реакци|reaction|викторин|quiz|(?<!\p{L})html(?!\p{L})|интерфейс|браузер|browser|кнопк|button|камень|ножниц|цу-?е-?фа|rock.?paper|scissors|roshambo|қайшы|айқыш|секундамер|засекалк|тапалк|тыкалк|клик|отгада|батырма)/iu;
-const GAME_ASK = /напиш|сдела|написа|придума|созда|запрограммир|нужен|нужна|нужны|хочу|собер|сверста|закод|наброс|наки|сварган|покаж|изобраз|сгенерир|сооруд|мне бы|можешь|мог бы|давай|жду код|write|make|create|build|code|give me|i need|i want|can you|could you|whip|жаз|жаса|керек|қажет|құрастыр|бағдарлама|(?<!\p{L})html(?!\p{L})|javascript|(?<!\p{L})js(?!\p{L})|браузер|веб|сайт|страничк|browser|web|файл|интерфейс|батырма/iu;
+const GAME_RE = /(игр|game|ойын|змейк|змею|змея|snake|жылан|кликер|clicker|крестики|tic.?tac|noughts|секундомер|stopwatch|кубик|dice|сүйек|монетк|coin|тиын|реакци|reaction|викторин|quiz|(?<!\p{L})html(?!\p{L})|интерфейс|браузер|browser|кнопк|button|камень|ножниц|цу-?е-?фа|rock.?paper|scissors|roshambo|қайшы|айқыш|секундамер|засекалк|тапалк|тыкалк|клик|отгада|батырма)/iu;
+const GAME_ASK = /переделай|переделать|замени|теперь|вместо|redo|change|turn it|instead|енді|орнына|напиш|сдела|написа|придума|созда|запрограммир|нужен|нужна|нужны|хочу|собер|сверста|закод|наброс|наки|сварган|покаж|изобраз|сгенерир|сооруд|мне бы|можешь|мог бы|давай|жду код|write|make|create|build|code|give me|i need|i want|can you|could you|whip|жаз|жаса|керек|қажет|құрастыр|бағдарлама|(?<!\p{L})html(?!\p{L})|javascript|(?<!\p{L})js(?!\p{L})|браузер|веб|сайт|страничк|browser|web|файл|интерфейс|батырма/iu;
 const GAME_NEG = /поигра|сыгра|(?<!\p{L})play(?!\p{L})|ойнайық|ойнаймыз/iu;
 const GAME_MAX = 850;
 const GAME_PRE = { ru: "Вот игра «", kk: "Міне, «", en: "Here is" };   // начало ответа-игры подсказываем (как в chat.py)

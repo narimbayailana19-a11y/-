@@ -191,6 +191,28 @@ def quiz(rnd, s, c, n, op):
         "</script>"])
 
 
+def snake(rnd, s, c, n, speed):
+    return css(rnd, c) + "\n".join([
+        '<pre id="f"></pre>',
+        f'<p id="t">{s["score"]}0</p>',
+        '<button id="u">W</button><button id="l">A</button><button id="d">S</button><button id="r">D</button>',
+        "<script>",
+        f"const N = {n};",
+        "let snake = [[2, 2]], dx = 1, dy = 0, food = [5, 5], score = 0;",
+        "const go = (a, b) => { dx = a; dy = b; };",
+        "u.onclick = () => go(0, -1); d.onclick = () => go(0, 1); l.onclick = () => go(-1, 0); r.onclick = () => go(1, 0);",
+        "const timer = setInterval(() => {",
+        "  const x = (snake[0][0] + dx + N) % N, y = (snake[0][1] + dy + N) % N;",
+        f'  if (snake.some(p => p[0] === x && p[1] === y)) {{ clearInterval(timer); t.textContent = "{s["over"]}" + score; return; }}',
+        "  snake.unshift([x, y]);",
+        "  if (x === food[0] && y === food[1]) { score++; food = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; } else snake.pop();",
+        '  let out = "";',
+        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => p[0] === i && p[1] === j) ? "#" : i === food[0] && j === food[1] ? "*" : "."; out += "\\n"; }',
+        f'  f.textContent = out; t.textContent = "{s["score"]}" + score;',
+        f"}}, {speed});",
+        "</script>"])
+
+
 # ---------------- просьбы ----------------
 # Главное в просьбе — название игры (ключевое слово), всё остальное — обвязка. Чтобы модель связала название
 # с нужной игрой, у каждой игры много разных названий и описаний на трёх языках, а обвязка общая и разнообразная.
@@ -299,6 +321,11 @@ NAMES = {  # игра -> (ru, kk, en) варианты названия
              ["a math quiz", "a math quiz game", "a mental math game", "a quiz with arithmetic problems", "an arithmetic quiz",
               "a {op_en} quiz", "a mental math game with {op_en} problems", "a math trainer", "a maths quiz", "a quiz game with math problems",
               "a math quiz with {op_en}"]),
+    "snake": (["ж змейку", "ж игру змейка", "ж игру «Змейка»", "ж игру змейку", "ж змейку-игру", "ж классическую змейку", "ж змею",
+               "ж игру про змейку", "ж игру в змейку", "ж змейку с яблоками", "ж игру, где змейка ест яблоки"],
+              [("жылан ойынын", "жылан ойыны"), ("жыланды", "жылан"), ("«Жылан» ойынын", "«Жылан» ойыны"), ("жылан ойынын", "жылан ойыны"),
+               ("алма жейтін жыланды", "алма жейтін жылан")],
+              ["a snake game", "snake", "the snake game", "a Snake game", "a classic snake game", "a snake game with apples", "Snake"]),
 }
 # отличительные подробности: ещё раз подсказывают, какая это игра
 DESC = {
@@ -333,6 +360,9 @@ DESC = {
     "quiz": ([" с проверкой ответа", " со счётом правильных ответов", ", где надо решать примеры", " на {op_ru}"],
              [" Дұрыс жауаптар саналсын.", " {op_kk} есептері болсын."],
              [" with {op_en} problems", " that checks my answers", " that keeps score"]),
+    "snake": ([", где змейка ест яблоки и растёт", " со стрелками", ", чтобы управлять стрелками", ": змейка растёт, когда ест"],
+              [" Жылан алма жеп өссін.", " Бағыттауыш батырмалар болсын."],
+              [" where the snake eats apples and grows", " with arrow buttons", " controlled with the arrow keys"]),
 }
 OPS = {"+": ("сложение", "қосу", "addition"), "-": ("вычитание", "азайту", "subtraction"), "*": ("умножение", "көбейту", "multiplication")}
 RU_V = ["Напиши", "Сделай", "Создай", "Сделай мне", "Напиши мне", "Запрограммируй", "Создай мне", "Собери", "Набросай", "Накидай",
@@ -373,7 +403,8 @@ TITLE = {"clicker": ("кликер", "кликер", "a clicker"), "guess": ("у
          "reaction": ("реакция", "реакция", "a reaction test"), "ttt": ("крестики-нолики", "айқыш-ноль", "tic-tac-toe"),
          "dice": ("кубик", "ойын сүйегі", "a dice roller"), "rps": ("камень, ножницы, бумага", "тас, қайшы, қағаз", "rock paper scissors"),
          "catch": ("поймай квадрат", "шаршыны ұста", "catch the square"), "coin": ("орёл или решка", "елтаңба әлде сан", "a coin flip"),
-         "stopwatch": ("секундомер", "секундомер", "a stopwatch"), "quiz": ("примеры", "есептер", "a math quiz")}
+         "stopwatch": ("секундомер", "секундомер", "a stopwatch"), "quiz": ("примеры", "есептер", "a math quiz"),
+         "snake": ("змейка", "жылан", "a snake game")}
 KINDS = list(NAMES)
 LI = {"ru": 0, "kk": 1, "en": 2}
 
@@ -388,7 +419,8 @@ def heading(kind, lang):
 HOLDOUT = ["Сделай мне кликер на HTML", "Хочу простую игру крестики-нолики в браузере", "Напиши игру угадай число с кнопками",
            "Сделай подбрасывание монетки с кнопкой", "Нужен секундомер на страничке", "Сделай игру камень ножницы бумага",
            "Кликер ойынын жасап берші", "Тас, қайшы, қағаз ойынын жаз", "Make me a simple dice roller game",
-           "Write a reaction time game in HTML", "Can you make a tic-tac-toe game?", "Build a small quiz game for the browser"]
+           "Write a reaction time game in HTML", "Can you make a tic-tac-toe game?", "Build a small quiz game for the browser",
+           "Напиши игру змейку", "Переделай под змейку", "Жылан ойынын жасап берші", "Make a snake game"]
 
 
 def _norm(q):
@@ -520,13 +552,17 @@ def build(rnd, kind, lang):
         code = coin(rnd, s, c)
     elif kind == "stopwatch":
         code = stopwatch(rnd, s, c)
+    elif kind == "snake":
+        code = snake(rnd, s, c, rnd.choice([8, 10, 12]), rnd.choice([150, 200, 250]))
     else:
         code = quiz(rnd, s, c, rnd.choice([10, 20, 50]), op)
     # первая строка — заголовок с названием игры (как в «Вот игра «…»»): по нему видно, какая это игра
     return f"<h3>{heading(kind, lang)}</h3>\n" + code, op
 
 
-def game_pair(rnd, lang, kind=None):
+def game_pair(rnd, lang, kind=None, follow=True):
+    if follow and rnd.random() < float(os.environ.get("FOLLOW_P", 0)):   # «переделай под …» в продолжение разговора
+        return follow_pair(rnd, lang, kind)
     focus = [k for k in os.environ.get("GAME_FOCUS", "").split(",") if k in KINDS]   # трудные игры почаще
     kind = kind or (rnd.choice(focus) if focus and rnd.random() < 0.6 else rnd.choice(KINDS))
     canon = os.environ.get("GAME_CANON") == "1"   # одна и та же программа на каждую игру и язык: легче выучить точно
@@ -534,6 +570,64 @@ def game_pair(rnd, lang, kind=None):
     q = ask(rnd, kind, lang, op)
     intro = (INTRO[lang][0] if canon else rnd.choice(INTRO[lang])).format(name=TITLE[kind][LI[lang]])
     return [q], f"{intro}\n{FENCE}\n{code}\n{FENCE}\n{OUTRO[lang]}"
+
+
+# ---------------- «переделай под …»: просьба в продолжение разговора ----------------
+# Контекст: прошлая просьба и готовая игра, затем «Переделай под змейку» / «А теперь сделай кубик» / «Не то, я просил …».
+# Ответ — новая игра, которую просят последней репликой (а не повтор прошлой). На «Эм.», «?», «Не то» — переспросить.
+FOLLOW = {
+    "ru": ["Переделай под {a}", "Переделай в {a}", "Переделай её в {a}", "А теперь сделай {a}", "А теперь {a}", "Теперь сделай {a}",
+           "Не то. Я просил {a}", "Нет, я хотел {a}", "Это не то, сделай {a}", "Сделай лучше {a}", "Давай вместо этого {a}",
+           "Замени на {a}", "А можешь {a}?", "А можешь сделать {a}?", "Хочу другую игру: {a}", "Окей, а теперь {a}",
+           "Спасибо! А теперь напиши {a}", "Ещё сделай {a}", "Сделай вместо неё {a}", "Нет, нужна {n}", "Давай {a}"],
+    "kk": ["Енді {acc} жасап берші", "Жоқ, {acc} жаса", "Енді {acc} жаз", "Бұл емес, {acc} жасап бер", "Оның орнына {acc} жаса",
+           "Рахмет! Енді {acc} жазып берші", "Маған {nom} керек еді", "{acc} жасап бере аласың ба?", "Басқа ойын: {nom}"],
+    "en": ["Now make {k}", "Change it to {k}", "Redo it as {k}", "No, I wanted {k}", "Make {k} instead", "Not that, make {k}",
+           "Thanks! Now write {k}", "Can you make {k} instead?", "Turn it into {k}", "Another one: {k}", "Okay, now {k}"],
+}
+HUH = {"ru": ["Эм.", "Эм", "Хм", "?", "Что это?", "Не то", "Это не то", "Не понял", "Ээ", "Чего?"],
+       "kk": ["Ә?", "?", "Бұл не?", "Бұл емес", "Түсінбедім"],
+       "en": ["Um.", "Hmm", "?", "What is this?", "Not that", "That's wrong", "Huh?"]}
+HUH_A = {"ru": ["Что-то не так? Напиши, какую игру сделать или что поправить, и я переделаю.",
+                "Не та игра? Скажи, какую нужно: например, змейку, крестики-нолики или кликер, и я напишу её."],
+         "kk": ["Бірдеңе дұрыс емес пе? Қандай ойын керек екенін жаз, мен қайта жасаймын."],
+         "en": ["Something wrong? Tell me which game you want or what to fix, and I'll redo it.",
+                "Not the right game? Tell me which one you need, for example snake, tic-tac-toe or a clicker."]}
+
+
+def follow_ask(rnd, kind, lang, op):
+    li = LI[lang]
+    fmt = dict(op_ru=OPS[op][0], op_kk=OPS[op][1], op_en=OPS[op][2])
+    name = rnd.choice(NAMES[kind][li])
+    if lang == "ru":
+        g, a = name.split(" ", 1)
+        if g == "х":
+            a = "игру " + a
+        n = _ru_nom(g, a) if g != "х" else "игра " + name.split(" ", 1)[1]
+        q = rnd.choice(FOLLOW["ru"]).format(a=a, n=n)
+    elif lang == "kk":
+        q = rnd.choice(FOLLOW["kk"]).format(acc=name[0], nom=name[1])
+    else:
+        q = rnd.choice(FOLLOW["en"]).format(k=name)
+    q = q.format(**fmt) if "{op" in q else q
+    q = q[0].upper() + q[1:]
+    return q.lower() if rnd.random() < 0.12 else q
+
+
+def follow_pair(rnd, lang, kind=None):
+    first = rnd.choice(KINDS)
+    c0, a0 = game_pair(rnd, lang, first, follow=False)
+    if rnd.random() < 0.12:   # «Эм.» — переспросить
+        return c0 + [a0, rnd.choice(HUH[lang])], rnd.choice(HUH_A[lang])
+    kind = kind or rnd.choice([k for k in KINDS if k != first])
+    canon = os.environ.get("GAME_CANON") == "1"
+    code, op = build(random.Random(KINDS.index(kind)) if canon else rnd, kind, lang)
+    intro = (INTRO[lang][0] if canon else rnd.choice(INTRO[lang])).format(name=TITLE[kind][LI[lang]])
+    q = follow_ask(rnd, kind, lang, op)
+    if _norm(q) in _HOLD:
+        q = q + rnd.choice([" пж", "!", ", пожалуйста"] if lang == "ru" else ["!", " ."])
+    ctx = [q] if rnd.random() < 0.5 else c0 + [a0, q]   # в чате игра пишется по одной последней реплике; иногда — с прошлой игрой
+    return ctx, f"{intro}\n{FENCE}\n{code}\n{FENCE}\n{OUTRO[lang]}"
 
 
 if __name__ == "__main__":

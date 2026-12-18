@@ -37,6 +37,7 @@ torch.manual_seed(0)
 random.seed(0)
 tok = BPETokenizer.load(os.environ.get("TOK", "data/tokenizer.json"))
 MAXLEN = 256   # длина одного примера в токенах (= окно модели)
+TRUNC_FIT = os.environ.get("TRUNC_FIT") == "1"
 CTX_LIMIT = 200  # контекст обрезается так же, как в чате: ctx - MAX_NEW
 
 
@@ -69,6 +70,8 @@ def make_example(ctx, reply, start, whole=False):
     if whole and len(c) > CTX_LIMIT:   # пример на память: начало разговора обрезать нельзя
         return None
     c = c[-CTX_LIMIT:]
+    if len(c) + len(r) > MAXLEN and TRUNC_FIT and not whole and MAXLEN - len(r) >= 24:
+        c = c[-(MAXLEN - len(r)):]   # длинный ответ (игра): от контекста остаётся хвост, как в чате (окно минус место под ответ)
     if len(c) + len(r) > MAXLEN:
         return None
     ids = c + r

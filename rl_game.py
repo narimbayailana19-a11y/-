@@ -38,7 +38,8 @@ EXTRA = {"clicker": ["Хочу игру, где я жму на кнопку и �
          "catch": ["Сделай игру, где квадрат прыгает, а я по нему кликаю", "Build an aim trainer with a jumping square"],
          "coin": ["Подкинь монету: сделай для этого кнопку на страничке", "Flip a coin for me, make a little page"],
          "stopwatch": ["Сделай мне таймер со стартом и стопом на HTML", "I need a stopwatch page with start and stop"],
-         "quiz": ["Сделай тренажёр устного счёта с кнопкой проверки", "Make a page that asks me arithmetic questions"]}
+         "quiz": ["Сделай тренажёр устного счёта с кнопкой проверки", "Make a page that asks me arithmetic questions"],
+         "snake": ["Сделай змейку, которая ест яблоки", "Make a snake game with arrow buttons"]}
 
 
 def prompts(rnd):
