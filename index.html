@@ -824,7 +824,7 @@ async function answer() {
   // пример с числами: решаем его несколько раз аккуратно и берём ответ, который получался чаще всего
   const last = history[history.length - 1] || "";
   const game = !!curModel.game && isGame(last);   // AID 1 Normal: игра на HTML с интерфейсом
-  const code = game || (!!curModel.code && (codeMode() || isCode(last)));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
+  const code = game || (!!curModel.code && ((codeMode() && !CHATTY.test(last)) || isCode(last)));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
   const math = !code && isMath(last);
   if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2, code: true });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
@@ -857,14 +857,14 @@ async function answer() {
     if (game) return 0;   // просили игру с кнопками, а вышла консольная программа
     try { new AsyncFn("print", "input", m[1]); return 1; } catch { return 0; } };
   // какую игру просили и какая вышла (как game_kind.py): из рабочих вариантов берём ту игру, что просили
-  const ASK_KIND = [["ttt", /крестик|нолик|tic.?tac|noughts|айқыш/iu], ["rps", /камен|ножниц|цу-?е-?фа|rock|scissors|roshambo|қайшы|тас,/iu],
+  const ASK_KIND = [["snake", /змейк|змею|змея|змеё|змее|snake|жылан/iu], ["ttt", /крестик|нолик|tic.?tac|noughts|айқыш/iu], ["rps", /камен|ножниц|цу-?е-?фа|rock|scissors|roshambo|қайшы|тас,/iu],
     ["catch", /поймай|лови|catch|ұста|квадрат|шаршы|square|меткост|ловкост|дәлдік/iu],
     ["guess", /угада|отгада|guess|сан(ды)? та[пб]|ойлаған сан|guess (the|a) number/iu],
     ["reaction", /реакци|reaction|reflex|рефлекс|зелён|зелен|green|жасыл/iu],
     ["stopwatch", /секундомер|секундамер|засекалк|stop ?watch|timer|таймер|уақыт өлшег/iu], ["dice", /кубик|(?<!\p{L})кости|dice|\bdie\b|сүйе/iu],
     ["coin", /монет|орёл|орел|решк|coin|heads|tails|тиын|елтаңба/iu], ["quiz", /викторин|quiz|пример|есеп|математ|math/iu],
     ["clicker", /кликер|clicker|клик|click|тапалк|тыкалк|нажат|басу|счётчик|счетчик|counter/iu]];
-  const CODE_KIND = [["ttt", /\[0,\s*1,\s*2\]|<\s*9\b/], ["rps", /%\s*3\b/], ["guess", /secret/], ["reaction", /Date\.now\(\)/],
+  const CODE_KIND = [["snake", /unshift/], ["ttt", /\[0,\s*1,\s*2\]|<\s*9\b/], ["rps", /%\s*3\b/], ["guess", /secret/], ["reaction", /Date\.now\(\)/],
     ["catch", /style\.left/], ["stopwatch", /setInterval/], ["quiz", /function next\b|next\(\)/],
     ["dice", /rolled|выпало|түсті|\*\s*(6|12|20)\)/], ["coin", /<\s*0\.5/], ["clicker", /\+\+/]];
   const kindAsked = game ? (ASK_KIND.find(([, r]) => r.test(last)) || [null])[0] : null;
@@ -1216,6 +1216,8 @@ async function getWeights(meta, key, quiet = false) {   // quiet: фоновая
   for (const p of parts) { buf.set(p, off); off += p.length; }
   return buf.buffer;
 }
+// в чате «Код» короткая реплика без просьбы («Эм.», «?», «Спасибо») — обычный ответ, а не программа
+const CHATTY = /^\s*(\S+\s*){0,2}$/u;
 // ---------- выбор модели ----------
 const MODELS = [
   { id: "auto", name: "AID 1 auto free", meta: "meta.json", key: "w", about: "31.7 млн параметров · быстрее отвечает", maxNew: 56, maxNewLong: 160 },
