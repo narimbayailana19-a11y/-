@@ -11,6 +11,7 @@ from pathlib import Path
 import torch
 
 from crossling import tagged
+from game_kind import asked_kind, game_kind
 
 from model import GPT, Config
 from tokenizer import BPETokenizer, SEP, EOD, PAD, UNK, TXT
@@ -288,10 +289,13 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         pre = GAME_PRE.get(want or lang_of(history[-1]) or "ru", GAME_PRE["ru"])
         ids = ids + tok.encode(" " + pre)
     ban = [PAD, EOD, TXT] + ([] if code else [UNK]) + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
+    kind = asked_kind(history[-1]) if game else None   # какую игру просили (крестики-нолики, кубик…)
+    fits = lambda t: kind is None or game_kind(t) == kind
+    good = lambda t: code_ok(t, game) and fits(t)   # игра: рабочая и именно та, что просили
     cands = {}
     tries = 0
     while tries < n_cand or (want and not code and tries < 2 * n_cand and not any(lang_of(tok.decode(c)) == want for c in cands)) \
-            or (code and tries < (GAME_TRIES if game else 4) and not any(code_ok(tok.decode(c), game) for c in cands)):
+            or (code and tries < (GAME_TRIES if game else 4) and not any(good(tok.decode(c)) for c in cands)):
         tries += 1
         out = model.generate(ids, max_new=max_new, temperature=temperature, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
@@ -316,7 +320,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
                                    x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, sents(x[1]), x[0]), reverse=True)
     if code:   # рабочий код — первым
-        scored.sort(key=lambda x: code_ok(x[1], game), reverse=True)
+        scored.sort(key=lambda x: (code_ok(x[1], game), fits(x[1])), reverse=True)
     if math:   # голосование: несколько попыток решить пример, берём ответ, который получался чаще всего
         votes = {}
         for c, n in cands.items():
