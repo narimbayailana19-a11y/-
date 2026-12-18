@@ -89,6 +89,7 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 .dbtn.on{background:#ffd54a;transform:scale(.94)}
 @media(pointer:coarse){#drone .dpad{display:grid}#drone .dalt{display:flex}#drone .dhint{display:none}}
 @media(max-width:430px){#bBee .lbl,#bWx .lbl{display:none}}
+.tools .tic{display:none}@media(max-width:430px){.tools .tic{display:inline}#bWaterAll .lbl,#bFeedAll .lbl,#bSound .lbl{display:none}}
 body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 #toasts{position:fixed;top:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:9}
 .toast{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 14px;border-radius:20px;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out;white-space:normal;max-width:calc(100vw - 28px);text-align:center;line-height:1.3}
@@ -155,7 +156,7 @@ body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 <div id="top" class="hide">
   <div id="brand" class="card">
     <div><h1>Манговый остров</h1><div id="clock">—</div></div>
-    <div class="tools"><button class="ghost sm" id="bWaterAll">Полить всё</button><button class="ghost sm" id="bSound">Звук</button><button class="ghost sm" id="bIsl">Новый остров</button><button class="ghost sm" id="bWx" title="Погода как у тебя за окном">☀️<span class="lbl"> Погода</span></button><button class="ghost sm" id="bBee" title="Пчёлки (клавиша B)">🐝<span class="lbl"> Пчёлки</span></button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
+    <div class="tools"><button class="ghost sm" id="bWaterAll" title="Полить всё"><span class="tic">💧</span><span class="lbl">Полить всё</span></button><button class="ghost sm" id="bFeedAll" title="Удобрить всё"><span class="tic">🌱</span><span class="lbl">Удобрить всё</span></button><button class="ghost sm" id="bSound"><span class="tic">🔊</span><span class="lbl">Звук</span></button><button class="ghost sm" id="bIsl">Новый остров</button><button class="ghost sm" id="bWx" title="Погода как у тебя за окном">☀️<span class="lbl"> Погода</span></button><button class="ghost sm" id="bBee" title="Пчёлки (клавиша B)">🐝<span class="lbl"> Пчёлки</span></button><button class="ghost sm" id="bCol">Коллекция</button><button class="ghost sm" id="bHelp">?</button></div>
   </div>
   <div id="quest" class="card"></div>
 </div>
@@ -1123,11 +1124,11 @@ function takeFert(n,bo=booth,key='booth'){n=Math.min(n,S[key]);if(!n)return;cons
 function flyObj(src){const m=src.clone();src.getWorldPosition(m.position);src.getWorldQuaternion(m.quaternion);src.getWorldScale(m.scale);scene.add(m);const from=m.position.clone(),s0=m.scale.x;let t=0;sfx.tick();
  gAnims.push(dt=>{t+=dt/.7;const e=ease(t),goal=camera.position.clone().add(new V3(0,-1.8,-4).applyQuaternion(camera.quaternion));m.position.lerpVectors(from,goal,e);m.position.y+=Math.sin(Math.PI*e)*1.4;m.rotation.y+=dt*7;m.scale.setScalar(s0*(1-e*.6));
   if(Math.random()<.5)fxa.emit(m.position,rv(.4),0xd8ffa0,.1,.5,0);if(t>=1){m.removeFromParent();return false}return true})}
-function feedPlot(i,quiet){const pl=S.plots[i],o=plots[i];if(!pl)return false;
+function feedPlot(i,quiet,mute){const pl=S.plots[i],o=plots[i];if(!pl)return false;
  if(now()<pl.food-EARLY){if(!quiet)toast(`Пока рано: удобрения хватит ещё ${fmt(pl.food-now())}. Лишнее обожжёт корни`);return false}
  if(S.fert<=0){if(!quiet)toast(S.booth>0?'Мешков нет — возьми бесплатные в будке с удобрениями у колодца':'Мешков нет. Съешь фрукт — за каждый дают 3 мешка удобрения');return false}
  commit(pl);const was=hungry(pl);S.fert--;pl.food=now()+FOOD;if(was)pl.love++;
- o.feedT=2.2;if(!o.sack){o.sack=makeSack();scene.add(o.sack)}sfx.feed();save();renderBar();panelSig='';
+ o.feedT=2.2;if(!o.sack){o.sack=makeSack();scene.add(o.sack)}if(!mute)sfx.feed();save();renderBar();panelSig='';
  if(!quiet)toast(was?`Подкормлено! Забота +1 · мешков осталось ${S.fert}`:`Подкормлено · мешков осталось ${S.fert}`);return true}
 
 /* ================= вода, которую можно потрогать ================= */
@@ -1880,10 +1881,18 @@ $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(a==='dig'){if(digConfirm>performance.now()){disposeTree(plots[i].tree);plots[i].tree=null;if(plots[i].seed){plots[i].seed.removeFromParent();plots[i].seed=null}S.plots[i]=null;digConfirm=0;save();sfx.plant();toast('Грядка свободна')}else digConfirm=performance.now()+3000}
  panelSig='';renderPanel()});
 function renderAll(){renderBar();renderQuest();panelSig='';renderPanel()}
-$('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;$('bSound').textContent=S.sound?'Звук':'Без звука';save()};
+$('bSound').onclick=()=>{audio();S.sound=!S.sound;if(master)master.gain.value=S.sound?.8:0;sndLbl();save()};
+$('bFeedAll').onclick=()=>{audio();const L=S.plots.map((pl,i)=>({pl,i})).filter(x=>x.pl);if(!L.length){toast('Пока нечего удобрять');return}
+ // сначала самые голодные
+ L.sort((a,b)=>a.pl.food-b.pl.food);let n=0,l=0,early=0,lack=0;
+ for(const {pl,i} of L){if(now()<pl.food-EARLY){early++;continue}if(S.fert<=0){lack++;continue}const h=hungry(pl);if(feedPlot(i,true,true)){n++;if(h)l++}}
+ if(n)sfx.feed();const m=[];if(n)m.push(`Удобрено деревьев: ${n}${l?` · забота +${l}`:''} · мешков осталось ${S.fert}`);
+ if(lack)m.push(`не хватило мешков ещё на ${lack}`+(S.booth>0?' — возьми в будке у колодца':' — съешь фрукт, дадут 3 мешка'));
+ if(!n&&!lack&&early)m.push('Всем деревьям пока рано: удобрения ещё хватает');else if(early)m.push(`ещё сытых: ${early}`);
+ toast(m.join(' · '));panelSig=''};
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
 $('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','По саду гуляет шиншилла Пуша: она ходит вокруг ближайшего дерева или семечка, а если выбрать грядку — вокруг неё. Нажми на Пушу, чтобы погладить, и корми гранулами из лавки — они бесплатны. Сытая Пуша иногда радостно кружится.','На конце пирса лежат плоские камешки — нажми на них и пускай блинчики свайпом к морю. Самый дальний бросок — не изо всех сил.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
-$('bSound').textContent=S.sound?'Звук':'Без звука';
+function sndLbl(){const b=$('bSound');b.querySelector('.lbl').textContent=S.sound?'Звук':'Без звука';b.querySelector('.tic').textContent=S.sound?'🔊':'🔇';b.title=S.sound?'Звук включён':'Звук выключен'}sndLbl();
 $('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<430)$('bCol').textContent='🐚';
 
 /* ================= ввод ================= */
