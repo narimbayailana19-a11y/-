@@ -212,6 +212,9 @@ GAME_Q = re.compile(r"(?i)(игр|game|ойын|змейк|змею|змея|sna
                     r"реакци|reaction|викторин|quiz|\bhtml\b|интерфейс|браузер|browser|кнопк|button|"
                     r"камень|ножниц|цу-?е-?фа|rock.?paper|scissors|roshambo|қайшы|айқыш|секундамер|засекалк|тапалк|тыкалк|клик|отгада|батырма)")
 GAME_PRE = {"ru": "Вот игра «", "kk": "Міне, «", "en": "Here is"}
+GAME_NAMED = {"ru": "Вот игра «{name}».", "kk": "Міне, «{name}» ойыны.", "en": "Here is {name}."}   # как INTRO в game_data.py
+from game_data import TITLE as GAME_TITLE
+GAME_LI = {"ru": 0, "kk": 1, "en": 2}
 GAME_MAX = int(__import__("os").environ.get("GAME_MAX", 850))   # игра на HTML: до ~800 токенов (game_data.py)
 
 
@@ -285,11 +288,14 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
         ctx = ctx[:-1] + [tagged(ctx[-1], lang)]
     ids = context_ids(ctx, max_new)
     pre = ""
+    kind = asked_kind(history[-1]) if game else None   # какую игру просили (крестики-нолики, кубик…)
     if game:   # игра: начало ответа подсказываем («Вот игра «…»), дальше модель пишет сама
-        pre = GAME_PRE.get(want or lang_of(history[-1]) or "ru", GAME_PRE["ru"])
+        gl = want or lang_of(history[-1]) or "ru"
+        pre = GAME_PRE.get(gl, GAME_PRE["ru"])
+        if kind:   # известно, какую игру просили: подсказываем и название («Вот игра «змейка».»), код модель пишет сама
+            pre = GAME_NAMED[gl if gl in GAME_NAMED else "ru"].format(name=GAME_TITLE[kind][GAME_LI.get(gl, 0)])
         ids = ids + tok.encode(" " + pre)
     ban = [PAD, EOD, TXT] + ([] if code else [UNK]) + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке
-    kind = asked_kind(history[-1]) if game else None   # какую игру просили (крестики-нолики, кубик…)
     fits = lambda t: kind is None or game_kind(t) == kind
     good = lambda t: code_ok(t, game) and fits(t)   # игра: рабочая и именно та, что просили
     cands = {}
