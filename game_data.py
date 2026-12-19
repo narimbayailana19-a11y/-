@@ -145,10 +145,11 @@ def catcher(rnd, s, c, sec, size):
         f"let score = 0, left = {sec};",
         f"function jump() {{ q.style.left = Math.random() * {300 - size} + \"px\"; q.style.top = Math.random() * {300 - size} + \"px\"; }}",
         "q.onclick = () => { if (left > 0) { score++; jump(); } };",
-        "const timer = setInterval(() => {",
+        "setInterval(() => {",
+        "  if (over) return;",   # без clearInterval(timer): токенизатор режет его на 12 редких кусков
         "  left--;",
         f'  t.textContent = "{s["score"]}" + score + " | {s["time"]}" + left;',
-        f'  if (left <= 0) {{ clearInterval(timer); t.textContent = "{s["over"]}" + score; }}',
+        f'  if (left <= 0) {{ over = true; t.textContent = "{s["over"]}" + score; }}',
         "}, 1000);",
         "jump();",
         "</script>"])
@@ -198,17 +199,18 @@ def snake(rnd, s, c, n, speed):
         '<button id="u">W</button><button id="l">A</button><button id="d">S</button><button id="r">D</button>',
         "<script>",
         f"const N = {n};",
-        "let snake = [[2, 2]], dx = 1, dy = 0, food = [5, 5], score = 0;",
+        "let snake = [[2, 2]], dx = 1, dy = 0, food = [5, 5], score = 0, over = false;",
         "const go = (a, b) => { dx = a; dy = b; };",
         "const same = (p, a, b) => p[0] === a ? p[1] === b : false;",   # без «&&»: токенизатор режет его на редкую пару «&», «&»
         "u.onclick = () => go(0, -1); d.onclick = () => go(0, 1); l.onclick = () => go(-1, 0); r.onclick = () => go(1, 0);",
-        "const timer = setInterval(() => {",
+        "setInterval(() => {",
+        "  if (over) return;",   # без clearInterval(timer): токенизатор режет его на 12 редких кусков
         "  const x = (snake[0][0] + dx + N) % N, y = (snake[0][1] + dy + N) % N;",
-        f'  if (snake.some(p => same(p, x, y))) {{ clearInterval(timer); t.textContent = "{s["over"]}" + score; return; }}',
+        f'  if (snake.some(p => same(p, x, y))) {{ over = true; t.textContent = "{s["over"]}" + score; return; }}',
         "  snake.unshift([x, y]);",
         "  if (same(food, x, y)) { score++; food = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; } else snake.pop();",
         '  let out = "";',
-        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => same(p, i, j)) ? "#" : same(food, i, j) ? "*" : "."; out += "\\n"; }',
+        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => same(p, i, j)) ? "#" : same(food, i, j) ? "o" : "."; out += "\\n"; }',
         f'  f.textContent = out; t.textContent = "{s["score"]}" + score;',
         f"}}, {speed});",
         "</script>"])
