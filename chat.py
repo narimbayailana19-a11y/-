@@ -304,7 +304,8 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
             or (code and tries < (GAME_TRIES if game else 4) and not any(good(tok.decode(c)) for c in cands)):
         tries += 1
         # игра не та или не работает: следующие попытки смелее (иначе при 0.3 выходит одно и то же)
-        t_now = min(temperature + 0.1 * (tries - 1), 0.8) if game else temperature
+        # первая попытка — без случайности (самый вероятный токен): длинную программу так легче написать без опечаток
+        t_now = (0.01 if tries == 1 else min(temperature + 0.1 * (tries - 2), 0.8)) if game else temperature
         out = model.generate(ids, max_new=max_new, temperature=t_now, top_k=top_k, top_p=top_p,
                              rep_penalty=rep_penalty, stop_ids=(SEP, EOD), ban_ids=ban)
         if out:
