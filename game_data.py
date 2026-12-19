@@ -202,7 +202,6 @@ def snake(rnd, s, c, n, speed):
         "let snake = [[2, 2]], dx = 1, dy = 0, food = [5, 5], score = 0, over = false;",
         "const go = (a, b) => { dx = a; dy = b; };",
         "const same = (p, a, b) => p[0] === a ? p[1] === b : false;",   # без «&&»: токенизатор режет его на редкую пару «&», «&»
-        'const NL = "\\n";',   # перевод строки — словом NL: «"\\n"» в цикле модель путала с «"o"»
         "u.onclick = () => go(0, -1); d.onclick = () => go(0, 1); l.onclick = () => go(-1, 0); r.onclick = () => go(1, 0);",
         "setInterval(() => {",
         "  if (over) return;",   # без clearInterval(timer): токенизатор режет его на 12 редких кусков
@@ -211,8 +210,8 @@ def snake(rnd, s, c, n, speed):
         "  snake.unshift([x, y]);",
         "  if (same(food, x, y)) { score++; food = [Math.floor(Math.random() * N), Math.floor(Math.random() * N)]; } else snake.pop();",
         '  let out = "";',
-        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => same(p, i, j)) ? "#" : same(food, i, j) ? "o" : "."; out += NL; }',
-        f'  f.textContent = out; t.textContent = "{s["score"]}" + score;',
+        '  for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) out += snake.some(p => same(p, i, j)) ? "#" : same(food, i, j) ? "o" : "."; out += "<br>"; }',  # перевод строки — тегом <br>: «"\\n"» модель не выучила
+        f'  f.innerHTML = out; t.textContent = "{s["score"]}" + score;',
         f"}}, {speed});",
         "</script>"])
 
