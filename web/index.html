@@ -877,8 +877,9 @@ async function answer() {
     return (CODE_KIND.find(([, r]) => r.test(js)) || [null])[0]; };
   const fits = t => !kindAsked || kindOf(t) === kindAsked ? 1 : 0;
   const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)) && fits(textOf(g)));
-  for (let k = 0; k < s.ncand || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()); k++) {
-    note.textContent = s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
+  // код: как только вышел рабочий вариант (и та игра) — больше не пишем, сразу показываем
+  for (let k = 0; k < (code ? 1 : s.ncand) || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()); k++) {
+    note.textContent = code ? (k ? `попытка ${k + 1}` : "пишет код") : s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
     await tick();
     // игра не та или не работает: следующие попытки смелее (иначе при 0.3 выходит одно и то же)
@@ -892,7 +893,8 @@ async function answer() {
   await tick();
   const cands = [];
   for (const g of seen.values()) {
-    const cond = avgLogprob(gpt, ids, g.out), unc = avgLogprob(gpt, [EOD, SEP], g.out);
+    // код выбирается по тому, работает ли он, — оценка связности (ещё два прохода модели по ответу) ему не нужна
+    const cond = code || seen.size === 1 ? 0 : avgLogprob(gpt, ids, g.out), unc = code || !s.mmi || seen.size === 1 ? 0 : avgLogprob(gpt, [EOD, SEP], g.out);
     cands.push({ ...g, cond, score: cond - s.mmi * unc, text: g.out.map(i => tok.piece(i)).join("").trim() });
   }
   // оборванные ответы и варианты, которые модель считает гораздо менее вероятными, чем лучший, идут в конец
