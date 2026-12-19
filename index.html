@@ -872,7 +872,7 @@ async function answer() {
   const GAME_TITLE = {"clicker": ["кликер", "кликер", "a clicker"], "guess": ["угадай число", "санды тап", "guess the number"], "reaction": ["реакция", "реакция", "a reaction test"], "ttt": ["крестики-нолики", "айқыш-ноль", "tic-tac-toe"], "dice": ["кубик", "ойын сүйегі", "a dice roller"], "rps": ["камень, ножницы, бумага", "тас, қайшы, қағаз", "rock paper scissors"], "catch": ["поймай квадрат", "шаршыны ұста", "catch the square"], "coin": ["орёл или решка", "елтаңба әлде сан", "a coin flip"], "stopwatch": ["секундомер", "секундомер", "a stopwatch"], "quiz": ["примеры", "есептер", "a math quiz"], "snake": ["змейка", "жылан", "a snake game"]};
   const GAME_NAMED = { ru: "Вот игра «{name}». Нажми ▶, и она откроется прямо здесь.\n```\n", kk: "Міне, «{name}» ойыны. ▶ бассаң, осында ашылады.\n```\n", en: "Here is {name}. Press ▶ and it opens right here.\n```\n" };
   if (game) { const gl = GAME_PRE[want || langOf(last)] ? (want || langOf(last)) : "ru";
-    preIds = tok.encode(" " + (kindAsked ? GAME_NAMED[gl].replace("{name}", GAME_TITLE[kindAsked][{ ru: 0, kk: 1, en: 2 }[gl]]) : GAME_PRE[gl])); }
+    preIds = tok.encode(" " + (kindAsked === "snake" ? GAME_NAMED[gl].replace("{name}", GAME_TITLE[kindAsked][{ ru: 0, kk: 1, en: 2 }[gl]]) : GAME_PRE[gl])); }
   const kindOf = t => { const js = [...t.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(x => x[1]).join(" ") || t;
     return (CODE_KIND.find(([, r]) => r.test(js)) || [null])[0]; };
   const fits = t => !kindAsked || kindOf(t) === kindAsked ? 1 : 0;
