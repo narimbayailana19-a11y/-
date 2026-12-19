@@ -320,7 +320,7 @@ footer a{color:var(--mute)}
     <h2>Готов попробовать?</h2>
     <p>Скачай, положи в mods и зажми V.</p>
     <a class="btn" data-dl href="#">Скачать MicV 1.0.0 <small data-size>.jar</small></a>
-    <p class="note" style="color:#1f3a12;margin-top:14px">Все версии и исходный код — на <a data-rel href="#" style="color:#10200a">странице релизов</a>.</p>
+    <p class="note" style="color:#1f3a12;margin-top:14px">Исходный код и инструкция — на <a data-rel href="#" style="color:#10200a">GitHub</a>.</p>
   </div>
 </section>
 
@@ -334,12 +334,12 @@ footer a{color:var(--mute)}
 <script>
 {
   const REPO = "https://github.com/narimbayailana19-a11y/-";
-  const TAG = "micv-v1.0.0";
+  const BRANCH = "claude/peaceful-galileo-olm54b";
   const FILE = "micv-forge-1.20.1-1.0.0.jar";
   const SIZE = "26 МБ";
-  const DL = REPO + "/releases/download/" + TAG + "/" + FILE;
+  const DL = REPO + "/raw/" + BRANCH + "/micv/dist/" + FILE;
   document.querySelectorAll("[data-dl]").forEach(a => a.href = DL);
-  document.querySelectorAll("[data-rel]").forEach(a => a.href = REPO + "/releases/tag/" + TAG);
+  document.querySelectorAll("[data-rel]").forEach(a => a.href = REPO + "/tree/" + BRANCH + "/micv");
   document.querySelectorAll("[data-size]").forEach(s => s.textContent = ".jar · " + SIZE);
 
   const $ = id => document.getElementById(id);
