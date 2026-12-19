@@ -212,7 +212,8 @@ GAME_Q = re.compile(r"(?i)(игр|game|ойын|змейк|змею|змея|sna
                     r"реакци|reaction|викторин|quiz|\bhtml\b|интерфейс|браузер|browser|кнопк|button|"
                     r"камень|ножниц|цу-?е-?фа|rock.?paper|scissors|roshambo|қайшы|айқыш|секундамер|засекалк|тапалк|тыкалк|клик|отгада|батырма)")
 GAME_PRE = {"ru": "Вот игра «", "kk": "Міне, «", "en": "Here is"}
-GAME_NAMED = {"ru": "Вот игра «{name}».", "kk": "Міне, «{name}» ойыны.", "en": "Here is {name}."}   # как INTRO в game_data.py
+from game_data import INTRO as _INTRO
+GAME_NAMED = {l: _INTRO[l][0] + "\n```\n" for l in ("ru", "kk", "en")}   # вся первая строка как в INTRO + начало блока кода: дальше только код
 from game_data import TITLE as GAME_TITLE
 GAME_LI = {"ru": 0, "kk": 1, "en": 2}
 GAME_MAX = int(__import__("os").environ.get("GAME_MAX", 850))   # игра на HTML: до ~800 токенов (game_data.py)
