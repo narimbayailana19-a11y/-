@@ -1,0 +1,14 @@
+== Напиши игру змейку. | kind: snake | asked: snake | run: {"ok":true,"n":4,"changed":true,"errs":[]}
+== Make a snake game | kind: snake | asked: snake | run: {"ok":false,"n":4,"changed":false,"errs":["SyntaxError: Failed to execute 'write' on 'Document': Unexpected token ')'"]}
+== Жылан ойынын жасап берші | kind: snake | asked: snake | run: {"ok":true,"n":4,"changed":true,"errs":[]}
+== Переделай под змейку. | kind: snake | asked: snake | run: {"ok":true,"n":4,"changed":true,"errs":[]}
+== Эм. -> Держись. Что тебя расстроило?
+== ? -> Here is a dice roller. Press ▶ to report it.
+== Привет! Как дела? -> Здравствуй! Я Аид. О чем поговорим?
+== Скажи по-другому: Я очень устал после работы. -> Я устал.
+== Переведи на английский: Сегодня хорошая погода. -> The weather is nice today.
+== Почему небо голубое? -> Солнечный свет рассеивается в воздухе, а голубой свет рассеивается сильнее всего.
+== Сәлем! Қалың қалай? -> Бәрі жақсы. Сенің жағдайың қалай?
+== What is the capital of France? -> The capital of France is Paris.
+
+[exited with code 0]
