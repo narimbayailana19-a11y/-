@@ -228,6 +228,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     # новые знания: факты-определения из Википедии (wiki_data.py)
     from wiki_data import wiki_pair
     multi += [make_example(*wiki_pair(rnd), True) for _ in range(int(os.environ.get("WIKI_N", 0)))]
+    # перефразы и переводы из открытого набора ru-paraphrase-NMT-Leipzig (ext_para.py), EXT_PARA_N примеров
+    from ext_para import para_pair
+    multi += [make_example(*p, True) for p in (para_pair(rnd) for _ in range(int(os.environ.get("EXT_PARA_N", 0)))) if p]
     multi += [make_example(*game_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("GAME_N", 0)))]
     multi = [d for d in multi if d]
     langs = {}
