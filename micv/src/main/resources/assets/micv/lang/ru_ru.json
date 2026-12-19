@@ -1,0 +1,35 @@
+{
+  "key.micv.talk": "Голос в чат (микрофон)",
+  "key.categories.micv": "MicV - голос в чат",
+
+  "micv.hud.listening": "Говорите...",
+  "micv.hud.processing": "Распознаю...",
+  "micv.hud.release": "Говорите и отпустите %s - текст появится в чате",
+  "micv.hud.toggle_hint": "Говорите и нажмите %s ещё раз, чтобы закончить",
+  "micv.hud.loading": "Загружаю модель распознавания...",
+  "micv.hud.downloading": "Скачиваю модель распознавания (%s)... только один раз",
+
+  "micv.msg.model_ready": "Распознавание готово! Зажмите %s и говорите.",
+  "micv.msg.model_error": "MicV: %s",
+  "micv.msg.model_not_ready": "Модель распознавания ещё не готова, попробуйте через секунду",
+  "micv.msg.mic_error": "Не удалось открыть микрофон: %s",
+  "micv.msg.nothing": "Ничего не распознано - говорите чуть громче или ближе к микрофону",
+  "micv.msg.no_audio": "Микрофон передаёт только тишину. Проверьте, что он подключён и не выключен, и что Java/Minecraft разрешён доступ (Windows: Параметры > Конфиденциальность > Микрофон).",
+  "micv.msg.copied": "Скопировано в буфер обмена: %s",
+
+  "micv.cmd.status": "Клавиша: %s | модель: %s | микрофон: %s | режим: %s | автоотправка: %s",
+  "micv.cmd.help": "/micv mics, /micv mic <номер>, /micv lang <ru|en|...>, /micv mode <hold|toggle>, /micv autosend <true|false>, /micv reload",
+  "micv.cmd.mode.hold": "удерживать",
+  "micv.cmd.mode.toggle": "нажать-нажать",
+  "micv.cmd.mics": "Микрофоны (нажмите на нужный):",
+  "micv.cmd.mics_hint": "/micv mic default - микрофон по умолчанию",
+  "micv.cmd.no_mics": "Микрофоны не найдены.",
+  "micv.cmd.no_such_mic": "Микрофона с номером %s нет. Смотрите /micv mics",
+  "micv.cmd.mic_set": "Микрофон: %s",
+  "micv.cmd.bad_lang": "Неизвестный язык. Доступны: %s",
+  "micv.cmd.lang_set": "Язык: %s. Загружаю модель (при необходимости скачаю один раз)...",
+  "micv.cmd.autosend_on": "Распознанный текст будет сразу отправляться в чат.",
+  "micv.cmd.autosend_off": "Распознанный текст будет открываться в чате - проверьте и нажмите Enter.",
+  "micv.cmd.mode_set": "Режим: %s",
+  "micv.cmd.reloading": "Перезагружаю модель распознавания..."
+}

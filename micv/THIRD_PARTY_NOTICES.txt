@@ -1,0 +1,12 @@
+MicV bundles the native libraries of Vosk 0.3.45 (https://github.com/alphacep/vosk-api),
+taken unmodified from the Maven Central artifact com.alphacephei:vosk:0.3.45.
+
+Vosk is licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+The Windows build of Vosk ships the MinGW-w64 runtime (libstdc++-6.dll, libgcc_s_seh-1.dll,
+libwinpthread-1.dll), distributed under the GCC Runtime Library Exception / MIT-style licenses.
+
+Speech models are not bundled: they are downloaded by the mod on first use from
+https://alphacephei.com/vosk/models and keep their own licenses (the small Russian and English
+models are Apache 2.0).

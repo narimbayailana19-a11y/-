@@ -1,0 +1,35 @@
+{
+  "key.micv.talk": "Speak to chat (microphone)",
+  "key.categories.micv": "MicV - voice to chat",
+
+  "micv.hud.listening": "Listening...",
+  "micv.hud.processing": "Recognizing...",
+  "micv.hud.release": "Speak, then release %s to put the text in the chat",
+  "micv.hud.toggle_hint": "Speak, then press %s again to finish",
+  "micv.hud.loading": "Loading the speech model...",
+  "micv.hud.downloading": "Downloading the speech model (%s)... only once",
+
+  "micv.msg.model_ready": "Speech recognition is ready! Hold %s and speak.",
+  "micv.msg.model_error": "MicV: %s",
+  "micv.msg.model_not_ready": "The speech model is not ready yet, try again in a moment",
+  "micv.msg.mic_error": "Cannot open the microphone: %s",
+  "micv.msg.nothing": "Nothing recognized - speak a little louder or closer to the microphone",
+  "micv.msg.no_audio": "The microphone sends only silence. Check that it is plugged in, not muted, and that Java/Minecraft may use it (Windows: Settings > Privacy > Microphone).",
+  "micv.msg.copied": "Copied to clipboard: %s",
+
+  "micv.cmd.status": "Key: %s | model: %s | microphone: %s | mode: %s | auto-send: %s",
+  "micv.cmd.help": "/micv mics, /micv mic <n>, /micv lang <ru|en|...>, /micv mode <hold|toggle>, /micv autosend <true|false>, /micv reload",
+  "micv.cmd.mode.hold": "hold",
+  "micv.cmd.mode.toggle": "toggle",
+  "micv.cmd.mics": "Microphones (click one to use it):",
+  "micv.cmd.mics_hint": "/micv mic default - use the system default microphone",
+  "micv.cmd.no_mics": "No microphones found.",
+  "micv.cmd.no_such_mic": "There is no microphone number %s. See /micv mics",
+  "micv.cmd.mic_set": "Microphone: %s",
+  "micv.cmd.bad_lang": "Unknown language. Available: %s",
+  "micv.cmd.lang_set": "Language: %s. Loading the model (downloaded once if needed)...",
+  "micv.cmd.autosend_on": "Recognized text will be sent to the chat immediately.",
+  "micv.cmd.autosend_off": "Recognized text will open in the chat so you can check it and press Enter.",
+  "micv.cmd.mode_set": "Mode: %s",
+  "micv.cmd.reloading": "Reloading the speech model..."
+}
