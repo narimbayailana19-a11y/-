@@ -7,3 +7,4 @@ out/
 eclipse/
 *.ipr
 *.iws
+run-server/

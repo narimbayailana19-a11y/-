@@ -27,7 +27,16 @@ minecraft {
                 }
             }
         }
-        client {}
+        client {
+            // e.g. ./gradlew runClient -PquickPlay=localhost:25565 to join a test server directly
+            if (project.hasProperty('quickPlay')) {
+                args '--quickPlayMultiplayer', project.property('quickPlay')
+            }
+        }
+        server {
+            workingDirectory project.file('run-server')
+            args '--nogui'
+        }
     }
 }
 
