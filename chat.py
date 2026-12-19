@@ -213,6 +213,7 @@ GAME_Q = re.compile(r"(?i)(игр|game|ойын|змейк|змею|змея|sna
                     r"камень|ножниц|цу-?е-?фа|rock.?paper|scissors|roshambo|қайшы|айқыш|секундамер|засекалк|тапалк|тыкалк|клик|отгада|батырма)")
 GAME_PRE = {"ru": "Вот игра «", "kk": "Міне, «", "en": "Here is"}
 from game_data import INTRO as _INTRO
+NAMED_KINDS = {"snake"}   # другим играм полная подсказка мешает: «угадай число» просят и как консольную программу
 GAME_NAMED = {l: _INTRO[l][0] + "\n```\n" for l in ("ru", "kk", "en")}   # вся первая строка как в INTRO + начало блока кода: дальше только код
 from game_data import TITLE as GAME_TITLE
 GAME_LI = {"ru": 0, "kk": 1, "en": 2}
@@ -293,7 +294,7 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     if game:   # игра: начало ответа подсказываем («Вот игра «…»), дальше модель пишет сама
         gl = want or lang_of(history[-1]) or "ru"
         pre = GAME_PRE.get(gl, GAME_PRE["ru"])
-        if kind:   # известно, какую игру просили: подсказываем и название («Вот игра «змейка».»), код модель пишет сама
+        if kind in NAMED_KINDS:   # змейка: подсказываем всю первую строку и начало кода (иначе модель сбивается на другую игру)
             pre = GAME_NAMED[gl if gl in GAME_NAMED else "ru"].format(name=GAME_TITLE[kind][GAME_LI.get(gl, 0)])
         ids = ids + tok.encode(" " + pre)
     ban = [PAD, EOD, TXT] + ([] if code else [UNK]) + (BANS[want] if want and not code else [])   # код пишется латиницей при любом языке

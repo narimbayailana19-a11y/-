@@ -567,7 +567,7 @@ def game_pair(rnd, lang, kind=None, follow=True):
     if follow and rnd.random() < float(os.environ.get("FOLLOW_P", 0)):   # «переделай под …» в продолжение разговора
         return follow_pair(rnd, lang, kind)
     focus = [k for k in os.environ.get("GAME_FOCUS", "").split(",") if k in KINDS]   # трудные игры почаще
-    kind = kind or (rnd.choice(focus) if focus and rnd.random() < 0.6 else rnd.choice(KINDS))
+    kind = kind or (rnd.choice(focus) if focus and rnd.random() < float(os.environ.get("FOCUS_P", 0.6)) else rnd.choice(KINDS))
     canon = os.environ.get("GAME_CANON") == "1"   # одна и та же программа на каждую игру и язык: легче выучить точно
     code, op = build(random.Random(KINDS.index(kind)) if canon else rnd, kind, lang)
     q = ask(rnd, kind, lang, op)
@@ -623,7 +623,7 @@ def follow_pair(rnd, lang, kind=None):
     if rnd.random() < float(os.environ.get("HUH_P", 0.12)):   # «Эм.» — переспросить
         return c0 + [a0, rnd.choice(HUH[lang])], rnd.choice(HUH_A[lang])
     focus = [k for k in os.environ.get("GAME_FOCUS", "").split(",") if k in KINDS and k != first]
-    kind = kind or (rnd.choice(focus) if focus and rnd.random() < 0.6 else rnd.choice([k for k in KINDS if k != first]))
+    kind = kind or (rnd.choice(focus) if focus and rnd.random() < float(os.environ.get("FOCUS_P", 0.6)) else rnd.choice([k for k in KINDS if k != first]))
     canon = os.environ.get("GAME_CANON") == "1"
     code, op = build(random.Random(KINDS.index(kind)) if canon else rnd, kind, lang)
     intro = (INTRO[lang][0] if canon else rnd.choice(INTRO[lang])).format(name=TITLE[kind][LI[lang]])
