@@ -878,8 +878,10 @@ async function answer() {
     return (CODE_KIND.find(([, r]) => r.test(js)) || [null])[0]; };
   const fits = t => !kindAsked || kindOf(t) === kindAsked ? 1 : 0;
   const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)) && fits(textOf(g)));
+  const RUDE = /(?<!\p{L})(сволоч|идиот|мудак|урод|заткнись|сука|бля|хуй|хуе|пизд|ёба|еба[лнт]|дебил|кретин|придур|ублюд|скотин|шлюх|засран|говн|жоп|дура(?!\p{L})|дурак|тупиц|ақымақ|оңбаған|жексұрын|idiot|stupid|moron|shut up|fuck|shit|bitch|bastard|asshole|damn)/iu;   // грубые слова: такие ответы Аид не выбирает (как chat_filter.py)
+  const anyPolite = () => [...seen.values()].some(g => !RUDE.test(textOf(g)));
   // код: как только вышел рабочий вариант (и та игра) — больше не пишем, сразу показываем
-  for (let k = 0; k < (code ? 1 : s.ncand) || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()); k++) {
+  for (let k = 0; k < (code ? 1 : s.ncand) || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()) || (!code && !math && k < 2 * s.ncand && !anyPolite()); k++) {
     note.textContent = code ? (k ? `попытка ${k + 1}` : "пишет код") : s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
     await tick();
@@ -905,7 +907,6 @@ async function answer() {
   // грубые ответы — в конец; и согласие с другими вариантами: если почти все варианты об одном (рецепт супа),
   // а один — ни о чём («Сволочи.»), берём тот, что ближе к большинству (у короткого странного ответа высокая
   // оценка «необычности», но он ни с кем не совпадает)
-  const RUDE = /(?<!\p{L})(сволоч|идиот|мудак|урод|заткнись|сука|бля|хуй|хуе|пизд|ёба|еба[лнт]|дебил|кретин|придур|ақымақ|оңбаған|жексұрын|idiot|stupid|moron|shut up|fuck|shit|bitch|bastard)/iu;
   const polite = c => RUDE.test(c.text) ? 0 : 1;
   const wordsOf = t => new Set((t.toLowerCase().match(/\p{L}{3,}/gu) || []));
   const ws = cands.map(c => wordsOf(c.text));
