@@ -235,6 +235,13 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     from ext_para import para_pair
     multi += [make_example(*p, True) for p in (para_pair(rnd) for _ in range(int(os.environ.get("EXT_PARA_N", 0)))) if p]
     multi += [make_example(*game_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("GAME_N", 0)))]
+    # переспрос: после обычного ответа человек пишет «Эм.», «?», «Не понял» — Аид уточняет, что непонятно (huh_data.py)
+    if int(os.environ.get("HUH_N", 0)):
+        from huh_data import huh_pair
+        base = {lg: kb_pairs(rnd, lg, 3000) + long_pairs(rnd, lg, 600) for lg in ("ru", "kk", "en")}
+        for _ in range(int(os.environ["HUH_N"])):
+            lg = rnd.choice(["ru", "kk", "en"])
+            multi.append(make_example(*huh_pair(rnd, rnd.choice(base[lg]), lg), True))
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:
