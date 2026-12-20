@@ -231,6 +231,8 @@ def is_math(t):
     return bool(MATH.search(t))
 
 
+CONS_W = 1.5   # вес согласия варианта с остальными при выборе ответа
+RUDE = re.compile(r"(?i)(?<!\w)(сволоч|идиот|мудак|урод|заткнись|сука|бля|хуй|хуе|пизд|ёба|еба[лнт]|дебил|кретин|придур|ақымақ|оңбаған|жексұрын|idiot|stupid|moron|shut up|fuck|shit|bitch|bastard)")
 GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
 
 
@@ -323,12 +325,22 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     # 2) варианты, которые сама модель считает гораздо менее вероятными, чем лучший, тоже
     #    (иначе штраф за общие фразы поощряет странные обрывки вроде «Сә.»)
     best_cond = max(x[2] for x in scored)
-    scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
+    # 3) грубые ответы — в конец; 4) согласие с другими вариантами: из похожих по смыслу берём ближайший к большинству,
+    #    одиночный странный ответ («Сволочи.» среди рецептов супа) не выигрывает за счёт «необычности»
+    words = [set(re.findall(r"\w{3,}", x[1].lower())) for x in scored]
+    def cons(i):
+        if len(scored) < 3:
+            return 0.0
+        sims = [len(words[i] & w) / max(len(words[i] | w), 1) for j, w in enumerate(words) if j != i]
+        return sum(sims) / len(sims)
+    scored = [(x[0] + CONS_W * cons(i),) + x[1:] for i, x in enumerate(scored)]
+    polite = lambda t: not RUDE.search(t)
+    scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None), polite(x[1]),
                                x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, x[0]), reverse=True)
     long = max_new == MAX_NEW_LONG
     if long:   # просили подробно: из законченных вариантов берём тот, где больше предложений
         sents = lambda t: min(len(re.findall(r"[.!?]", t)), 4)
-        scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None),
+        scored.sort(key=lambda x: (want is None or lang_of(x[1]) in (want, None), polite(x[1]),
                                    x[1][-1:] in '.!?"' and x[2] >= best_cond - MAX_GAP, sents(x[1]), x[0]), reverse=True)
     if code:   # рабочий код — первым
         scored.sort(key=lambda x: (code_ok(x[1], game), fits(x[1])), reverse=True)

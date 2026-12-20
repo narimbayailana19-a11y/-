@@ -356,7 +356,7 @@ svg.curve { width: 100%; height: auto; display: block; }
     </div>
 
     <section class="pane" id="p-cands" role="tabpanel">
-      <p class="hint">На каждую реплику Аид придумывает несколько ответов и выбирает самый связный: тот, что лучше всего подходит именно к сказанному, а не к любой фразе.</p>
+      <p class="hint">На каждую реплику Аид придумывает несколько ответов и выбирает самый связный: тот, что лучше всего подходит именно к сказанному, а не к любой фразе, и согласен с большинством остальных вариантов. Грубые варианты не выбираются.</p>
       <div class="cands" id="cands"><p class="hint">Напиши что-нибудь, и здесь появятся варианты.</p></div>
     </section>
 
@@ -799,15 +799,16 @@ function showAlts(info, el) {
 function renderCands(cands) {
   const box = $("cands"); box.innerHTML = "";
   if (!cands.length) return;
-  const lo = Math.min(...cands.map(c => c.score)), hi = Math.max(...cands.map(c => c.score));
+  const val = c => c.total ?? c.score;   // итоговая оценка: связность + согласие с другими вариантами
+  const lo = Math.min(...cands.map(val)), hi = Math.max(...cands.map(val));
   cands.forEach((c, i) => {
     const r = document.createElement("div"); r.className = "cand" + (i === 0 ? " best" : "");
     const t = document.createElement("div"); t.className = "t";
     if (i === 0) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "выбран"; t.append(b); }
     t.append(document.createTextNode(c.text));
-    const sc = document.createElement("div"); sc.className = "sc"; sc.textContent = c.score.toFixed(2);
+    const sc = document.createElement("div"); sc.className = "sc"; sc.textContent = val(c).toFixed(2);
     const m = document.createElement("div"); m.className = "meter";
-    m.innerHTML = `<i style="width:${(hi > lo ? 15 + 85 * (c.score - lo) / (hi - lo) : 100).toFixed(0)}%"></i>`;
+    m.innerHTML = `<i style="width:${(hi > lo ? 15 + 85 * (val(c) - lo) / (hi - lo) : 100).toFixed(0)}%"></i>`;
     r.append(t, sc, m); box.append(r);
   });
 }
@@ -901,11 +902,25 @@ async function answer() {
   const bestCond = Math.max(...cands.map(c => c.cond));
   const done = c => /[.!?"]$/.test(c.text) && c.cond >= bestCond - 0.6 ? 1 : 0;
   const okLang = c => !want || [want, null].includes(langOf(c.text)) ? 1 : 0;
-  cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (b.score - a.score));
+  // грубые ответы — в конец; и согласие с другими вариантами: если почти все варианты об одном (рецепт супа),
+  // а один — ни о чём («Сволочи.»), берём тот, что ближе к большинству (у короткого странного ответа высокая
+  // оценка «необычности», но он ни с кем не совпадает)
+  const RUDE = /(?<!\p{L})(сволоч|идиот|мудак|урод|заткнись|сука|бля|хуй|хуе|пизд|ёба|еба[лнт]|дебил|кретин|придур|ақымақ|оңбаған|жексұрын|idiot|stupid|moron|shut up|fuck|shit|bitch|bastard)/iu;
+  const polite = c => RUDE.test(c.text) ? 0 : 1;
+  const wordsOf = t => new Set((t.toLowerCase().match(/\p{L}{3,}/gu) || []));
+  const ws = cands.map(c => wordsOf(c.text));
+  cands.forEach((c, i) => {
+    let sim = 0;
+    ws.forEach((w, j) => { if (j === i) return; let both = 0; for (const x of ws[i]) if (w.has(x)) both++;
+      const all = ws[i].size + w.size - both; sim += all ? both / all : 0; });
+    c.cons = cands.length > 2 ? sim / (cands.length - 1) : 0;
+    c.total = c.score + 1.5 * c.cons;
+  });
+  cands.sort((a, b) => (okLang(b) - okLang(a)) || (polite(b) - polite(a)) || (done(b) - done(a)) || (b.total - a.total));
   if (code) cands.sort((a, b) => (codeOk(b.text) - codeOk(a.text)) || (fits(b.text) - fits(a.text)));   // рабочий код (и та игра) — первым
   if (long) {   // просили подробно: из законченных вариантов берём тот, где больше предложений
     const sents = c => Math.min((c.text.match(/[.!?]/g) || []).length, 4);
-    cands.sort((a, b) => (okLang(b) - okLang(a)) || (done(b) - done(a)) || (sents(b) - sents(a)) || (b.score - a.score));
+    cands.sort((a, b) => (okLang(b) - okLang(a)) || (polite(b) - polite(a)) || (done(b) - done(a)) || (sents(b) - sents(a)) || (b.total - a.total));
   }
   if (math) {   // голосование по последнему числу в ответе
     const lastNum = c => (c.text.match(/[0-9]+/g) || []).pop();
