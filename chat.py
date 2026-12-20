@@ -233,6 +233,7 @@ def is_math(t):
 
 CONS_W = 1.5   # вес согласия варианта с остальными при выборе ответа
 from chat_filter import RUDE
+HUH_RE = re.compile(r"(?i)^(э+м*|хм+|а|ээ+|\?+|что|чего|не понял[а]?|непонятно|в смысле|что ты имеешь в виду|это как|ә|не|түсінбедім|қалай|яғни|um+|hm+|huh|what|sorry|i don'?t (get it|understand)|what do you mean)[.?!… ]*$")
 GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
 
 
@@ -278,6 +279,8 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     game = is_game(history[-1])
     code = game or is_code(history[-1])
     math = not code and is_math(history[-1])
+    if HUH_RE.match(history[-1].strip()):   # «Эм.», «?», «Не понял»: правильный ответ — общий переспрос, штраф за общие фразы не нужен
+        mmi = 0.0
     if code:
         temperature, rep_penalty, mmi, n_cand = 0.3, 1.0, 0.0, 2
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу

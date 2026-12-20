@@ -827,6 +827,8 @@ async function answer() {
   const game = !!curModel.game && isGame(last);   // AID 1 Normal: игра на HTML с интерфейсом
   const code = game || (!!curModel.code && ((codeMode() && !CHATTY.test(last)) || isCode(last)));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
   const math = !code && isMath(last);
+  // «Эм.», «?», «Не понял»: правильный ответ — общий переспрос, штраф за общие фразы не нужен
+  if (/^(э+м*|хм+|а|ээ+|\?+|что|чего|не понял[а]?|непонятно|в смысле|что ты имеешь в виду|это как|ә|не|түсінбедім|қалай|яғни|um+|hm+|huh|what|sorry|i don'?t (get it|understand)|what do you mean)[.?!… ]*$/iu.test(last.trim())) s.mmi = 0;
   if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2, code: true });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
   // длинный ответ дольше считается, поэтому вариантов придумываем меньше
