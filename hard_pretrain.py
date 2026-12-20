@@ -36,6 +36,10 @@ cfg = Config(**ck["cfg"])
 model = GPT(cfg)
 model.load_state_dict({k: v.float() for k, v in ck["model"].items()})
 model.to(DEV)
+# две видеокарты (Kaggle T4 x2): пачка делится пополам между ними
+fwd = torch.nn.DataParallel(model) if DEV == "cuda" and torch.cuda.device_count() > 1 else model
+if fwd is not model:
+    print(f"видеокарт: {torch.cuda.device_count()}", flush=True)
 train = {k: np.memmap(f"data/{k}_train.bin", dtype=np.uint16, mode="r") for k in MIX}
 val = {k: np.memmap(f"data/{k}_val.bin", dtype=np.uint16, mode="r") for k in MIX}
 p = np.array(list(MIX.values()))
@@ -101,7 +105,8 @@ def train_step():
     for _ in range(ACCUM):
         x, y = batch(train, np.random.choice(names, MICRO, p=p))
         with torch.autocast(DEV, dtype=AMP):
-            _, loss = model(x, y)
+            _, loss = fwd(x, y)
+            loss = loss.mean()
         scaler.scale(loss / ACCUM).backward()
         tot += loss.item() / ACCUM
     scaler.unscale_(opt)
