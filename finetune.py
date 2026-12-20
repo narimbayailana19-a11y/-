@@ -177,6 +177,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     model, ck = load(init)
     MAXLEN, CTX_LIMIT = model.c.ctx, model.c.ctx - 56   # по окну модели (56 — место для ответа, как в чате)
     rows = select(torch.load("data/scored_pairs.pt"))
+    # грубые ответы из субтитров («Заткнись.», «Сволочи.», «дурак»…) не учим: Аид так не отвечает
+    from chat_filter import RUDE
+    rows = [r for r in rows if not RUDE.search(r[1])]
     random.shuffle(rows)
     data = [make_example(r[0], r[1], r[2]) for r in rows]
     # чистые бытовые английские диалоги (DailyDialog), DD_REP повторов

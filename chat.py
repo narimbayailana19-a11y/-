@@ -232,7 +232,7 @@ def is_math(t):
 
 
 CONS_W = 1.5   # вес согласия варианта с остальными при выборе ответа
-RUDE = re.compile(r"(?i)(?<!\w)(сволоч|идиот|мудак|урод|заткнись|сука|бля|хуй|хуе|пизд|ёба|еба[лнт]|дебил|кретин|придур|ақымақ|оңбаған|жексұрын|idiot|stupid|moron|shut up|fuck|shit|bitch|bastard)")
+from chat_filter import RUDE
 GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
 
 
