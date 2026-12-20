@@ -813,6 +813,14 @@ function renderCands(cands) {
   });
 }
 
+const HUH_ASK = {   // как huh_data.py
+  ru: ["Кажется, я ответил непонятно. Что именно уточнить?", "Похоже, я тебя не так понял. Спроси, пожалуйста, по-другому, и я попробую ещё раз.",
+    "Что-то непонятно? Скажи, что объяснить подробнее.", "Я ответил не то? Напиши, что ты имел в виду, и я отвечу точнее.",
+    "Извини, наверное, я выразился неясно. Что тебе непонятно?"],
+  kk: ["Түсініксіз жауап бердім бе? Нені нақтылайын?", "Сені дұрыс түсінбеген сияқтымын. Басқаша сұрашы, қайта көрейін.",
+    "Бірдеңе түсініксіз бе? Нені толығырақ түсіндірейін?"],
+  en: ["Sorry, was that unclear? What should I explain?", "Looks like I misunderstood you. Could you ask another way? I'll try again.",
+    "Something unclear? Tell me what to explain in more detail.", "Did I answer the wrong thing? Tell me what you meant and I'll answer better."] };
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function answer() {
@@ -828,7 +836,8 @@ async function answer() {
   const code = game || (!!curModel.code && ((codeMode() && !CHATTY.test(last)) || isCode(last)));   // в чатах «Код» — всегда программа   // «напиши игру угадай число»: код, две попытки, без истории
   const math = !code && isMath(last);
   // «Эм.», «?», «Не понял»: правильный ответ — общий переспрос, штраф за общие фразы не нужен
-  if (/^(э+м*|хм+|а|ээ+|\?+|что|чего|не понял[а]?|непонятно|в смысле|что ты имеешь в виду|это как|ә|не|түсінбедім|қалай|яғни|um+|hm+|huh|what|sorry|i don'?t (get it|understand)|what do you mean)[.?!… ]*$/iu.test(last.trim())) s.mmi = 0;
+  const huh = history.length >= 3 && /^(э+м*|хм+|а|ээ+|\?+|что|чего|не понял[а]?|непонятно|в смысле|что ты имеешь в виду|это как|ә|не|түсінбедім|қалай|яғни|um+|hm+|huh|what|sorry|i don'?t (get it|understand)|what do you mean)[.?!… ]*$/iu.test(last.trim());
+  if (huh) s.mmi = 0;
   if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2, code: true });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
   // длинный ответ дольше считается, поэтому вариантов придумываем меньше
@@ -838,6 +847,7 @@ async function answer() {
   const fresh = code || math || freshContext(history) || knowledgeQ(history[history.length - 1] || "") || (long && newTopic(history[history.length - 1] || ""));
   // «Расскажи подробнее» — продолжение последнего ответа: хватает последнего вопроса и ответа
   let ctx = fresh ? history.slice(-1) : long ? history.slice(-3) : history;
+  if (huh) ctx = history.slice(-3);   // переспрос: нужен прошлый вопрос и ответ
   const lastLang = langOf(history[history.length - 1] || "");
   if (replyLang && !math && lastLang && lastLang !== replyLang) ctx = [...ctx.slice(0, -1), tagged(ctx[ctx.length - 1], replyLang)];
   const ids = contextIds(gpt, tok, ctx, maxNew);
@@ -882,8 +892,12 @@ async function answer() {
   const anyCode = () => [...seen.values()].some(g => codeOk(textOf(g)) && fits(textOf(g)));
   const RUDE = /(?<!\p{L})(сволоч|идиот|мудак|урод|заткнись|сука|бля|хуй|хуе|пизд|ёба|еба[лнт]|дебил|кретин|придур|ублюд|скотин|шлюх|засран|говн|жоп|дура(?!\p{L})|дурак|тупиц|ақымақ|оңбаған|жексұрын|idiot|stupid|moron|shut up|fuck|shit|bitch|bastard|asshole|damn)/iu;   // грубые слова: такие ответы Аид не выбирает (как chat_filter.py)
   const anyPolite = () => [...seen.values()].some(g => !RUDE.test(textOf(g)));
+  // переспрос: модель выбирает самую вероятную для неё фразу-уточнение (сама писать её надёжно пока не умеет)
+  if (huh) { const hl = want || langOf(history[history.length - 2]) || langOf(history[history.length - 3]) || "ru";
+    for (const a of HUH_ASK[HUH_ASK[hl] ? hl : "ru"].filter(a => a !== history[history.length - 2])) { const out = tok.encode(" " + a);
+      seen.set(out.join(","), { out, infos: out.map(i => ({ choice: i, prob: 1, top: [[i, 1]] })) }); count.set(out.join(","), 1); } }
   // код: как только вышел рабочий вариант (и та игра) — больше не пишем, сразу показываем
-  for (let k = 0; k < (code ? 1 : s.ncand) || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()) || (!code && !math && k < 2 * s.ncand && !anyPolite()); k++) {
+  for (let k = 0; !huh && (k < (code ? 1 : s.ncand) || (want && !code && k < 2 * s.ncand && !rightLang()) || (code && k < (game ? 6 : 4) && !anyCode()) || (!code && !math && k < 2 * s.ncand && !anyPolite())); k++) {
     note.textContent = code ? (k ? `попытка ${k + 1}` : "пишет код") : s.ncand > 1 ? `вариант ${k + 1}` + (k < s.ncand ? ` из ${s.ncand}` : "") : "";
     setStatus("busy", "думает…");
     await tick();
@@ -916,7 +930,7 @@ async function answer() {
     let sim = 0;
     ws.forEach((w, j) => { if (j === i) return; let both = 0; for (const x of ws[i]) if (w.has(x)) both++;
       const all = ws[i].size + w.size - both; sim += all ? both / all : 0; });
-    c.cons = cands.length > 2 ? sim / (cands.length - 1) : 0;
+    c.cons = cands.length > 2 && !huh ? sim / (cands.length - 1) : 0;
     c.total = c.score + 1.5 * c.cons;
   });
   cands.sort((a, b) => (okLang(b) - okLang(a)) || (polite(b) - polite(a)) || (done(b) - done(a)) || (b.total - a.total));

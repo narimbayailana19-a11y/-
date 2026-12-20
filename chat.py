@@ -233,6 +233,7 @@ def is_math(t):
 
 CONS_W = 1.5   # вес согласия варианта с остальными при выборе ответа
 from chat_filter import RUDE, HUH_RE
+
 GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
 
 
@@ -278,8 +279,10 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     game = is_game(history[-1])
     code = game or is_code(history[-1])
     math = not code and is_math(history[-1])
-    if HUH_RE.match(history[-1].strip()):   # «Эм.», «?», «Не понял»: правильный ответ — общий переспрос, штраф за общие фразы не нужен
+    huh = len(history) >= 3 and HUH_RE.match(history[-1].strip())
+    if huh:   # «Эм.», «?», «Не понял»: признаём, что ответ был непонятным, и объясняем проще; штраф за общие фразы не нужен
         mmi = 0.0
+        want = want or next((lang_of(history[j]) for j in (-2, -3) if lang_of(history[j])), None) or "ru"
     if code:
         temperature, rep_penalty, mmi, n_cand = 0.3, 1.0, 0.0, 2
     if math:   # пример: считаем аккуратно — без штрафа за повтор цифр, без MMI, только по самому вопросу
@@ -292,8 +295,14 @@ def reply(history, temperature=0.75, top_k=40, top_p=0.9, rep_penalty=1.15, n_ca
     if lang and not math and lang_of(history[-1]) not in (lang, None):
         # человек пишет на другом языке: метка «(in English)» подсказывает модели язык ответа (см. crossling.py)
         ctx = ctx[:-1] + [tagged(ctx[-1], lang)]
+    if huh:   # переспрос: нужен прошлый вопрос и ответ
+        ctx = history[-3:]
     ids = context_ids(ctx, max_new)
     pre = ""
+    if huh:   # переспрос: модель выбирает самую вероятную для неё фразу-уточнение (сама писать её надёжно пока не умеет)
+        from huh_data import ASK
+        sc = sorted(((logprob(ids, tok.encode(" " + a)), a) for a in ASK[want] if a != history[-2]), reverse=True)
+        return [(x, a, x, 0.0) for x, a in sc] if return_all else sc[0][1]
     kind = asked_kind(history[-1]) if game else None   # какую игру просили (крестики-нолики, кубик…)
     if game:   # игра: начало ответа подсказываем («Вот игра «…»), дальше модель пишет сама
         gl = want or lang_of(history[-1]) or "ru"
