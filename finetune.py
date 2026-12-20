@@ -180,6 +180,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     # грубые ответы из субтитров («Заткнись.», «Сволочи.», «дурак»…) не учим: Аид так не отвечает
     from chat_filter import RUDE
     rows = [r for r in rows if not RUDE.search(r[1])]
+    if int(os.environ.get("HUH_N", 0)):   # в субтитрах на «Что?», «?», «Эм.» отвечают по-киношному — такие пары убираем, учим переспросу
+        from chat_filter import HUH_RE
+        rows = [r for r in rows if not (r[0] and HUH_RE.match(r[0][-1].strip()))]
     random.shuffle(rows)
     data = [make_example(r[0], r[1], r[2]) for r in rows]
     # чистые бытовые английские диалоги (DailyDialog), DD_REP повторов
@@ -236,12 +239,15 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     multi += [make_example(*p, True) for p in (para_pair(rnd) for _ in range(int(os.environ.get("EXT_PARA_N", 0)))) if p]
     multi += [make_example(*game_pair(rnd, rnd.choice(["ru", "kk", "en"])), True) for _ in range(int(os.environ.get("GAME_N", 0)))]
     # переспрос: после обычного ответа человек пишет «Эм.», «?», «Не понял» — Аид уточняет, что непонятно (huh_data.py)
+    huh = []
     if int(os.environ.get("HUH_N", 0)):
         from huh_data import huh_pair
         base = {lg: kb_pairs(rnd, lg, 3000) + long_pairs(rnd, lg, 600) for lg in ("ru", "kk", "en")}
         for _ in range(int(os.environ["HUH_N"])):
             lg = rnd.choice(["ru", "kk", "en"])
-            multi.append(make_example(*huh_pair(rnd, rnd.choice(base[lg]), lg), True))
+            huh.append(make_example(*huh_pair(rnd, rnd.choice(base[lg]), lg), True))
+        huh = [d for d in huh if d]
+        multi += huh
     multi = [d for d in multi if d]
     langs = {}
     for r in rows:
@@ -249,6 +255,9 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     print(f"связных пар: {len(data):,} {langs}, казахских «вопрос-отзыв»: {len(kk):,}, пар личности Аида: {len(persona):,}, знаний и переводов: {len(multi):,}")
     val = data[:2000]
     data = data[2000:]
+    if huh:   # переспрос — и в основную часть пачки (там диалоги из субтитров), иначе за раунд его почти не видно
+        data += huh[:int(os.environ.get("HUH_DATA_N", len(huh) // 4))]
+        print(f"переспросов: {len(huh):,} среди знаний, {min(len(huh), int(os.environ.get('HUH_DATA_N', len(huh) // 4))):,} среди диалогов")
 
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.05, betas=(0.9, 0.95))
 

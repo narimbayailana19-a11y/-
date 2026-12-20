@@ -232,8 +232,7 @@ def is_math(t):
 
 
 CONS_W = 1.5   # вес согласия варианта с остальными при выборе ответа
-from chat_filter import RUDE
-HUH_RE = re.compile(r"(?i)^(э+м*|хм+|а|ээ+|\?+|что|чего|не понял[а]?|непонятно|в смысле|что ты имеешь в виду|это как|ә|не|түсінбедім|қалай|яғни|um+|hm+|huh|what|sorry|i don'?t (get it|understand)|what do you mean)[.?!… ]*$")
+from chat_filter import RUDE, HUH_RE
 GAME_TRIES = int(os.environ.get("GAME_TRIES", 6))   # игра: до стольких попыток, пока не выйдет рабочая
 
 
