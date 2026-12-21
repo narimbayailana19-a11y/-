@@ -27,7 +27,7 @@ SOURCES = {   # имя: (файлы, сколько токенов взять)
     "fwedu": ([f"HuggingFaceFW/fineweb-edu/resolve/main/sample/10BT/{i:03d}_00000.parquet" for i in range(3)], 300e6),
     "fw2_kk": (["HuggingFaceFW/fineweb-2/resolve/main/data/kaz_Cyrl/train/000_00000.parquet"], 200e6),
 }
-MIX = "hard_wiki_ru:0.24,hard_wiki_kk:0.1,hard_wiki_en:0.1,hard_fwedu:0.2,hard_fw2_kk:0.1,ru:0.12,en:0.06,kk:0.05,math:0.03"
+MIX = "hard_chat:0.25,hard_wiki_ru:0.2,hard_wiki_kk:0.08,hard_wiki_en:0.08,hard_fwedu:0.18,hard_fw2_kk:0.08,ru:0.07,en:0.03,kk:0.02,math:0.01"
 
 
 def sh(cmd):
@@ -78,7 +78,7 @@ def main():
         sh(f"git ls-remote https://x-access-token:{token()}@github.com/{REPO}.git HEAD >/dev/null && echo ключ GitHub работает")
     # 1. стартовая модель и старые тексты — из частей
     sh("cat ckpt/model.part* > data/model_init.pt")
-    for name in ("ru", "en", "kk", "math"):
+    for name in ("ru", "en", "kk", "math", "hard_chat"):
         for split in ("train", "val"):
             sh(f"cat bins/{name}_{split}.bin.part* > data/{name}_{split}.bin")
     sh("nvidia-smi --query-gpu=name,memory.total --format=csv")
