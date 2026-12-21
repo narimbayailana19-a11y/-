@@ -259,6 +259,15 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
         data += huh[:int(os.environ.get("HUH_DATA_N", len(huh) // 4))]
         print(f"переспросов: {len(huh):,} среди знаний, {min(len(huh), int(os.environ.get('HUH_DATA_N', len(huh) // 4))):,} среди диалогов")
 
+    if os.environ.get("DUMP"):   # выгрузить пул диалогов в .bin для обычного обучения (hard_pretrain.py MIX=chat:...)
+        pool = [e for e in data + val + multi + persona + kk if e]
+        random.shuffle(pool)
+        nv = max(len(pool) // 100, 200)
+        for part, ex in (("val", pool[:nv]), ("train", pool[nv:])):
+            arr = np.concatenate([e[0].astype(np.uint16) for e in ex])
+            arr.tofile(f"data/{os.environ['DUMP']}_{part}.bin")
+            print(f"{part}: {len(ex):,} примеров, {len(arr):,} токенов", flush=True)
+        raise SystemExit
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.05, betas=(0.9, 0.95))
 
     def mk(examples):
