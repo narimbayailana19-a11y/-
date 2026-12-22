@@ -99,11 +99,19 @@ KK = """
 
 
 def pairs():
-    out = []
+    """Все (вопрос, ответ): факты с дополнительными формулировками (science_para.py) и короткие рецепты."""
+    from science_para import EXTRA
+    from recipes_data import RECIPES
+    out, keys = [], set()
     for block in (RU, EN, KK):
         for line in block.strip().split("\n"):
             qs, a = line.split(" => ")
-            out += [(q.strip(), a.strip()) for q in qs.split(" | ")]
+            qs = [q.strip() for q in qs.split(" | ")]
+            keys.add(qs[0])
+            out += [(q, a.strip()) for q in qs + EXTRA.get(qs[0], [])]
+    assert set(EXTRA) <= keys, set(EXTRA) - keys
+    for q, short, _ in RECIPES:
+        out += [(x, short[lg]) for lg in ("ru", "kk", "en") for x in q[lg]]
     return out
 
 
@@ -123,7 +131,7 @@ def main():
     ps = pairs()
     greet = [("Привет!", "Привет! Чем помочь?"), ("Hi!", "Hello! How can I help?"), ("Сәлем!", "Сәлем! Қалай көмектесейін?")]
     ids = []
-    for _ in range(40):
+    for _ in range(20):
         rnd.shuffle(ps)
         for q, a in ps:
             turns = list(rnd.choice(greet)) if rnd.random() < 0.15 else []
