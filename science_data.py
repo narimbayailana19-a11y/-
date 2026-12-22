@@ -107,6 +107,15 @@ def pairs():
     return out
 
 
+def vary(rnd, q):
+    """Та же просьба другими словами: чтобы модель узнавала вопрос не только по одной фразе."""
+    low = q[0].lower() + q[1:]
+    if any("а" <= c <= "я" for c in q.lower()) and not any(c in "әіңғүұқөһ" for c in q.lower()) and rnd.random() < 0.4:
+        return rnd.choice(["А ", "Скажи, ", "Расскажи, ", "Объясни, ", "Подскажи, ", "Привет! "]) + low
+    r = rnd.random()
+    return low if r < 0.1 else q.rstrip("?.") if r < 0.2 else q
+
+
 def main():
     from tokenizer import BPETokenizer, SEP, EOD
     tok = BPETokenizer.load("data/tokenizer3.json")

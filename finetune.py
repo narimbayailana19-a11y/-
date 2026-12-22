@@ -308,12 +308,18 @@ def train(steps=3000, batch=64, lr=3e-4, init="data/model_base.pt"):
     n_persona = batch // int(os.environ.get("PERSONA_DIV", 5))  # по умолчанию каждый пятый — про Аида и живой разговор
     n_kk = batch // int(os.environ.get("KK_DIV", 8))       # каждый восьмой — казахский «вопрос -> отзыв»
     n_multi = batch // int(os.environ.get("MULTI_DIV", 4))    # по умолчанию каждый четвёртый — знания, перевод и математика
+    sci, n_sci = [], 0
+    if os.environ.get("SCI_DIV"):   # факты о космосе, физике и природе (science_data.py) — своя доля пачки
+        from science_data import pairs, vary
+        sci = [e for e in (make_example([vary(rnd, q)], a, True) for _ in range(20) for q, a in pairs()) if e]
+        n_sci = batch // int(os.environ["SCI_DIV"])
+        print(f"фактов о природе: {len(sci):,}, в пачке {n_sci}")
     TOK_BUDGET = int(os.environ.get("TOK_BUDGET", 0))
     for step in range(1, steps + 1):
         cur = lr * min(1, step / int(os.environ.get("WARMUP", 100))) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
         for g in opt.param_groups:
             g["lr"] = cur
-        ex = (random.sample(data, batch - n_persona - n_kk - n_multi) + random.sample(persona, n_persona)
+        ex = (random.sample(data, batch - n_persona - n_kk - n_multi - n_sci) + random.sample(sci, n_sci) + random.sample(persona, n_persona)
               + random.sample(kk, n_kk) + random.sample(multi, n_multi))
         # порция делится на части (ACCUM), чтобы длинные примеры с окном 512 помещались в память
         opt.zero_grad(set_to_none=True)
