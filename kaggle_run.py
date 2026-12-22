@@ -9,6 +9,9 @@
   3. учит модель на видеокарте (hard_pretrain.py) до HOURS часов, каждые 90 минут сохраняя результат;
   4. каждое сохранение отправляет в ветку hard-out того же репозитория на GitHub
      (нужен секрет Kaggle GH_TOKEN — ключ GitHub с правом записи в этот репозиторий).
+
+Google Colab (T4): ключ из секретов Colab передаётся переменной GH_TOKEN, сеансы короче, поэтому
+HOURS=4 SAVE_MIN=30 DATA_SCALE=0.35. Повторный запуск продолжает с последнего сохранения в hard-out.
 """
 import glob
 import os
@@ -72,12 +75,22 @@ def main():
     t_start = time.time()
     if len(sys.argv) > 1 and sys.argv[1] == "push":
         return push()
+    import torch
+    if not torch.cuda.is_available() and not os.environ.get("ALLOW_CPU"):
+        sys.exit("Нет видеокарты. Colab: Среда выполнения → Сменить среду выполнения → T4 GPU. "
+                 "Kaggle: Settings → Accelerator → GPU T4 x2.")
     os.makedirs("data/ext", exist_ok=True)
     if token():
         os.environ["GH_TOKEN"] = token()   # чтобы и сохранения из hard_pretrain.py видели ключ
         sh(f"git ls-remote https://x-access-token:{token()}@github.com/{REPO}.git HEAD >/dev/null && echo ключ GitHub работает")
     # 1. стартовая модель и старые тексты — из частей
-    sh("cat ckpt/model.part* > data/model_init.pt")
+    if subprocess.run(f"git ls-remote --exit-code --heads https://github.com/{REPO}.git hard-out", shell=True,
+                      stdout=subprocess.DEVNULL).returncode == 0:   # есть прошлое сохранение — продолжаем с него
+        sh(f"rm -rf prev && git clone -q -b hard-out --depth 1 https://github.com/{REPO}.git prev")
+        sh("cat prev/part* > data/model_init.pt")
+        print("продолжаем с последнего сохранения (ветка hard-out)")
+    else:
+        sh("cat ckpt/model.part* > data/model_init.pt")
     for name in ("ru", "en", "kk", "math", "hard_chat"):
         for split in ("train", "val"):
             sh(f"cat bins/{name}_{split}.bin.part* > data/{name}_{split}.bin")
@@ -93,7 +106,7 @@ def main():
         with ThreadPoolExecutor(6) as ex:
             local = [f for f in ex.map(fetch, files) if os.path.exists(f)]
         if local:
-            sh(f"python prepare_hard.py {k} {' '.join(local)} --tokens {n:.0f} --procs 4")
+            sh(f"python prepare_hard.py {k} {' '.join(local)} --tokens {n * float(os.environ.get('DATA_SCALE', 1)):.0f} --procs {os.cpu_count() or 2}")
         for f in local:
             os.remove(f)
     # источники, которые не скачались, выкидываем из смеси
@@ -102,7 +115,7 @@ def main():
     # 3. обучение: всё оставшееся время, минус 25 минут на последнее сохранение и отправку
     left = HOURS * 60 - (time.time() - t_start) / 60 - 25
     env = (f"INIT=data/model_init.pt OUT=data/model_hard.pt MIX={mix} CTX=1024 MICRO=8 ACCUM=8 LR=2e-4 WARMUP=100 "
-           f"TIME_MIN={left:.0f} SAVE_MIN=90 SAVE_HALF=1 ON_SAVE='python kaggle_run.py push'")
+           f"TIME_MIN={left:.0f} SAVE_MIN={os.environ.get('SAVE_MIN', 90)} SAVE_HALF=1 ON_SAVE='python kaggle_run.py push'")
     sh(f"{env} python -u hard_pretrain.py 2>&1 | tee data/hard_log.txt")
     push()
     sh("cp data/model_hard.pt /kaggle/working/ 2>/dev/null; cp data/hard_log.txt /kaggle/working/ 2>/dev/null; true")
