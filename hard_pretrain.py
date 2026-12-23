@@ -103,6 +103,7 @@ opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.1}, {"params": no_d
 
 # учитель (необязательно): на всём, кроме источников NO_KD, ответы держим близко к нему — чтобы не разучиваться
 TEACHER, KD_W, NO_KD = None, float(os.environ.get("KD_W", 1.0)), os.environ.get("NO_KD", "sci").split(",")
+KD_CTX = int(os.environ.get("KD_CTX", 384))   # учитель обучен на коротких текстах: сверяемся с ним только в начале окна
 if os.environ.get("TEACHER"):
     tk = torch.load(os.environ["TEACHER"], map_location="cpu")
     TEACHER = GPT(Config(**tk["cfg"]))
@@ -122,8 +123,8 @@ def train_step():
             keep = [i for i, k in enumerate(src) if k not in NO_KD]
             if TEACHER is not None and keep:
                 with torch.no_grad():
-                    tl, _ = TEACHER(x[keep])
-                kl = F.kl_div(F.log_softmax(logits[keep].float(), -1), F.log_softmax(tl.float(), -1),
+                    tl, _ = TEACHER(x[keep][:, :KD_CTX])
+                kl = F.kl_div(F.log_softmax(logits[keep][:, :KD_CTX].float(), -1), F.log_softmax(tl.float(), -1),
                               log_target=True, reduction="none").sum(-1)
                 loss = loss + KD_W * kl.mean() * len(keep) / len(src)
         scaler.scale(loss / ACCUM).backward()
