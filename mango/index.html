@@ -92,8 +92,8 @@ button:disabled{opacity:.4;cursor:default;filter:none;transform:none}
 .dbtn.on{background:#ffd54a;transform:scale(.94)}
 @media(max-width:430px){#drone .dinfo{min-width:112px}#drone .dtop{gap:5px;padding:7px}}
 @media(pointer:coarse){#dZone,#dJoy{display:block}#drone .dalt{display:flex}#drone .dhint{display:none}}
-@media(max-width:760px){#bBee .lbl,#bWx .lbl{display:none}}
-.tools .tic{display:none}@media(max-width:760px){.tools .tic{display:inline}#bWaterAll .lbl,#bFeedAll .lbl,#bSound .lbl{display:none}}
+@media(max-width:1000px){#bBee .lbl,#bWx .lbl{display:none}}
+.tools .tic{display:none}@media(max-width:1000px){.tools .tic{display:inline}#bWaterAll .lbl,#bFeedAll .lbl,#bSound .lbl{display:none}}
 body.drone #top,body.drone #bar,body.drone #panel{display:none!important}
 #toasts{position:fixed;top:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:9}
 .toast{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:8px 14px;border-radius:20px;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out;white-space:normal;max-width:calc(100vw - 28px);text-align:center;line-height:1.3}
@@ -420,6 +420,26 @@ class FX{
 const rv=(s=1)=>new V3((Math.random()-.5)*s,(Math.random()-.5)*s,(Math.random()-.5)*s);
 const fx=new FX(scene,camera,1500,false),fxa=new FX(scene,camera,900,true);
 
+/* ================= свет фонарей ================= */
+// карта тёплых пятен вокруг фонарей (вид сверху): один раз запекается и освещает траву, песок, стволы, камни, Пушу — без дорогих источников света
+const GLN=320,GLS=94.08,glowA=new Uint8Array(GLN*GLN),glowTex=new THREE.DataTexture(glowA,GLN,GLN,THREE.RedFormat);glowTex.magFilter=glowTex.minFilter=THREE.LinearFilter;glowTex.needsUpdate=true;
+const glowU={t:{value:glowTex},k:{value:0}};
+const GLOW_GLSL=`uniform sampler2D uGlT;uniform float uGlK;vec3 lampGlow(vec3 p){vec2 q=(p.xz-vec2(${WCX}.,${WCZ}.))/${GLS}+.5;if(uGlK<.01||q.x<0.||q.y<0.||q.x>1.||q.y>1.)return vec3(0.);return vec3(1.,.60,.29)*texture2D(uGlT,q).r*uGlK*exp(-max(p.y-1.1,0.)*.75);}`;
+function glowBake(L){const F=new Float32Array(GLN*GLN),D=GLS/GLN;for(const[x,z,r,a]of L){const ci=(x-WCX+GLS/2)/D-.5,cj=(z-WCZ+GLS/2)/D-.5,R=Math.ceil(r*3.2/D);
+  for(let j=Math.max(0,Math.floor(cj-R));j<=Math.min(GLN-1,cj+R);j++)for(let i=Math.max(0,Math.floor(ci-R));i<=Math.min(GLN-1,ci+R);i++){const d2=((i-ci)**2+(j-cj)**2)*D*D/(r*r);F[j*GLN+i]+=a*Math.exp(-d2*1.1)+a*.22*Math.exp(-d2*.32)}}
+ for(let k=0;k<F.length;k++)glowA[k]=255*(1-Math.exp(-F[k]));glowTex.needsUpdate=true}
+function glowInject(sh){sh.uniforms.uGlT=glowU.t;sh.uniforms.uGlK=glowU.k;
+ sh.vertexShader='varying vec3 vGW;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+ {vec4 gw=vec4(transformed,1.);
+ #ifdef USE_INSTANCING
+ gw=instanceMatrix*gw;
+ #endif
+ vGW=(modelMatrix*gw).xyz;}`);
+ sh.fragmentShader='varying vec3 vGW;\n'+GLOW_GLSL+'\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight+=diffuseColor.rgb*lampGlow(vGW);\n#include <opaque_fragment>')}
+// все обычные материалы получают свет фонарей сами
+{const df=sh=>glowInject(sh);Object.defineProperty(THREE.MeshStandardMaterial.prototype,'onBeforeCompile',{configurable:true,get(){return this._obc||df},
+ set(f){this._obc=(sh,r)=>{f.call(this,sh,r);glowInject(sh)};this.customProgramCacheKey=()=>f.toString()}})}
+
 /* ================= небо, свет, вода ================= */
 const skyU={uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSun:{value:new V3(0,1,0)},uSunCol:{value:new THREE.Color()},uNight:{value:0},uTime:gTime};
 const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyU,
@@ -430,10 +450,13 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),new THREE.ShaderMat
  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
  float fb(vec2 p){float a=.5,r=0.;for(int i=0;i<4;i++){r+=a*vn(p);p=p*2.03+7.1;a*=.5;}return r;}
  void main(){vec3 d=normalize(vD);float y=max(d.y,0.);vec3 c=mix(uHor,uTop,pow(y,.5));c=mix(c,uHor*.75,clamp(-d.y*4.,0.,1.));
- float s=max(dot(d,normalize(uSun)),0.);c+=uSunCol*(pow(s,6.)*.25+pow(s,60.)*.5)+uSunCol*smoothstep(.9986,.9993,s)*8.;
+ float s=max(dot(d,normalize(uSun)),0.);c+=uSunCol*(pow(s,6.)*.25+pow(s,60.)*.5)+uSunCol*smoothstep(.9986,.9993,s)*8.*mix(1.,.45+.5*smoothstep(.3,.62,fb(d.xy*38.+d.z*17.)),uNight);
  // перистые облака, плывущие высоко
  if(d.y>.02){vec2 cp=d.xz/(d.y+.12)*1.1+uTime*.004;float f=fb(cp*vec2(1.,1.7)+fb(cp*1.3)*.8);float ci=smoothstep(.5,.92,f)*smoothstep(.02,.3,d.y);c=mix(c,mix(uHor,vec3(1.),.35)*(1.-uNight*.7)+uSunCol*pow(s,5.)*.25,ci*.55*(1.-uNight*.6));}
- vec3 q=floor(d*220.);float st=step(.996,h(q));float tw=.5+.5*sin(uTime*2.5+h(q+3.)*60.);c+=vec3(st*tw*uNight*1.6)*smoothstep(0.,.2,d.y);
+ if(uNight>.01&&d.y>0.){float hz=smoothstep(.02,.3,d.y),mw=exp(-pow(dot(d,normalize(vec3(.5,.45,-.74)))*3.6,2.));vec3 st=vec3(0.);
+  for(int i=0;i<2;i++){float m=i==0?95.:190.;vec3 g=d*m,q=floor(g),f=fract(g)-.5;float r=h(q+float(i)*31.);if(r>.955-mw*.03){float r2=h(q+7.),sz=mix(.2,.46,r2*r2);
+   float a=smoothstep(sz,0.,length(f-(vec3(h(q+1.),h(q+2.),h(q+5.))-.5)*.25));st+=mix(vec3(.72,.82,1.),vec3(1.,.88,.7),h(q+9.))*a*a*(.7+.3*sin(uTime*(1.+r2*2.)+r2*60.))*(i==0?4.5:2.6);}}
+  c+=st*hz*uNight*(1.-smoothstep(.99,.998,s));c+=vec3(.045,.055,.10)*mw*(.35+fb(d.xz*5./(d.y+.4)))*hz*uNight;}
  gl_FragColor=vec4(c,1.);}`}));
 sky.renderOrder=-1;scene.add(sky);
 const hemi=new THREE.HemisphereLight(0xbfe3ff,0x5a7a3a,1.4);
@@ -453,11 +476,11 @@ function updateSky(){
  const moon=el<0;const L=moon?sunDir.clone().negate():sunDir;skyU.uSun.value.copy(L);
  skyU.uSunCol.value.set(moon?0x9fb4ff:0xffd8a0).multiplyScalar(moon?.5*nightK:1).lerp(new THREE.Color(0xff7a30),moon?0:dusk*.6);
  sun.position.copy(L).multiplyScalar(70);{const sc=onIsl2()?C2:ZERO3;sun.target.position.copy(sc);sun.position.add(sc)}
- sun.intensity=moon?.9*nightK:3.4*smooth(-.02,.18,el);sun.color.set(0xfff2e0).lerp(new THREE.Color(0xff9050),dusk*.8);if(moon)sun.color.set(0x8fa8ff);
- hemi.intensity=lerp(1.0,1.75,dayK);hemi.color.copy(tc2).lerp(new THREE.Color(0xffffff),.3);hemi.groundColor.set(0x7a9450).lerp(new THREE.Color(0x1a2238),nightK);
+ sun.intensity=moon?1.55*nightK:3.4*smooth(-.02,.18,el);sun.color.set(0xfff2e0).lerp(new THREE.Color(0xff9050),dusk*.8);if(moon)sun.color.set(0x8fa8ff);
+ hemi.intensity=lerp(1.0,1.75,dayK);hemi.color.copy(tc2).lerp(new THREE.Color(0xffffff),lerp(.3,.2,nightK));hemi.groundColor.set(0x7a9450).lerp(new THREE.Color(0x1a2238),nightK);
  renderer.toneMappingExposure=lerp(1.25,.86,dayK);
  lanternMat.emissiveIntensity=nightK*5+dusk*1.5;
- grassU.uLight.value.set(1,1,1).multiplyScalar(lerp(.32,1,dayK)).lerp(new THREE.Color(.25,.32,.55),nightK*.5);
+ grassU.uLight.value.set(1,1,1).multiplyScalar(lerp(.32,1,dayK)).lerp(new THREE.Color(.10,.155,.27),nightK);glowU.k.value=mode==='garden'?(nightK+dusk*.25)*2.3:0;
  const hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0');
  const part=hr<5?'ночь':hr<11?'утро':hr<17?'день':hr<22?'вечер':'ночь';
  clockText=`${hh}:${mm} · ${part} · день ${1+Math.floor((now()-S.born)/DAY)} на острове`;
@@ -516,22 +539,22 @@ function wUpdate(dt){if(wCalm)return;wAcc+=dt;let n=0;while(wAcc>=1/60&&n<3){wSt
  // вода успокоилась — расчёт засыпает до следующего касания
  if(mx<.0025&&performance.now()-wLive>4000){wCalm=true;for(const A of[wA,wB,wL,wL2,wF,wHalf])A.fill(0)}
  wTex.needsUpdate=true}
-const waterU={uH:{value:wTex},uWS:{value:WS},uWC:{value:new THREE.Vector2(WCX,WCZ)},uI2:{value:new V3(C2.x,C2.z,0)},uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uDay:{value:1},uRip:{value:[...Array(12)].map(()=>new THREE.Vector4(0,0,-99,0))}};
+const waterU={uH:{value:wTex},uWS:{value:WS},uWC:{value:new THREE.Vector2(WCX,WCZ)},uI2:{value:new V3(C2.x,C2.z,0)},uTime:gTime,uSun:skyU.uSun,uSunCol:skyU.uSunCol,uHor:skyU.uHor,uTop:skyU.uTop,uGlT:glowU.t,uGlK:glowU.k,uDay:{value:1},uRip:{value:[...Array(12)].map(()=>new THREE.Vector4(0,0,-99,0))}};
 const ISL_GLSL=`uniform vec2 uWC;uniform vec3 uI2;vec2 islP(vec2 p){vec2 q=p-uI2.xy;if(uI2.z>.5&&length(q)/1.3<length(p))return q/1.3;return p;}`;
 // сетка моря: густая вокруг островов, редкая у горизонта
-const waterG=(()=>{const ax=[];for(let v=-48;v<=48.01;v+=.6)ax.push(v);let st=.6,v=48;while(v<165){st*=1.16;v+=st;ax.push(v);ax.unshift(-v)}const n=ax.length,g=new THREE.PlaneGeometry(1,1,n-1,n-1).rotateX(-Math.PI/2),P=g.attributes.position;
+const waterG=(()=>{const ax=[];for(let v=-48;v<=48.01;v+=.6)ax.push(v);let st=.6,v=48;while(v<840){st*=1.2;v+=st;ax.push(v);ax.unshift(-v)}const n=ax.length,g=new THREE.PlaneGeometry(1,1,n-1,n-1).rotateX(-Math.PI/2),P=g.attributes.position;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++)P.setXYZ(j*n+i,ax[i]+WCX,0,ax[j]+WCZ);g.computeBoundingSphere();return g})();
 const water=new THREE.Mesh(waterG,new THREE.ShaderMaterial({uniforms:waterU,transparent:true,
  vertexShader:`uniform float uTime,uWS;uniform sampler2D uH;varying vec3 vW;varying vec2 vP;${ISL_GLSL}${SEA_GLSL}
- void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xz;float r=length(islP(w.xz));vec3 g=gerst(w.xz,uTime)*seaAmp(r);
+ void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xz;float r=length(islP(w.xz));vec3 g=gerst(w.xz,uTime)*seaAmp(r)*(1.-smoothstep(60.,130.,r));
  vec2 su=(w.xz-uWC+uWS*.5)/uWS;if(su.x>0.&&su.y>0.&&su.x<1.&&su.y<1.)w.y+=texture2D(uH,su).r*.45;
  w.xyz+=g;w.y+=shoreH(vP,r,uTime);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
- fragmentShader:`uniform vec3 uSun,uSunCol,uHor,uTop;uniform float uTime,uDay,uWS;uniform sampler2D uH;uniform vec4 uRip[12];varying vec3 vW;varying vec2 vP;${ISL_GLSL}${SEA_GLSL}
+ fragmentShader:`uniform vec3 uSun,uSunCol,uHor,uTop;uniform float uTime,uDay,uWS;uniform sampler2D uH;uniform vec4 uRip[12];varying vec3 vW;varying vec2 vP;${GLOW_GLSL}${ISL_GLSL}${SEA_GLSL}
  float h2(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  vec3 nd(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f),du=6.*f*(1.-f);float a=h2(i),b=h2(i+vec2(1.,0.)),c=h2(i+vec2(0.,1.)),d=h2(i+1.);
   return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx));}
  void main(){float dist=length(cameraPosition-vW),fd=1./(1.+dist*.035);vec2 ip=islP(vP);float r=length(ip);
- vec2 sl=gerstN(vP,uTime)*seaAmp(r);
+ vec2 sl=gerstN(vP,uTime)*seaAmp(r)/(1.+max(dist-60.,0.)*.012);
  // накат у берега: наклон вдоль радиуса, передний склон круче
  {float u=shorePh(vP,r,uTime),A=shoreA(vP,r,uTime);sl+=ip/max(r,.01)*A*1.35*cos(u+.55*sin(u))*(1.+.55*cos(u));}
  // мелкая ветровая рябь тремя слоями; вдали гаснет, чтобы вода не мерцала
@@ -548,12 +571,14 @@ const water=new THREE.Mesh(waterG,new THREE.ShaderMaterial({uniforms:waterU,tran
  // толща воды: красный свет поглощается первым, поэтому мель бирюзовая, а глубина синяя
  float dep=max(vW.y-bedY(r),0.),path=dep*(1.+.6*(1.-max(v.y,0.)));
  vec3 ab=exp(-path*vec3(1.5,.32,.26));vec3 base=mix(vec3(.004,.085,.21),vec3(.16,.80,.68),ab)*mix(vec3(1.),vec3(.6,.95,1.),smoothstep(0.,1.2,path));base*=(.92+.16*a2.x)*lk;
+ // ночью вода не светится сама: тёмно-синяя, бирюза едва угадывается
+ float nt=1.-uDay;base=mix(base,mix(vec3(.004,.012,.035),vec3(.018,.06,.095),ab.g),nt*.85);base+=vec3(.5,.6,.5)*lampGlow(vec3(vW.x,0.,vW.z))*.35;
  float al=clamp(1.-exp(-path*2.3),0.,1.);al=mix(al,1.,smoothstep(16.6,18.2,r));
  // солнечные зайчики на песчаном дне
  {vec2 c=vP*1.5+sl*1.2;vec3 q1=nd(c+uTime*.45),q2=nd(c*1.3-uTime*.38+7.);float ca=pow(1.-abs(q1.x-q2.x),9.);base+=uSunCol*vec3(.55,.75,.6)*ca*.24*uDay*exp(-dep*1.7)*max(uSun.y,0.);}
  // отражение неба по Френелю
  vec3 rd=reflect(-v,n);rd.y=abs(rd.y);float fr=.02+.98*pow(1.-max(dot(n,v),0.),5.);vec3 c=mix(base,mix(uHor,uTop,sqrt(clamp(rd.y,0.,1.))*.75),fr);al=max(al,fr);
- vec3 l=normalize(uSun),hv=normalize(l+v);float sp=pow(max(dot(n,hv),0.),300.)*4.5+pow(max(dot(n,hv),0.),40.)*.1;c+=uSunCol*sp;al=min(1.,al+sp);
+ vec3 l=normalize(uSun),hv=normalize(l+v);float sp=pow(max(dot(n,hv),0.),300.)*4.5+pow(max(dot(n,hv),0.),40.)*.1;sp*=1.+nt*.9;sp+=nt*pow(max(dot(n,hv),0.),110.)*.45;c+=uSunCol*sp;al=min(1.,al+sp);
  // свет просвечивает сквозь гребни
  c+=vec3(.02,.17,.14)*max(0.,vW.y+.32)*uSunCol*(1.+1.5*pow(max(dot(-v,l),0.),3.));
  // пена: кромка наката, гребень перед берегом, след брызг, барашки
@@ -563,8 +588,8 @@ const water=new THREE.Mesh(waterG,new THREE.ShaderMaterial({uniforms:waterU,tran
  f+=smoothstep(.55,.03,dep)*smoothstep(.74,.98,cell)*.3;
  if(fm>.01){float b1=1.-abs(nd(vP*6.1+a1.yz*.3).x*2.-1.),b2=1.-abs(nd(vP*11.+3.).x*2.-1.);f+=smoothstep(.0,.3,fm-.95+max(b1,b2*.92)*.62+lace*.3)*.8;}+clamp(rf,0.,1.);
  f+=smoothstep(.2,.36,vW.y+.32+(a1.x-.5)*.12)*smoothstep(.45,.75,lace)*.45*smoothstep(20.,30.,r);
- f=clamp(f,0.,1.)*smoothstep(0.,.006,dep);c=mix(c,vec3(.95,.98,1.)*clamp(lum*1.3+.15,.2,1.),f*.85);al=max(al,f*.9);
- c*=1.+clamp(dot(rl,normalize(cameraPosition.xz-vW.xz+.001))*.55+hh*.5,-.45,.6);c=mix(c,uHor*.9,smoothstep(50.,190.,dist));gl_FragColor=vec4(c,al);}`}));
+ f=clamp(f,0.,1.)*smoothstep(0.,.006,dep);c=mix(c,mix(vec3(.95,.98,1.),vec3(.42,.58,.95),nt)*clamp(lum*1.3+.15,.2,1.),f*.85);al=max(al,f*.9);
+ c*=1.+clamp(dot(rl,normalize(cameraPosition.xz-vW.xz+.001))*.55+hh*.5,-.45,.6);{vec3 hz=normalize(vec3(-v.x,0.,-v.z));float s=max(dot(hz,l),0.);vec3 sk=uHor+uSunCol*(pow(s,6.)*.25+pow(s,60.)*.5);c=mix(c,sk*.86,smoothstep(50.,420.,dist));}gl_FragColor=vec4(c,al);}`}));
 water.renderOrder=-1;
 water.position.y=-.32;scene.add(water);
 
@@ -713,19 +738,19 @@ const ZERO3=new V3(),BDIR=C2.clone().normalize(),BANG=Math.atan2(BDIR.z,BDIR.x),
 const angNear=(a,b,w)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<w;
 function onIsl2(){return S.isl2&&controls.target.distanceTo(C2)<controls.target.length()}
 const _wt=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);_wt.needsUpdate=true;
-const grassU={uSM:{value:_wt},uSMx:{value:sun.shadow.matrix},uSh:{value:1},uTime:gTime,uSnow:{value:0},uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PLOT_POS.map(p=>new V3(p.x,p.z,0))}};
+const grassU={uGlT:glowU.t,uGlK:glowU.k,uSM:{value:_wt},uSMx:{value:sun.shadow.matrix},uSh:{value:1},uTime:gTime,uSnow:{value:0},uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PLOT_POS.map(p=>new V3(p.x,p.z,0))}};
 {const bg=new THREE.PlaneGeometry(.085,.5,2,3);bg.translate(0,.25,0);const p=bg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),x=p.getX(i);p.setX(i,x*(1-y/.52));p.setZ(i,(x===0?.008:0)+.07*(y/.5)*(y/.5))}bg.computeVertexNormals();
  const N=10000,gm=new THREE.ShaderMaterial({uniforms:grassU,side:THREE.DoubleSide,
   vertexShader:`#include <packing>
-  attribute vec2 aN;uniform float uTime,uSh;uniform vec3 uTrees[${PLOTS}];uniform sampler2D uSM;uniform mat4 uSMx;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;varying float vL;varying float vG;
+  attribute vec2 aN;uniform float uTime,uSh;uniform vec3 uTrees[${PLOTS}];uniform sampler2D uSM;uniform mat4 uSMx;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;varying float vL;varying float vG;varying vec3 vGw;
   float sh(vec2 q,float z){return step(z,unpackRGBAToDepth(texture2D(uSM,q)));}
   void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vec4 b=modelMatrix*instanceMatrix*vec4(0.,.2,0.,1.);vH=position.y/.5;vX=uv.x;vR=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);vR2=fract(sin(dot(instanceMatrix[3].xz,vec2(39.3468,11.135)))*24634.6345);
   // порывы ветра катятся по траве волнами
   float gu=sin(b.x*.35+b.z*.21-uTime*1.25+sin(b.z*.3)*1.3);vG=gu*.5+.5;float wd=gu*.6+sin(uTime*2.7+w.x*.9-w.z*.4+vR*3.)*.22;w.x+=wd*.17*vH*vH;w.z+=wd*.09*vH*vH;w.y-=abs(wd)*.03*vH*vH;
   vS=uTrees[int(aN.x)].z*aN.y;
   vL=1.;vec4 q=uSMx*b;if(uSh>.01&&q.x>.002&&q.y>.002&&q.x<.998&&q.y<.998){float z=q.z-.0025,e=.0016;vL=(sh(q.xy+vec2(e,0.),z)+sh(q.xy-vec2(e,0.),z)+sh(q.xy+vec2(0.,e),z)+sh(q.xy-vec2(0.,e),z))*.25;}
-  vL=mix(1.,vL,uSh);gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform vec3 uLight;uniform float uSnow;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;varying float vL;varying float vG;
+  vGw=b.xyz;vL=mix(1.,vL,uSh);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform vec3 uLight;uniform float uSnow;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;varying float vL;varying float vG;varying vec3 vGw;${GLOW_GLSL}
   void main(){vec3 hi=vec3(.2,.43,.06)+vR*vec3(.09,.06,0.);
    hi=mix(hi,vec3(.13,.38,.12),step(.72,vR2)*.6);hi=mix(hi,vec3(.33,.46,.08),step(.86,fract(vR2*7.))*.6);
    vec3 c=mix(vec3(.055,.17,.03),hi,smoothstep(0.,.95,vH));
@@ -733,7 +758,7 @@ const grassU={uSM:{value:_wt},uSMx:{value:sun.shadow.matrix},uSh:{value:1},uTime
    c=mix(c,vec3(.38,.33,.14)*(.55+.45*vH),step(.975,vR2)*.8);
    float e=abs(vX-.5)*2.;c*=.94+.14*(1.-smoothstep(0.,.18,e));c*=1.-.12*smoothstep(.7,1.,e);
    c*=1.+.22*vG*vH;c+=vec3(.05,.07,.0)*vH*vH*vL;
-   c*=uLight*(1.-vS*.18)*mix(vec3(.42,.52,.6),vec3(1.12),vL);c=mix(c,vec3(.9,.93,.98)*max(uLight.g,.3)*(.6+.4*vL),uSnow*(.25+.6*vH)*(.7+.3*vR));gl_FragColor=vec4(c,1.);}`});
+   vec3 c0=c;c*=uLight*(1.-vS*.18)*mix(vec3(.42,.52,.6),vec3(1.12),vL);c+=(c0+vec3(.06,.03,0.)*vH)*lampGlow(vGw)*(.35+.65*vH)*.8;c=mix(c,vec3(.9,.93,.98)*max(uLight.g,.3)*(.6+.4*vL),uSnow*(.25+.6*vH)*(.7+.3*vR));gl_FragColor=vec4(c,1.);}`});
  grassMat=gm;grassGeo=bg;const im=new THREE.InstancedMesh(bg,gm,N);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
  for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9||Math.hypot(P.x-3.6,P.z-2.4)<1.6||onBr(P))continue;
   Q.setFromAxisAngle(UP,ISL()*TAU);const s=.6+ISL()*.9;Sv.set(1,s,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
@@ -2075,7 +2100,7 @@ $('bFeedAll').onclick=()=>{audio();const L=S.plots.map((pl,i)=>({pl,i})).filter(
 $('bWaterAll').onclick=()=>{audio();let n=0,l=0;S.plots.forEach((pl,i)=>{if(pl){if(now()>pl.wet)l++;waterPlot(i,true);n++}});if(n){sfx.water();toast(l?`Полито деревьев: ${n} · забота +${l}`:`Полито деревьев: ${n}`)}else toast('Пока нечего поливать');panelSig=''};
 $('bHelp').onclick=()=>modal({title:'Как играть',text:'Всё растёт в реальном времени, даже когда остров закрыт.',list:['Нажми на грядку и посади семя. До первого урожая — ровно 7 дней.','Над деревом появляется капля — оно хочет пить, мешочек — просит удобрение. Нажми на значок.','С хорошим уходом дерево растёт ровно 7 дней. От жажды рост замедляется втрое, без подкормки — на треть, а листья вянут.','Вода держится 8 часов, удобрение — 36 часов. Каждые 3 заботы в нужный момент дают +1 плод.','Первые мешки удобрения бесплатно лежат в будке у колодца. Потом за каждый съеденный фрукт сразу дают 3 мешка.','Спелые плоды светятся. Нажми — и плод в корзине. Новый вырастет за сутки.','Манго ешь кусочками до косточки, а косточку сажай.','5 собранных манго открывают кокос: его раскалывают, потом сажают или пьют сок и едят мякоть.','5 кокосов открывают апельсин и мандарин: чисти кожуру и ешь дольки.','Колодец в центре поливает все деревья сразу.','На пляже появляются ракушки, над водой выпрыгивают рыбки (нажми на рыбку в прыжке — поймаешь), а мимо острова иногда проплывает бутылка с письмом и подарком. Всё копится в «Коллекции», за достижения дают удобрение.','По саду гуляет шиншилла Пуша: она ходит вокруг ближайшего дерева или семечка, а если выбрать грядку — вокруг неё. Нажми на Пушу, чтобы погладить, и корми гранулами из лавки — они бесплатны. Сытая Пуша иногда радостно кружится.','На конце пирса лежат плоские камешки — нажми на них и пускай блинчики свайпом к морю. Самый дальний бросок — не изо всех сил.','Нажми на океан — всплеск, круги и брызги. Зажми палец на воде и веди — за ним побежит след. Иногда выпрыгивают рыбки.'],btns:[{label:'Понятно'}]});
 function sndLbl(){const b=$('bSound');b.querySelector('.lbl').textContent=S.sound?'Звук':'Без звука';b.querySelector('.tic').textContent=S.sound?'🔊':'🔇';b.title=S.sound?'Звук включён':'Звук выключен'}sndLbl();
-$('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<760)$('bCol').textContent='🐚';
+$('bCol').onclick=()=>{audio();openCollection()};if(innerWidth<1000)$('bCol').textContent='🐚';
 
 /* ================= ввод ================= */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
@@ -2371,8 +2396,8 @@ camera.position.multiplyScalar(camK());
 PLOTS&&S.plots.forEach((_,i)=>syncPlot(i));
 /* ================= новый остров: поднять и перелетать ================= */
 let brM=0;function bridgeMerge(){if(brM)return;brM=1;mergeStatic(bridge,o=>o!==bridgeDeck)}
-function showIsl2(on){isl2.visible=bridge.visible=on;plots.forEach((o,i)=>{if(isIsl2(i))o.g.visible=on});waterU.uI2.value.z=on?1:0;wMask();islLabel()}
-function islLabel(){const b=$('bIsl');b.textContent=innerWidth<760?'🏝':!S.isl2?'Новый остров':onIsl2()?'К дому':'Большой остров'}
+function showIsl2(on){isl2.visible=bridge.visible=on;plots.forEach((o,i)=>{if(isIsl2(i))o.g.visible=on});waterU.uI2.value.z=on?1:0;wMask();glowBake([...PLOT_LP.filter(q=>on||!isIsl2(q.i)).map(q=>[q.p.x,q.p.z,1.25,1.1]),[well.position.x,well.position.z,1.7,1],...(on?[[HOUSE.HW.x,HOUSE.HW.z,1.9,1]]:[])]);islLabel()}
+function islLabel(){const b=$('bIsl');b.textContent=innerWidth<1000?'🏝':!S.isl2?'Новый остров':onIsl2()?'К дому':'Большой остров'}
 function flyIsl(two){select(-1);focusGoal={t:(two?C2.clone():new V3(0,0,0)).setY(1.6),d:(two?34:26)*camK()};setTimeout(islLabel,1600)}
 function modalIsl(){modal({ico:'mango',title:'Новый остров',text:'Рядом в море есть мель. Позови остров: он поднимется из воды, и к нему протянется мост. На нём 27 новых грядок — места хватит на целый сад. Бесплатно!',btns:[{label:'Поднять остров',fn:raiseIsl},{label:'Позже',cls:'ghost'}]})}
 $('bIsl').onclick=()=>{audio();if(!S.isl2)modalIsl();else flyIsl(!onIsl2())};
