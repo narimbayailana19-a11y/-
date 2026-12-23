@@ -11,6 +11,7 @@ import time
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from model import GPT, Config
 
@@ -100,13 +101,31 @@ no_decay = [q for q in model.parameters() if q.dim() < 2]
 opt = torch.optim.AdamW([{"params": decay, "weight_decay": 0.1}, {"params": no_decay, "weight_decay": 0.0}],
                         lr=LR, betas=(0.9, 0.95))
 
+# учитель (необязательно): на всём, кроме источников NO_KD, ответы держим близко к нему — чтобы не разучиваться
+TEACHER, KD_W, NO_KD = None, float(os.environ.get("KD_W", 1.0)), os.environ.get("NO_KD", "sci").split(",")
+if os.environ.get("TEACHER"):
+    tk = torch.load(os.environ["TEACHER"], map_location="cpu")
+    TEACHER = GPT(Config(**tk["cfg"]))
+    TEACHER.load_state_dict({k: v.float() for k, v in tk["model"].items()})
+    TEACHER.to(DEV).eval().requires_grad_(False)
+    print(f"учитель: {os.environ['TEACHER']}, вес KL {KD_W}, без него: {NO_KD}", flush=True)
+
+
 def train_step():
     tot = 0.0
     for _ in range(ACCUM):
-        x, y = batch(train, np.random.choice(names, MICRO, p=p))
+        src = np.random.choice(names, MICRO, p=p)
+        x, y = batch(train, src)
         with torch.autocast(DEV, dtype=AMP):
-            _, loss = fwd(x, y)
+            logits, loss = fwd(x, y)
             loss = loss.mean()
+            keep = [i for i, k in enumerate(src) if k not in NO_KD]
+            if TEACHER is not None and keep:
+                with torch.no_grad():
+                    tl, _ = TEACHER(x[keep])
+                kl = F.kl_div(F.log_softmax(logits[keep].float(), -1), F.log_softmax(tl.float(), -1),
+                              log_target=True, reduction="none").sum(-1)
+                loss = loss + KD_W * kl.mean() * len(keep) / len(src)
         scaler.scale(loss / ACCUM).backward()
         tot += loss.item() / ACCUM
     scaler.unscale_(opt)
