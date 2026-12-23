@@ -11,3 +11,17 @@
 сохранено на Google Диск: /tmp/claude-0/-home-user/2d9a6ee2-0dca-5116-ad89-df9471189332/scratchpad/kg/drive
 $ split -b 90m -d data/model_hard.pt out/part
 $ cp data/hard_log.txt out/ 2>/dev/null; true
+$ cd out && (test -d .git || (git init -q && git checkout -q -b hard-out)) && git add -A && git -c user.name=kaggle -c user.email=kaggle@localhost commit -q -m 'AID 1 Hard checkpoint' --allow-empty && git push -q -f https://x-access-token:***@github.com/narimbayailana19-a11y/-.git hard-out
+fatal: expected 'acknowledgments', received 'packfile'
+warning: push negotiation failed; proceeding anyway with push
+remote: warning: See https://gh.io/lfs for more information.        
+remote: warning: File part00 is 90.00 MB; this is larger than GitHub's recommended maximum file size of 50.00 MB        
+remote: warning: File part01 is 90.00 MB; this is larger than GitHub's recommended maximum file size of 50.00 MB        
+remote: warning: File part02 is 56.50 MB; this is larger than GitHub's recommended maximum file size of 50.00 MB        
+remote: warning: GH001: Large files detected. You may want to try Git Large File Storage - https://git-lfs.github.com.        
+remote: 
+remote: Create a pull request for 'hard-out' on GitHub by visiting:        
+remote:      https://github.com/narimbayailana19-a11y/-/pull/new/hard-out        
+remote: 
+после: sci 0.437 (+0.041), hard_chat 1.913 (+0.017), ru 4.127 (-0.374), en 3.230 (-0.051), kk 5.710 (-0.345), math 0.946 (-0.097)
+готово: 76 шагов, 0.0 млн токенов
