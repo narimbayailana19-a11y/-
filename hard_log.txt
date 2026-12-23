@@ -1,0 +1,13 @@
+параметров 123.9 млн; окно 128, пачка 2×1; токенов в источниках: sci 1.8 млн (0.04), hard_chat 101.6 млн (0.25), ru 51.4 млн (0.07), en 14.5 млн (0.03), kk 19.7 млн (0.02), math 8.0 млн (0.01)
+учитель: data/teacher.pt, вес KL 1.0, без него: ['sci', 'hard_wiki_ru', 'hard_wiki_kk', 'hard_wiki_en', 'hard_fwedu', 'hard_fw2_kk']
+до: sci 0.396, hard_chat 1.896, ru 4.501, en 3.281, kk 6.055, math 1.044
+шаг 10 loss 2.277 lr 1.1e-05 | 0.1 мин, 20 тыс. токенов/мин
+шаг 20 loss 2.803 lr 2.1e-05 | 0.3 мин, 20 тыс. токенов/мин
+шаг 30 loss 2.113 lr 3.1e-05 | 0.4 мин, 20 тыс. токенов/мин
+шаг 40 loss 2.303 lr 4.1e-05 | 0.5 мин, 20 тыс. токенов/мин
+шаг 50 loss 0.922 lr 5.1e-05 | 0.6 мин, 20 тыс. токенов/мин
+шаг 60 loss 2.704 lr 6.1e-05 | 0.8 мин, 20 тыс. токенов/мин
+шаг 70 loss 4.641 lr 7.1e-05 | 0.9 мин, 20 тыс. токенов/мин
+сохранено на Google Диск: /tmp/claude-0/-home-user/2d9a6ee2-0dca-5116-ad89-df9471189332/scratchpad/kg/drive
+$ split -b 90m -d data/model_hard.pt out/part
+$ cp data/hard_log.txt out/ 2>/dev/null; true
