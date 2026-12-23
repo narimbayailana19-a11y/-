@@ -158,6 +158,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: man
 .send:disabled { opacity: 0.35; cursor: default; }
 .send svg { width: 18px; height: 18px; }
 .composer .hint { max-width: 760px; margin: 6px auto 0; text-align: center; }
+.tools { max-width: 760px; margin: 0 auto 6px; display: flex; }
+.webtoggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.webtoggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.webtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.src { display: block; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.src a { color: var(--accent); }
 .langpick { grid-column: 1 / -1; display: flex; gap: 6px; margin: 6px 0 2px; }
 .langfield .flabel { font-weight: 600; }
 .langpick button { flex: 1; min-width: 0; height: 32px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
@@ -313,6 +319,9 @@ svg.curve { width: 100%; height: auto; display: block; }
         <span>Можно подписать картинку и отправить</span>
         <button type="button" id="pendx" title="Убрать картинку" aria-label="Убрать картинку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
+      <div class="tools">
+        <button class="webtoggle" id="web" type="button" role="switch" aria-checked="false">🌐 <span id="weblbl">Поиск в интернете: выкл</span></button>
+      </div>
       <div class="box">
         <button class="attach" id="attach" type="button" title="Показать Аиду картинку" aria-label="Показать Аиду картинку">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -400,6 +409,7 @@ svg.curve { width: 100%; height: auto; display: block; }
 </div>
 
 <script src="engine.js"></script>
+<script src="helper.js"></script>
 <script src="vision.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -417,7 +427,7 @@ const store = {
 // lang — язык ответа: null («Авто», по умолчанию), "ru", "kk" или "en".
 // Чаты — не в профиле: каждый чат отдельным документом data/users/<id>/chat_<id> (у документа предел 256 КБ,
 // все чаты одним документом в него не влезали, запись отклонялась, и при следующем заходе приходила старая копия).
-const PROFILE_KEYS = ["name", "settings", "conf", "cur", "lang", "model"];
+const PROFILE_KEYS = ["name", "settings", "conf", "cur", "lang", "model", "web"];
 const profile = {};
 for (const k of PROFILE_KEYS) { const v = store.get(k); if (v !== null) profile[k] = v; }
 if (profile.lang === undefined && store.get("reply_lang")) profile.lang = store.get("reply_lang");   // выбор из прошлой версии страницы
@@ -823,6 +833,52 @@ const HUH_ASK = {   // как huh_data.py
     "Something unclear? Tell me what to explain in more detail.", "Did I answer the wrong thing? Tell me what you meant and I'll answer better."] };
 const tick = () => new Promise(r => setTimeout(r, 0));
 
+// ---------- помощник: справочник фактов и поиск в Википедии (helper.js) ----------
+let factIndex = null, webOn = false;
+fetch("facts.json").then(r => r.ok ? r.json() : null).then(f => { if (f) factIndex = buildIndex(f); }).catch(() => {});
+const SITE = "https://narimbayailana19-a11y.github.io/-/";
+function setWeb(on, save = true) {
+  webOn = !window.AID_NO_WEB && !!on;
+  $("web").setAttribute("aria-checked", String(webOn));
+  $("weblbl").textContent = window.AID_NO_WEB ? "Поиск в интернете: только на сайте" : "Поиск в интернете: " + (webOn ? "вкл" : "выкл");
+  $("web").title = window.AID_NO_WEB ? "Здесь интернет закрыт" : "Если включить, вопросы о фактах, которых нет в памяти Аида, отправляются в Википедию";
+  if (save) setProfile("web", webOn);
+}
+$("web").addEventListener("click", () => {
+  if (window.AID_NO_WEB) { addNote("В этой версии страница не может выходить в интернет. Поиск работает на сайте: " + SITE); return; }
+  setWeb(!webOn); refocus();
+});
+// ответ не от нейросети: текст и подпись, откуда он
+function say(text, label, url, bubble = addRow("bot")) {
+  bubble.textContent = text;
+  const src = document.createElement("span"); src.className = "src";
+  if (url && url.startsWith("https://")) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = label; src.append(a); }
+  else src.textContent = label;
+  bubble.append(src); history.push(text); renderCands([]); scrollDown();
+}
+const PRONOUN = /(?<!\p{L})(он|она|оно|они|его|её|ее|их|ему|ей|нём|нем|ней|них|там|it|he|she|they|them|его)(?!\p{L})/iu;
+async function fromWeb(last, want) {   // true — ответ из Википедии показан
+  const prev = history.length >= 3 && PRONOUN.test(last) ? searchTerms(history[history.length - 3]).join(" ") + " " : "";   // «а сколько ему лет?»
+  const bubble = addRow("bot");
+  bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i><small>ищет в Википедии</small></span>';
+  setStatus("busy", "ищет…");
+  try {
+    const r = await wikiSearch(prev + last, want || langOf(last) || "ru", u => fetch(u, { signal: AbortSignal.timeout?.(12000) }));
+    if (r) { say(r.text, "🌐 Википедия: " + r.title, r.url, bubble); return true; }
+    bubble.closest(".row").remove(); addNote("В Википедии подходящего не нашлось, отвечаю сам.");
+  } catch { bubble.closest(".row").remove(); addNote("Поиск не удался (нет связи с Википедией), отвечаю сам."); }
+  return false;
+}
+async function helperAnswer(last, want) {
+  if (searchAsked(last)) {
+    if (!webOn) { say(window.AID_NO_WEB ? "В этой версии интернета нет. Поиск работает на сайте." : "Поиск в интернете выключен. Нажми кнопку «🌐» внизу и спроси ещё раз.", "помощник Аида", window.AID_NO_WEB ? SITE : null); return true; }
+    return fromWeb(last, want);
+  }
+  const fact = /подробн|толығырақ|in detail/i.test(last) ? null : findFact(factIndex, last);
+  if (fact && (!replyLang || langOf(fact.a) === replyLang)) { say(fact.a, "📚 из справочника Аида"); return true; }
+  return webOn && looksFactual(last) ? fromWeb(last, want) : false;
+}
+
 async function answer() {
   const s = settings();
   const direct = nameAnswer(history[history.length - 1] || "", profile.name, replyLang);
@@ -838,6 +894,7 @@ async function answer() {
   // «Эм.», «?», «Не понял»: правильный ответ — общий переспрос, штраф за общие фразы не нужен
   const huh = history.length >= 3 && /^(э+м*|хм+|а|ээ+|\?+|что|чего|не понял[а]?|непонятно|в смысле|что ты имеешь в виду|это как|ә|не|түсінбедім|қалай|яғни|um+|hm+|huh|what|sorry|i don'?t (get it|understand)|what do you mean)[.?!… ]*$/iu.test(last.trim());
   if (huh) s.mmi = 0;
+  if (!code && !math && !huh && await helperAnswer(last, want)) return;
   if (code) Object.assign(s, { temp: 0.3, rep: 1, mmi: 0, ncand: 2, code: true });
   if (math) Object.assign(s, { temp: 0.6, rep: 1, mmi: 0, ncand: MATH_VOTES });
   // длинный ответ дольше считается, поэтому вариантов придумываем меньше
@@ -969,6 +1026,8 @@ async function answer() {
   if (final.includes(FENCE)) renderBot(bubble, final);   // код: блок с кнопкой ▶
   else if (final !== best.text) bubble.textContent = final;   // подставили имя: показываем текстом
   history.push(final);
+  // нейросеть сама призналась, что не знает, — пробуем найти
+  if (webOn && !code && !PERSONAL.test(last) && searchTerms(last).length && /не знаю|понятия не имею|білмеймін|i don'?t know/iu.test(final)) await fromWeb(last, want);
 }
 
 // ---------- ввод ----------
@@ -1348,9 +1407,9 @@ $("modelsel").addEventListener("change", e => switchModel(e.target.value));
     // имя уже есть в этом браузере — аккаунт долго не ждём: что придёт позже, применится само
     if (profile.name) {
       await Promise.race([accountReady, new Promise(r => setTimeout(r, 800))]);
-      accountReady.then(() => { applySettings(profile.settings); setReplyLang(profile.lang, false); showName(); });
+      accountReady.then(() => { applySettings(profile.settings); setReplyLang(profile.lang, false); showName(); setWeb(profile.web, false); });
     } else await accountReady;
-    applySettings(profile.settings); $("conf").checked = !!profile.conf; applyConf();
+    applySettings(profile.settings); $("conf").checked = !!profile.conf; applyConf(); setWeb(profile.web, false);
     setReplyLang(profile.lang, false);   // язык из аккаунта, если ты выбирал его на другом устройстве
     showName();
     // восстанавливаем прошлый разговор
