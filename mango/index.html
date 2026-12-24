@@ -365,13 +365,25 @@ const outPass=new OutputPass();composer.addPass(outPass);
 // подстройка под устройство: если кадры не успевают — чуть снижаем чёткость, если запас есть — возвращаем
 const GQ={lv:0,acc:0,n:0,t:0,hold:0,trial:0,cap:0,L:[1.75,1.5,1.25,1.05,.85],prev:0,stuck:0};
 {const m=Math.min(devicePixelRatio||1,2);GQ.L=[m,m*.86,m*.74,m*.62,m*.52].map(v=>Math.max(.8,v));let v=NaN;try{v=parseInt(localStorage.getItem('mango-gfx'))}catch(e){}GQ.lv=v>=0&&v<5?v:(matchMedia('(pointer:coarse)').matches?1:0)}
-function gqApply(){renderer.setPixelRatio(GQ.L[GQ.lv]);composer.setPixelRatio(GQ.L[GQ.lv]);resize();for(const g of GRASS)g.count=Math.round(g.userData.n*(GQ.lv>3?.6:GQ.lv>2?.8:1));try{localStorage.setItem('mango-gfx',GQ.lv)}catch(e){}}
+function gqApply(){renderer.setPixelRatio(GQ.L[GQ.lv]);composer.setPixelRatio(GQ.L[GQ.lv]);resize();for(const g of GRASS)g.count=Math.round(g.userData.n*(GQ.lv>3?.6:GQ.lv>2?.8:1));_lodP.x=1e9;try{localStorage.setItem('mango-gfx',GQ.lv)}catch(e){}}
 function gqTick(ms){if(document.hidden||ms>250){GQ.acc=GQ.n=0;return}GQ.acc+=ms;if(++GQ.n<50)return;const a=GQ.acc/GQ.n;GQ.acc=GQ.n=0;if(GQ.hold>0){GQ.hold--;return}
  if(GQ.trial){GQ.trial=0;if(a>GQ.prev*1.12&&a>18){GQ.lv++;GQ.cap=GQ.lv;GQ.hold=1;gqApply()}return}
  if(a>21&&GQ.lv<4&&GQ.stuck<2){ // экран может быть ограничен 30 кадрами: если снижение не помогает — не продолжаем
   if(GQ.down&&a>GQ.prev*.94)GQ.stuck++;else GQ.stuck=0;GQ.down=1;GQ.prev=a;if(GQ.stuck>=2){GQ.lv=Math.max(0,GQ.lv-2);GQ.cap=GQ.lv}else GQ.lv++;GQ.hold=1;GQ.t=0;gqApply()}
  else if(a<17.6&&GQ.lv>GQ.cap&&++GQ.t>10){GQ.t=0;GQ.prev=a;GQ.lv--;GQ.trial=1;GQ.hold=1;gqApply()}else if(a<=21)GQ.down=0}
 const GRASS=[];
+// два уровня подробности: вблизи камеры — полные модели, дальше — упрощённые
+const LODS=[],GRASS_D=7,_lodP=new THREE.Vector3(1e9,0,0);
+function lodSet(par,hi,lo,mat,arr,cols){const n=Math.max(1,arr.length),mk=g=>{const im=new THREE.InstancedMesh(g,mat,n);im.count=0;im.receiveShadow=true;im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);par.add(im);return im},a=mk(hi),b=mk(lo),C=cols?new Float32Array(n*3):null,c=new THREE.Color();
+ const all=new THREE.InstancedMesh(lo,mat,n);all.count=arr.length;arr.forEach((m,i)=>{all.setMatrixAt(i,m);if(cols){c.set(0xffffff);cols(c,i);C.set([c.r,c.g,c.b],i*3)}});all.computeBoundingSphere();all.boundingSphere.radius+=.6;
+ for(const im of[a,b]){im.boundingSphere=all.boundingSphere;if(C)im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3)}LODS.push({par,a,b,S:all.instanceMatrix.array,C,n:arr.length})}
+function lodUpdate(force){if(!force&&camera.position.distanceToSquared(_lodP)<.36)return;_lodP.copy(camera.position);
+ for(const L of LODS){const px=_lodP.x-L.par.position.x,py=_lodP.y-L.par.position.y,pz=_lodP.z-L.par.position.z,na=L.a.count,nb=L.b.count;let i=0,j=0;const put=(im,k,d)=>{im.instanceMatrix.array.set(L.S.subarray(k*16,k*16+16),d*16);if(L.C)im.instanceColor.array.set(L.C.subarray(k*3,k*3+3),d*3)};
+  for(let k=0;k<L.n;k++){const q=k*16+12,d=(L.S[q]-px)**2+(L.S[q+1]-py)**2+(L.S[q+2]-pz)**2;d<20?put(L.a,k,i++):put(L.b,k,j++)}
+  if(!i&&!na&&j===nb)continue;L.a.count=i;L.b.count=j;for(const im of[L.a,L.b]){im.instanceMatrix.needsUpdate=true;if(L.C)im.instanceColor.needsUpdate=true}}
+ for(const g of GRASS){const N=g.userData.near;if(!N)continue;const px=_lodP.x-g.parent.position.x,py=_lodP.y-g.parent.position.y,pz=_lodP.z-g.parent.position.z,D=(GRASS_D+.9)**2,A=g.instanceMatrix.array,B=N.instanceMatrix.array,a=g.geometry.attributes.aN.array,b=N.geometry.attributes.aN;let j=0;
+  for(let k=0;k<g.count&&j<N.instanceMatrix.count;k++){const q=k*16+12,d=(A[q]-px)**2+(A[q+1]-py)**2+(A[q+2]-pz)**2;if(d<D){B.set(A.subarray(k*16,k*16+16),j*16);b.array[j*2]=a[k*2];b.array[j*2+1]=a[k*2+1];j++}}
+  if(j||N.count){N.count=j;N.instanceMatrix.needsUpdate=true;b.needsUpdate=true}}}
 // неподвижные детали с одним материалом сливаем в одну сетку: меньше вызовов отрисовки — плавнее кадр
 function mergeStatic(root,ok){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),G=new Map();
  root.traverse(o=>{if(!o.isMesh||o===root||o.isInstancedMesh||o.isSkinnedMesh||!o.visible||o.children.length||Array.isArray(o.material)||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||(ok&&!ok(o)))return;
@@ -460,8 +472,8 @@ vec3 sBump(vec3 N,float fd){vec3 P=-vViewPosition,a=dFdx(P),b=dFdy(P),r1=cross(b
 const SURF={
  // дёрн: войлок травинок, сухие проплешины, кое-где проглядывает земля; у берега переходит в песок
  ground:`vec2 q=vSW.xz;vec4 a=ST(q*.071),b=ST(q*.37+a.rg*.06),g=ST(q*1.7),f=ST(q*vec2(4.3,3.1));float t=g.r*.55+f.r*.45;
-  c*=mix(.42,1.45,t);c=mix(c,vec3(.23,.21,.06)*(.5+t),smoothstep(.5,.78,a.r)*.45);float d=smoothstep(.60,.74,b.r*.72+g.r*.28);c=mix(c,vec3(.17,.10,.05)*(.45+f.r),d*.8);
-  float rr=min(length(q),length(q-vec2(-6.,-40.))/1.3),e=smoothstep(12.3,13.05,rr+(g.r-.5)*1.3);c=mix(c,vec3(.72,.58,.36)*(.75+.4*f.g),e);sH=(t*.035+f.g*.006)*(1.-e*.7);`,
+  c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*vec3(1.02,1.05,.42),.55)*.80;c*=mix(.55,1.35,t);c=mix(c,vec3(.23,.21,.06)*(.5+t),smoothstep(.5,.78,a.r)*.45);float d=smoothstep(.60,.74,b.r*.72+g.r*.28);c=mix(c,vec3(.17,.10,.05)*(.45+f.r),d*.8);
+  float rr=min(length(q),length(q-vec2(-6.,-40.))/1.3),e=smoothstep(12.3,13.05,rr+(g.r-.5)*1.3);c=mix(c,vec3(.80,.62,.36)*(.80+.3*f.g),e);sH=(t*.030+f.g*.002)*(1.-e*.7);`,
  // песок: ветровая рябь, песчинки, тёмные зёрна и крошка ракушек
  sand:`vec2 q=vSW.xz;vec4 a=ST(q*.13),g=ST(q*2.3),f=ST(q*7.1),e=ST(q*.9);float am=smoothstep(.3,.7,a.r)*smoothstep(-.3,-.05,vSW.y+.0),w=sin((q.x*.75+q.y*.66)*21.+a.r*16.+e.r*3.);w=1.-abs(w);
   c*=.70+.17*g.g+.24*f.g+.16*(a.r-.5)+.10*w*am;c=mix(c,c*vec3(1.05,.93,.78),e.r*.55);
@@ -756,30 +768,79 @@ function addBushes(par,list,R){list.forEach(b=>CH_STATIC.push({x:b.x+par.positio
    lc.push(cs[clamp(Math.floor((n.y*.5+.5)*cs.length*.8+R()*2.5),0,cs.length-1)])}}
  const cm=new THREE.Mesh(mergeGeometries(cores),bushCoreMat);cm.castShadow=cm.receiveShadow=true;par.add(cm);
  const im=new THREE.InstancedMesh(bushLeafGeo,bushLeafMat,lm.length);lm.forEach((m,i)=>{im.setMatrixAt(i,m);im.setColorAt(i,_rc.set(lc[i]))});im.castShadow=im.receiveShadow=true;im.computeBoundingSphere();par.add(im)}
-// цветы: стебель с листиками, лепестки с прожилками, серединка; растут кучками
-const PETT=ctex(128,128,(x,w,h)=>{const pet=(cx,wd,rb)=>{x.save();x.beginPath();x.moveTo(cx,h-1);x.bezierCurveTo(cx-wd*rb,h*.75,cx-wd*1.05,h*.1,cx,3);x.bezierCurveTo(cx+wd*1.05,h*.1,cx+wd*rb,h*.75,cx,h-1);x.closePath();
-  const g=x.createLinearGradient(0,h,0,0);g.addColorStop(0,'#9a8068');g.addColorStop(.28,'#ece2d8');g.addColorStop(1,'#ffffff');x.fillStyle=g;x.fill();x.clip();
-  x.strokeStyle='rgba(120,80,95,.3)';x.lineWidth=1.3;for(let k=-3;k<=3;k++){x.beginPath();x.moveTo(cx,h);x.quadraticCurveTo(cx+k*wd*.22,h*.55,cx+k*wd*.32,8);x.stroke()}
-  const e=x.createLinearGradient(cx-wd,0,cx+wd,0);e.addColorStop(0,'rgba(255,255,255,.5)');e.addColorStop(.25,'rgba(255,255,255,0)');e.addColorStop(.75,'rgba(255,255,255,0)');e.addColorStop(1,'rgba(255,255,255,.5)');x.fillStyle=e;x.fillRect(cx-wd*1.2,0,wd*2.4,h);x.restore()};
- pet(32,28,.9);pet(96,13,.7)});
+// цветы: слева на текстуре широкий мятый лепесток с волнистым краем, справа узкий ромашковый с бороздками и зубчиками
+const PETT=ctex(512,256,(x,w,h)=>{const R=rnd(71);const pet=(cx,wd,wide)=>{const E=[];for(let i=0;i<=40;i++){const t=i/40*2-1,a=Math.abs(t);E.push([cx+t*wd,wide?14+26*Math.pow(a,2.6)+9*Math.exp(-t*t*60)+3.5*Math.sin(t*9+1)+1.6*Math.sin(t*23):12+30*Math.pow(a,2.2)+9*Math.max(0,Math.cos(t*Math.PI*3))])}
+  x.save();x.beginPath();x.moveTo(cx-wd*.16,h);wide?x.bezierCurveTo(cx-wd*.32,h*.80,cx-wd*1.02,h*.56,E[0][0],E[0][1]+26):x.bezierCurveTo(cx-wd*.75,h*.72,cx-wd,h*.5,E[0][0],E[0][1]+16);for(const q of E)x.lineTo(q[0],q[1]);wide?(x.lineTo(E[40][0],E[40][1]+26),x.bezierCurveTo(cx+wd*1.02,h*.56,cx+wd*.32,h*.80,cx+wd*.16,h)):(x.lineTo(E[40][0],E[40][1]+16),x.bezierCurveTo(cx+wd,h*.5,cx+wd*.75,h*.72,cx+wd*.16,h));x.closePath();
+  const g=x.createLinearGradient(0,h,0,0);g.addColorStop(0,'#b8a890');g.addColorStop(.3,'#e6ded6');g.addColorStop(.8,'#fbf8f6');g.addColorStop(1,'#ffffff');x.fillStyle=g;x.fill();x.clip();
+  const vein=(X,Y,a,l,lw,al)=>{x.strokeStyle=`rgba(96,58,82,${al})`;x.lineWidth=lw;x.beginPath();x.moveTo(X,Y);let px=X,py=Y;const n=7,b=(R()-.5)*.12;for(let i=0;i<n;i++){a+=b*.5;px+=Math.sin(a)*l/n;py-=Math.cos(a)*l/n;x.lineTo(px,py);if(wide&&lw>.7&&i>1&&R()<.75)vein(px,py,a+(R()<.5?-1:1)*(.22+R()*.25),l*(1-i/n)*.75,lw*.62,al*.75)}x.stroke()};
+  if(wide){for(let k=-5;k<=5;k++)vein(cx+k*2.6,h,k*.115+(R()-.5)*.03,h*(.98-.02*Math.abs(k)),1.7,.30);
+   for(let i=0;i<26;i++){const X=cx+(R()-.5)*wd*1.8,Y=R()*h*.8,r=14+R()*30,q=x.createRadialGradient(X,Y,0,X,Y,r),d=R()<.5;q.addColorStop(0,d?'rgba(120,80,110,.10)':'rgba(255,255,255,.22)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(X-r,Y-r,2*r,2*r)}}
+  else{for(const k of[-.62,-.3,0,.3,.62]){x.strokeStyle=`rgba(90,86,110,${k===.3||k===-.3?.34:.16})`;x.lineWidth=k===.3||k===-.3?3.2:1.6;x.beginPath();x.moveTo(cx+k*wd*.35,h);x.quadraticCurveTo(cx+k*wd*1.05,h*.5,cx+k*wd,16);x.stroke()}}
+  x.restore()};
+ pet(128,118,true);pet(384,46,false)});
 const FL_H=.3;
-function petalHead(n,L,W,u0,up,curl){const gs=[];for(let k=0;k<n;k++){const g=new THREE.PlaneGeometry(W,L,2,2),p=g.attributes.position,uv=g.attributes.uv,a=k/n*TAU,ca=Math.cos(a),sa=Math.sin(a);
-  for(let i=0;i<p.count;i++){const px=p.getX(i),r=p.getY(i)+L/2,rr=r*Math.cos(up)+.01;p.setXYZ(i,ca*rr-sa*px,FL_H+.004+k*.0006+r*Math.sin(up)+curl*r*r/L+Math.abs(px)*.35,sa*rr+ca*px);uv.setX(i,u0+uv.getX(i)*.5)}
+// венчик: каждый лепесток чуть своей длины, наклона и изгиба, края приподняты и волнятся
+function petalHead(n,L,W,u0,up,curl,{cup=.35,wav=0,rad=.004,y0=.004,seed=1,cols=4,segs=5,ph=0}={}){const R=rnd(seed),gs=[];for(let k=0;k<n;k++){const l=L*(.90+R()*.18),g=new THREE.PlaneGeometry(W*(.92+R()*.16),l,cols,segs),p=g.attributes.position,uv=g.attributes.uv,a=(k+ph)/n*TAU+(R()-.5)*.35*Math.min(1,3/n),ca=Math.cos(a),sa=Math.sin(a),u2=up+(R()-.5)*.24,cv=curl*(.6+R()*.8),tw=(R()-.5)*.5,wp=R()*TAU;
+  for(let i=0;i<p.count;i++){const px=p.getX(i),r=p.getY(i)+l/2,t=r/l,sx=px/W*2,an=u2+cv*t*t,rr=rad+r*Math.cos(u2+cv*t*.6);p.setXYZ(i,ca*rr-sa*px,FL_H+y0+k*.0005+r*Math.sin(u2+cv*t*.6)+Math.abs(px)*Math.abs(sx)*cup*(1-t*.35)+px*tw*t+wav*L*Math.sin(sx*5+wp)*t*t,sa*rr+ca*px);uv.setX(i,u0+uv.getX(i)*.5)}
   g.computeVertexNormals();gs.push(g)}return mergeGeometries(gs)}
-const FL_A=petalHead(5,.075,.068,0,.32,.35),FL_B=petalHead(13,.085,.026,.5,.14,.4);
-const FL_STEM=(()=>{const vc=(g,hex)=>{g=g.index?g.toNonIndexed():g;const c=new THREE.Color(hex),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([c.r,c.g,c.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
- const lf=(y,a,l)=>{const g=new THREE.PlaneGeometry(.028,l,1,2),p=g.attributes.position;for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i))>l*.4)p.setX(i,0);g.translate(0,l/2,0).rotateZ(-1.05).rotateY(a).translate(0,y,0);return vc(g,0x4a8a2c)};
- return mergeGeometries([vc(new THREE.CylinderGeometry(.005,.008,FL_H,5,1,true).translate(0,FL_H/2,0),0x3c7424),lf(.05,0,.09),lf(.11,2.4,.08),lf(.03,4.3,.07),
-  vc(new THREE.SphereGeometry(.019,8,3,0,TAU,0,Math.PI/2).scale(1,.6,1).translate(0,FL_H+.008,0),0xe3a51c)])})();
-const flPetMat=new THREE.MeshStandardMaterial({map:PETT,alphaTest:.5,side:THREE.DoubleSide,roughness:.55,emissive:0x140a06,onBeforeCompile:sh=>petalLight(sh)}),flStemMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide});
+const FL_A=petalHead(5,.078,.082,0,.62,-.75,{cup:.30,wav:.075,seed:5}),FL_B=mergeGeometries([petalHead(17,.072,.029,.5,.20,-.35,{cup:.5,rad:.012,seed:8,cols:2,segs:3}),petalHead(15,.064,.027,.5,.42,-.4,{cup:.5,rad:.012,y0:.006,seed:9,cols:2,segs:3,ph:.5})]),FL_AL=petalHead(5,.078,.082,0,.62,-.75,{cup:.30,seed:5,cols:2,segs:2}),FL_BL=petalHead(17,.072,.031,.5,.26,-.35,{cup:0,rad:.012,seed:8,cols:1,segs:1});
+const [FL_STEM,FL_STEML,FL_CA,FL_CB]=(()=>{const A=new THREE.Color(),B=new THREE.Color(),R=rnd(93);
+ // раскраска по функции: t — доля вдоль детали, e — от середины к краю
+ const vc=(g,h1,h2,f)=>{g=g.index?g.toNonIndexed():g;const P=g.attributes.position,U=g.attributes.uv,n=P.count,a=new Float32Array(n*3);A.set(h1);B.set(h2??h1);const c=new THREE.Color();for(let i=0;i<n;i++){c.copy(A).lerp(B,clamp(f?f(P.getX(i),P.getY(i),P.getZ(i),U.getX(i),U.getY(i)):U.getY(i)));a.set([c.r,c.g,c.b],i*3)}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
+ const stem=new THREE.CylinderGeometry(.0042,.0066,FL_H,6,7,true).translate(0,FL_H/2,0),sp=stem.attributes.position,bx=y=>.016*Math.sin(Math.PI*y/FL_H)*Math.sin(y*14+.6),bz=y=>.012*Math.sin(Math.PI*y/FL_H);for(let i=0;i<sp.count;i++){const y=sp.getY(i);sp.setX(i,sp.getX(i)+bx(y));sp.setZ(i,sp.getZ(i)+bz(y))}stem.computeVertexNormals();
+ const lf=(y,a,l,w,el)=>vc(bladeGeo(l,w,u=>Math.pow(Math.sin(Math.PI*clamp(Math.pow(u*.97+.03,.8))),.85)*(1+.10*Math.sin(u*44)),{fold:.35,bend:-.55,seg:9,cols:4}).rotateX(el).rotateY(a).translate(bx(y),y,bz(y)),0x2f5a20,0x6f9a40,(x,yy,z,u,v)=>.25+.5*v+(Math.abs(u-.5)<.1?.45:0)-(Math.abs(u-.5)>.4?.15:0));
+ const parts=[vc(stem,0x5c7a34,0x3f6a28)];for(let k=0;k<4;k++)parts.push(lf(.012+k*.004,k*1.7+.4,.085+R()*.03,.030,1.05+R()*.25));parts.push(lf(.10,2.2,.070,.018,.75),lf(.155,4.6,.055,.014,.7),lf(.205,.7,.036,.010,.6));
+ // чашечка: зелёные чашелистики под венчиком
+ parts.push(vc(new THREE.SphereGeometry(.0125,8,4,0,TAU,Math.PI*.42,Math.PI*.58).translate(0,FL_H+.006,0),0x4d7a2c,0x3b6424));for(let k=0;k<6;k++)parts.push(vc(bladeGeo(.030,.013,u=>Math.sin(Math.PI*clamp(.25+u*.75)),{fold:.3,bend:-.2,seg:3,cols:2}).rotateX(1.12).rotateY(k/6*TAU).translate(0,FL_H-.001,0),0x3f6b26,0x6a9440));
+ // серединка «А»: пестик и венок тычинок с пыльниками
+ const ca=[vc(new THREE.SphereGeometry(.0085,8,5,0,TAU,0,Math.PI/2).translate(0,FL_H+.005,0),0x8fae3c,0x6c8c2a)];for(let k=0;k<16;k++){const a=k*2.4,o=.10+.55*Math.sqrt((k+.5)/16),l=.020+R()*.010,q=new THREE.Vector3(Math.cos(a)*Math.sin(o),Math.cos(o),Math.sin(a)*Math.sin(o)),qt=new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),q);
+  ca.push(vc(new THREE.CylinderGeometry(.0006,.0009,l,3,1,true).translate(0,l/2,0).applyQuaternion(qt).translate(0,FL_H+.007,0),0xf2e6b0,0xe8d27a),vc(new THREE.OctahedronGeometry(.0030).scale(1,.65,.75).translate(q.x*l,FL_H+.007+q.y*l,q.z*l),[0xe2a21c,0xd48a14,0xf0bc3a][k%3]))}
+ // серединка «Б»: выпуклая корзинка из сотни трубчатых цветочков по спирали; в центре они ещё зелёные и закрыты
+ const cb=[vc(new THREE.SphereGeometry(.0205,12,5,0,TAU,0,Math.PI/2).scale(1,.42,1).translate(0,FL_H+.004,0),0x9a6a12)];for(let k=0;k<110;k++){const f=Math.sqrt((k+.5)/110),a=k*2.39996,r=f*.0205,y=.0086*Math.sqrt(Math.max(0,1-f*f)),z=.0019*(.75+f*.45),q=new V3(Math.cos(a)*f*.75,1,Math.sin(a)*f*.75).normalize();
+  cb.push(vc(new THREE.ConeGeometry(z,.0052*(.6+f*.7),4,1,true).rotateY(a).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),q)).translate(Math.cos(a)*r,FL_H+.005+y,Math.sin(a)*r),f<.35?0x9a9a28:0xb87410,f<.35?0xc8c244:f<.75?0xf0b424:0xffcf4a))}
+ const low=mergeGeometries([vc(new THREE.CylinderGeometry(.005,.007,FL_H,3,1,true).translate(0,FL_H/2,0),0x5c7a34,0x3f6a28),...[0,1,2,3].map(k=>vc(bladeGeo(k<3?.095:.07,k<3?.028:.018,u=>Math.sin(Math.PI*clamp(.08+u*.92)),{fold:.3,bend:-.5,seg:2,cols:2}).rotateX(k<3?1.1:.75).rotateY(k*1.9+.4).translate(0,k<3?.015:.11,0),0x3a6826,0x6f9a40)),vc(new THREE.SphereGeometry(.018,6,2,0,TAU,0,Math.PI/2).scale(1,.5,1).translate(0,FL_H+.005,0),0xdb9c22)]);
+ return[mergeGeometries(parts),low,mergeGeometries(ca),mergeGeometries(cb)]})();
+// цветы и былинки покачиваются вместе с травой; вблизи камеры замирают, чтобы пчёлка могла сесть
+const flSway=sh=>{sh.uniforms.uSwT=gTime;sh.vertexShader='uniform float uSwT;varying float vFr;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+  vec4 mvPosition=vec4(transformed,1.);
+  #ifdef USE_INSTANCING
+  mvPosition=instanceMatrix*mvPosition;vFr=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9,78.2)))*4375.5);
+  #endif
+  {vec4 sw=modelMatrix*mvPosition;float hh=clamp(position.y/.3,0.,2.),gu=sin(sw.x*.35+sw.z*.21-uSwT*1.25+sin(sw.z*.3)*1.3)*.6+sin(uSwT*2.7+vFr*6.3)*.25;gu*=.055*hh*hh*smoothstep(1.2,3.2,distance(cameraPosition,sw.xyz));sw.x+=gu;sw.z+=gu*.5;mvPosition=viewMatrix*sw;}
+  gl_Position=projectionMatrix*mvPosition;`);sh.fragmentShader='varying float vFr;\n'+sh.fragmentShader};
+const flPetMat=new THREE.MeshStandardMaterial({map:PETT,alphaTest:.5,side:THREE.DoubleSide,roughness:.72,emissive:0x080403,onBeforeCompile:sh=>{petalLight(sh);flSway(sh);
+  // у основания лепестка — тёплое пятнышко и сгущённый цвет, к краю светлее; белые лепестки у края чуть розовеют
+  sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  {float v=vMapUv.y,wd=step(vMapUv.x,.5);vec3 c=diffuseColor.rgb;c=mix(c,c*c*1.15,wd*smoothstep(.75,.15,v)*.75);c=mix(c,vec3(.86,.72,.24),wd*smoothstep(.26,.06,v)*.8);c=mix(c,c*vec3(1.,.86,.92),(1.-wd)*smoothstep(.75,1.,v)*step(.6,vFr));c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.08);c*=.90+.18*vFr;diffuseColor.rgb=c;}`)}}),
+ flStemMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,side:THREE.DoubleSide,onBeforeCompile:sh=>{petalLight(sh);flSway(sh)}});
+// клевер: тройные листья со светлой подковкой
+const CLOVT=ctex(128,128,(x,w,h)=>{for(let k=0;k<3;k++){x.save();x.translate(64,64);x.rotate(k*TAU/3);x.beginPath();x.moveTo(0,0);x.bezierCurveTo(-16,-14,-37,-34,-24,-52);x.bezierCurveTo(-17,-62,-5,-61,0,-54);x.bezierCurveTo(5,-61,17,-62,24,-52);x.bezierCurveTo(37,-34,16,-14,0,0);const g=x.createLinearGradient(0,0,0,-60);g.addColorStop(0,'#86ad58');g.addColorStop(.6,'#6b9a45');g.addColorStop(1,'#7fae55');x.fillStyle=g;x.fill();x.clip();
+  x.strokeStyle='rgba(215,230,185,.32)';x.lineWidth=7;x.beginPath();x.moveTo(-30,-26);x.quadraticCurveTo(0,-52,30,-26);x.stroke();x.lineWidth=1;x.strokeStyle='rgba(200,220,150,.5)';x.beginPath();x.moveTo(0,0);x.lineTo(0,-56);x.stroke();x.strokeStyle='rgba(30,55,20,.35)';for(let i=1;i<8;i++)for(const s of[-1,1]){x.beginPath();x.moveTo(0,-i*7);x.lineTo(s*26,-i*7-13);x.stroke()}x.restore()}});
+const mkWild=lo=>{const R=rnd(404),C=new THREE.Color(),col=(g,h,k=0)=>{g=g.index?g.toNonIndexed():g;const n=g.attributes.position.count,a=new Float32Array(n*3);C.set(h);for(let i=0;i<n;i++){const j=1+(R()-.5)*k;a.set([C.r*j,C.g*j,C.b*j],i*3)}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
+ const tube=(H,b,r,h)=>{const g=new THREE.CylinderGeometry(r*.6,r,H,lo?3:4,lo?2:6,true).translate(0,H/2,0),p=g.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)+b*Math.max(0,y/H)**2.2)}return col(g,h)},at=(H,b,y)=>b*(y/H)**2.2;
+ // метёлка злака: тонкая дуга и чешуйчатые колоски на веточках
+ const seed=[];for(let q=0;q<3;q++){const H=.52+R()*.16,b=.07+R()*.09,one=[tube(H,b,.0028,0x9a9a52)];for(let k=0;k<30;k+=lo?3:1){const t=k/30,y=H*(.66+.34*t),a=k*2.4,rr=.026*Math.sin(Math.PI*(.18+.78*t));one.push(col((lo?new THREE.ConeGeometry(.0105,.026,3,1,true):new THREE.OctahedronGeometry(.0068)).scale(.42,1.25,.42).rotateZ(-.55).translate(rr,0,0).rotateY(a).translate(at(H,b,y),y,0),[0xc2a868,0xb09455,0xd2bb80,0xa8925a][k%4],.15))}seed.push(mergeGeometries(one).rotateY(q*2.1+R()).translate((R()-.5)*.07,0,(R()-.5)*.07))}
+ // шалфей: колос из лиловых губастых цветочков, снизу раскрытые, сверху бутоны
+ const sage=[];for(let q=0;q<2;q++){const H=.40+R()*.10,b=.02+R()*.03,one=[tube(H,b,.0042,0x5a7038)];for(let k=0;k<44;k+=lo?3:1){const t=k/44,y=H*(.46+.54*t),a=k*2.4,z=1.15-.75*t,g=lo?new THREE.ConeGeometry(.013,.026,3,1,true).rotateZ(1.9).translate(.008,0,0):t<.75?mergeGeometries([new THREE.ConeGeometry(.0068,.020,5,1,true).translate(0,-.010,0).rotateZ(1.9),new THREE.CircleGeometry(.0075,5).scale(1,.7,1).rotateY(Math.PI/2).rotateZ(-.7).translate(.021,-.004,0)]):new THREE.OctahedronGeometry(.006).scale(.8,1.4,.8).translate(.004,0,0);one.push(col((g.index?g.toNonIndexed():g).scale(z,z,z).rotateY(a).translate(at(H,b,y),y,0),[0x5a3fa8,0x7352c4,0x8d6ad6,0x4a3590][Math.floor(R()*4)],.12))}
+  for(let k=0;k<8;k++)one.push(col(bladeGeo(.075-.005*k,.022,u=>Math.sin(Math.PI*clamp(.06+u*.94)),{fold:.35,bend:-.4,seg:lo?1:5,cols:2}).rotateX(.95).rotateY(k*Math.PI*.5+(k>>1)*.78).translate(at(H,b,.02+(k>>1)*.045),.02+(k>>1)*.045,0),k%3?0x4d7434:0x5d8440));sage.push(mergeGeometries(one.map(g=>{g.computeVertexNormals();return g})).rotateY(q*2.6).translate(q*.05,0,q*.03))}
+ // куртинка клевера
+ const cl=[],ct=[];for(let k=0;k<13;k++){const a=k*2.4,r=.018+.13*Math.sqrt(k/13),y=.07+R()*.055,sz=.052+R()*.022,g=new THREE.PlaneGeometry(sz,sz,lo?1:2,lo?1:2),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,(p.getX(i)**2+p.getY(i)**2)/sz*.55);cl.push(g.rotateX(-Math.PI/2).rotateY(R()*TAU).rotateX((R()-.5)*.6).rotateZ((R()-.5)*.6).translate(Math.cos(a)*r,y,Math.sin(a)*r));ct.push(g)}
+ return{seed:mergeGeometries(seed),sage:mergeGeometries(sage),clover:(()=>{const g=mergeGeometries(cl);g.computeVertexNormals();return g})()}},WILD=mkWild(false),WILDL=mkWild(true);
+const clovMat=new THREE.MeshStandardMaterial({map:CLOVT,alphaTest:.45,side:THREE.DoubleSide,roughness:.8,onBeforeCompile:sh=>{petalLight(sh);flSway(sh)}});
+// дикая поросль между грядками: колоски, шалфей и клевер растут куртинами
+function addWild(par,seed,rad,ok,hy){const R=rnd(seed),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),P=new V3();
+ for(const[g,m,n,cl,sp]of[['seed',flStemMat,130,5,1.5],['sage',flStemMat,70,7,.7],['clover',clovMat,190,9,.9]]){const N=Math.round(n*rad*rad/150),L=[],sh=[];let c=null;
+  for(let t=0;t<N*12&&L.length<N;t++){if(!c||t%(cl*2)===0){const a=R()*TAU,r=2.4+Math.sqrt(R())*(rad-2.6);c=[Math.cos(a)*r,Math.sin(a)*r]}P.set(c[0]+(R()+R()-1)*sp,0,c[1]+(R()+R()-1)*sp);if(P.length()>rad||!ok(P))continue;P.y=hy(P.x,P.z);const s=.8+R()*.45;E.set((R()-.5)*.2,R()*TAU,(R()-.5)*.2);M.compose(P,Q.setFromEuler(E),new V3(s,s*(.88+R()*.3),s));L.push(M.clone());sh.push(1-R()*.25)}
+  lodSet(par,WILD[g],WILDL[g],m,L,(c,i)=>c.setScalar(sh[i]))}}
+const NOGEO=new THREE.BufferGeometry();for(const[k,n]of[['position',3],['normal',3],['uv',2],['color',3]])NOGEO.setAttribute(k,new THREE.Float32BufferAttribute(new Float32Array(3*n),n));
 const FL_SPOTS=[];
 function addFlowers(par,R,N,center,ok,hy){const mA=[],mB=[],cA=[],cB=[],ms=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),colA=[0xff6fa8,0xb48cff,0xff8a3a,0x7fb4ff,0xff5a6a,0xffa6c9],colB=[0xffffff,0xfff4c0,0xffe066],P=new V3();
  const patches=[];for(let t=0;t<400&&patches.length<Math.ceil(N/9);t++){const c=center();if(c)patches.push({c,a:R()<.6,col:R()})}
  for(let t=0;t<N*10&&ms.length<N;t++){const pt=patches[Math.floor(R()*patches.length)];P.set(pt.c.x+(R()+R()-1)*.8,0,pt.c.z+(R()+R()-1)*.8);if(!ok(P))continue;
   const s=.8+R()*.5;E.set((R()-.5)*.35,R()*TAU,(R()-.5)*.35);Q.setFromEuler(E);M.compose(P.setY(hy(P.x,P.z)),Q,new V3(s,s*(.85+R()*.4),s));ms.push(M.clone());FL_SPOTS.push({x:P.x+(par===scene?0:par.position.x),y:P.y,z:P.z+(par===scene?0:par.position.z),s,i:par===scene?0:1});
   const al=R()<.85?pt.a:!pt.a,ci=R()<.8?pt.col:R();if(al){mA.push(M.clone());cA.push(colA[Math.floor(ci*colA.length)])}else{mB.push(M.clone());cB.push(colB[Math.floor(ci*colB.length)])}}
- const mk=(geo,mat,arr,cols)=>{const im=new THREE.InstancedMesh(geo,mat,Math.max(1,arr.length));im.count=arr.length;arr.forEach((m,i)=>{im.setMatrixAt(i,m);if(cols)im.setColorAt(i,_rc.set(cols[i]))});im.computeBoundingSphere();par.add(im);return im};
- mk(FL_STEM,flStemMat,ms);mk(FL_A,flPetMat,mA,cA);mk(FL_B,flPetMat,mB,cB)}
+ const tint=cols=>(c,i)=>c.set(cols[i]).offsetHSL((hash(i*3.1+7)-.5)*.045,(hash(i*1.9+2)-.6)*.22,(hash(i*2.7+5)-.5)*.10);
+ lodSet(par,FL_STEM,FL_STEML,flStemMat,ms);lodSet(par,FL_CA,NOGEO,flStemMat,mA);lodSet(par,FL_CB,NOGEO,flStemMat,mB);lodSet(par,FL_A,FL_AL,flPetMat,mA,tint(cA));lodSet(par,FL_B,FL_BL,flPetMat,mB,tint(cB))}
 // дерево досок: волокна, сучки, гвозди с ржавчиной, потемневшие края; две доски на текстуре
 const WOODT=(()=>{const R=rnd(55),W=256,H=512,lines=[],knots=[];
  for(let k=0;k<2;k++){for(let i=0;i<46;i++)lines.push([k*128+4+R()*120,R()*TAU,1+R()*3,R(),.4+R()*1.6]);for(let i=0;i<1+Math.floor(R()*2);i++)knots.push([k*128+24+R()*80,60+R()*(H-120),5+R()*7])}
@@ -803,11 +864,12 @@ const woodM=(m,k=1.4)=>{m.map=WOODT.map;m.bumpMap=WOODT.bump;m.bumpScale=k;m.nee
 const woodPost=g=>{const U=g.attributes.uv;for(let i=0;i<U.count;i++)U.setXY(i,U.getX(i)*.45+.025,.1+U.getY(i)*.8);return g};
 const onBr=(P,e)=>{const d=P.x*BDIR.x+P.z*BDIR.z;return(e?-d>14.4:d>10.6)&&Math.abs(P.x*BDIR.z-P.z*BDIR.x)<1.15};
 // трава
-let grassMat,grassGeo;
+let grassMat,grassGeo,grassNearG,grassNearM;
 // каждой травинке — номер ближайшей грядки (тень от кроны), лёгкий случайный наклон и границы для отсечения
 function grassDone(im,ox,oz){const n=im.count,a=new Float32Array(im.instanceMatrix.count*2),m=new THREE.Matrix4(),t=new THREE.Matrix4(),e=new THREE.Euler();for(let k=0;k<n;k++){im.getMatrixAt(k,m);const x=m.elements[12]+ox,z=m.elements[14]+oz;let bi=0,bd=1e9;PLOT_POS.forEach((q,i)=>{const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;bi=i}});a[k*2]=bi;a[k*2+1]=1-smooth(.9,2.8,bd);
   e.set((hash(k*1.7+3)-.5)*.75,0,(hash(k*2.3+9)-.5)*.75);im.setMatrixAt(k,m.multiply(t.makeRotationFromEuler(e)))}
- im.geometry.setAttribute('aN',new THREE.InstancedBufferAttribute(a,2));im.computeBoundingSphere();im.boundingSphere.radius+=1;im.userData.n=n;GRASS.push(im)}
+ im.geometry.setAttribute('aN',new THREE.InstancedBufferAttribute(a,2));im.computeBoundingSphere();im.boundingSphere.radius+=1;im.userData.n=n;GRASS.push(im);
+ const nr=new THREE.InstancedMesh(grassNearG.clone(),grassNearM,Math.min(n,8000));nr.geometry.setAttribute('aN',new THREE.InstancedBufferAttribute(new Float32Array(nr.instanceMatrix.count*2),2));nr.count=0;nr.boundingSphere=im.boundingSphere;im.userData.near=nr;(ox||oz?isl2:scene).add(nr)}
 const PLOT_POS=[...Array(PLOTS)].map((_,i)=>{if(i<P1){const a=i/P1*TAU+.2;return new V3(Math.cos(a)*7.6,0,Math.sin(a)*7.6)}
  // новые грядки: внешнее кольцо главного острова (между старыми, без пирса)
  if(i>=M2A&&i<M2B){const a=.2+(i-M2A+1.5)/P1*TAU;return new V3(Math.cos(a)*10.6,0,Math.sin(a)*10.6)}
@@ -820,33 +882,52 @@ const ZERO3=new V3(),BDIR=C2.clone().normalize(),BANG=Math.atan2(BDIR.z,BDIR.x),
 const angNear=(a,b,w)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<w;
 function onIsl2(){return S.isl2&&controls.target.distanceTo(C2)<controls.target.length()}
 const _wt=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);_wt.needsUpdate=true;
-const grassU={uGlT:glowU.t,uGlK:glowU.k,uSM:{value:_wt},uSMx:{value:sun.shadow.matrix},uSh:{value:1},uTime:gTime,uSnow:{value:0},uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PLOT_POS.map(p=>new V3(p.x,p.z,0))}};
-{const bg=new THREE.PlaneGeometry(.085,.5,2,3);bg.translate(0,.25,0);const p=bg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),x=p.getX(i);p.setX(i,x*(1-y/.52));p.setZ(i,(x===0?.008:0)+.07*(y/.5)*(y/.5))}bg.computeVertexNormals();
- const N=10000,gm=new THREE.ShaderMaterial({uniforms:grassU,side:THREE.DoubleSide,
+const grassU={uGlT:glowU.t,uGlK:glowU.k,uSM:{value:_wt},uSMx:{value:sun.shadow.matrix},uSh:{value:1},uTime:gTime,uSnow:{value:0},uSunP:{value:sun.position},uSunT:{value:sun.target.position},uLight:{value:new THREE.Color(1,1,1)},uTrees:{value:PLOT_POS.map(p=>new V3(p.x,p.z,0))}};
+{// кустик травы: пять тонких травинок разной длины — одни стоят, другие перегибаются и свисают кончиками
+ const mkG=lo=>{const R=rnd(611),pos=[],nor=[],uv=[],sd=[],id=[],T=new V3(),Sd=new V3(),Nn=new V3(),SEG=lo?[2,2,2,1,1]:[5,5,4,4,3];
+  SEG.forEach((n,b)=>{const a=b*2.4+R()*.9,ca=Math.cos(a),sa=Math.sin(a),L=[.60,.50,.44,.34,.24][b]*(.92+R()*.16),W=[.020,.023,.019,.021,.018][b],r0=.012+R()*.035,l0=.06+R()*.16,l1=[.75,1.25,1.0,1.55,.8][b],tw=(R()-.5)*1.3,o=pos.length/3;let x=r0,y=0;
+   for(let i=0;i<=n;i++){const u=i/n,le=l0+l1*u*u;if(i)for(let q=0;q<8;q++){const uq=(i-1+(q+.5)/8)/n,lq=l0+l1*uq*uq;x+=Math.sin(lq)*L/n/8;y+=Math.cos(lq)*L/n/8}const hw=W*.5*(.62+.75*Math.sin(Math.min(1,u*1.35+.12)*Math.PI*.5))*Math.pow(1-u,.62)*1.12,t2=a+Math.PI/2+tw*u;Sd.set(Math.cos(t2),0,Math.sin(t2));T.set(ca*Math.sin(le),Math.cos(le),sa*Math.sin(le));Nn.crossVectors(Sd,T).normalize();
+    const cnt=i<n?2:1;for(let k=0;k<cnt;k++){const q=cnt===1?0:k?1:-1;pos.push(ca*x+Sd.x*hw*q,y,sa*x+Sd.z*hw*q);nor.push(Nn.x,Nn.y,Nn.z);uv.push(cnt===1?.5:k,u);sd.push(Sd.x*q,Sd.z*q,(b+.5)/5)}
+    if(i){const q=o+(i-1)*2;if(i<n)id.push(q,q+1,q+2,q+2,q+1,q+3);else id.push(q,q+1,q+2)}}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('aS',new THREE.Float32BufferAttribute(sd,3));g.setIndex(id);return g},bg=mkG(true);grassNearG=mkG(false);
+ const N=10000,mkM=near=>new THREE.ShaderMaterial({uniforms:grassU,side:THREE.DoubleSide,
   vertexShader:`#include <packing>
-  attribute vec2 aN;uniform float uTime,uSh;uniform vec3 uTrees[${PLOTS}];uniform sampler2D uSM;uniform mat4 uSMx;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;varying float vL;varying float vG;varying vec3 vGw;
+  attribute vec2 aN;attribute vec3 aS;uniform float uTime,uSh;uniform vec3 uTrees[${PLOTS}];uniform sampler2D uSM;uniform mat4 uSMx;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vP;varying float vX;varying float vU;varying float vL;varying float vG;varying vec3 vGw;varying vec3 vN;varying vec3 vSd;varying vec3 vW;
   float sh(vec2 q,float z){return step(z,unpackRGBAToDepth(texture2D(uSM,q)));}
-  void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vec4 b=modelMatrix*instanceMatrix*vec4(0.,.2,0.,1.);vH=position.y/.5;vX=uv.x;vR=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);vR2=fract(sin(dot(instanceMatrix[3].xz,vec2(39.3468,11.135)))*24634.6345);
+  void main(){mat4 im=modelMatrix*instanceMatrix;vec4 b=im*vec4(0.,.2,0.,1.);vec2 ip=instanceMatrix[3].xz;float r0=fract(sin(dot(ip,vec2(12.9898,78.233)))*43758.5453);
+  // участки гуще и ниже, выше и реже — луг, а не щётка
+  vP=.5+.25*sin(ip.x*.83+sin(ip.y*.61)*1.7)+.25*sin(ip.y*.97-ip.x*.37+1.3);
+  vec3 ps=position;float dc=distance(cameraPosition,b.xyz);ps.xz+=aS.xy*.0045*smoothstep(3.,22.,dc)*1.5*(1.-uv.y*.7);ps.y*=.74+.42*vP;ps.xz*=.85+.5*fract(r0*17.);
+  vec4 w=im*vec4(ps,1.);vH=clamp(position.y/.5,0.,1.2);vU=uv.y;vX=uv.x;vR=fract(r0+aS.z*3.7);vR2=fract(sin(dot(ip,vec2(39.3468,11.135))+aS.z*5.)*24634.6345);
   // порывы ветра катятся по траве волнами
-  float gu=sin(b.x*.35+b.z*.21-uTime*1.25+sin(b.z*.3)*1.3);vG=gu*.5+.5;float wd=gu*.6+sin(uTime*2.7+w.x*.9-w.z*.4+vR*3.)*.22;w.x+=wd*.17*vH*vH;w.z+=wd*.09*vH*vH;w.y-=abs(wd)*.03*vH*vH;
+  float gu=sin(b.x*.35+b.z*.21-uTime*1.25+sin(b.z*.3)*1.3);vG=gu*.5+.5;float wd=gu*.6+sin(uTime*2.7+w.x*.9-w.z*.4+vR*3.)*.22+sin(uTime*6.1+vR*40.)*.05;w.x+=wd*.17*vH*vH;w.z+=wd*.09*vH*vH;w.y-=abs(wd)*.03*vH*vH;
+  vN=normalize(mat3(im)*normal);vSd=normalize(mat3(im)*vec3(normal.z,0.,-normal.x)+1e-5);vW=w.xyz;
   vS=uTrees[int(aN.x)].z*aN.y;
   vL=1.;vec4 q=uSMx*b;if(uSh>.01&&q.x>.002&&q.y>.002&&q.x<.998&&q.y<.998){float z=q.z-.0025,e=.0016;vL=(sh(q.xy+vec2(e,0.),z)+sh(q.xy-vec2(e,0.),z)+sh(q.xy+vec2(0.,e),z)+sh(q.xy-vec2(0.,e),z))*.25;}
-  vGw=b.xyz;vL=mix(1.,vL,uSh);gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform vec3 uLight;uniform float uSnow;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vX;varying float vL;varying float vG;varying vec3 vGw;${GLOW_GLSL}
-  void main(){vec3 hi=vec3(.2,.43,.06)+vR*vec3(.09,.06,0.);
-   hi=mix(hi,vec3(.13,.38,.12),step(.72,vR2)*.6);hi=mix(hi,vec3(.33,.46,.08),step(.86,fract(vR2*7.))*.6);
-   vec3 c=mix(vec3(.055,.17,.03),hi,smoothstep(0.,.95,vH));
-   c=mix(c,vec3(.46,.44,.18),step(.9,fract(vR*13.))*smoothstep(.65,1.,vH)*.5);
-   c=mix(c,vec3(.38,.33,.14)*(.55+.45*vH),step(.975,vR2)*.8);
-   float e=abs(vX-.5)*2.;c*=.94+.14*(1.-smoothstep(0.,.18,e));c*=1.-.12*smoothstep(.7,1.,e);
-   c*=1.+.22*vG*vH;c+=vec3(.05,.07,.0)*vH*vH*vL;
-   vec3 c0=c;c*=uLight*(1.-vS*.18)*mix(vec3(.42,.52,.6),vec3(1.12),vL);c+=(c0+vec3(.06,.03,0.)*vH)*lampGlow(vGw)*(.35+.65*vH)*.8;c=mix(c,vec3(.9,.93,.98)*max(uLight.g,.3)*(.6+.4*vL),uSnow*(.25+.6*vH)*(.7+.3*vR));gl_FragColor=vec4(c,1.);}`});
+  vGw=b.xyz;vL=mix(1.,vL,uSh);gl_Position=dc${near?'>=':'<'}${GRASS_D}.+fract(r0*7.)*.8-.8?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w;}`,
+  fragmentShader:`uniform vec3 uLight,uSunP,uSunT;uniform float uSnow;varying float vH;varying float vS;varying float vR;varying float vR2;varying float vP;varying float vX;varying float vU;varying float vL;varying float vG;varying vec3 vGw;varying vec3 vN;varying vec3 vSd;varying vec3 vW;${GLOW_GLSL}
+  void main(){float ax=vX-.5,e=abs(ax)*2.;
+   // цвет: у корня бледный с прошлогодней соломой, дальше сочный, кончики выгорают; каждая травинка своего оттенка
+   vec3 hi=mix(vec3(.115,.245,.040),vec3(.205,.315,.060),vR);hi=mix(hi,vec3(.085,.215,.075),step(.70,vR2)*.7);hi=mix(hi,vec3(.27,.33,.075),step(.84,fract(vR2*7.))*.6);hi*=mix(vec3(1.18,1.02,.85),vec3(.84,1.,.95),vP);
+   vec3 c=mix(vec3(.10,.115,.035),hi,smoothstep(.0,.38,vU));
+   float dry=step(.93,fract(vR2*3.3));c=mix(c,vec3(.42,.35,.17)*(.7+.4*vR),dry*.85);
+   c=mix(c,vec3(.40,.34,.14),smoothstep(.72,1.,vU+(vR-.5)*.25)*(.25+.5*step(.6,vR)));
+   // продольные жилки и светлая средняя жилка — видны только вблизи
+   float vn=vX*9.,fa=1.-smoothstep(.2,.75,fwidth(vn));float ln=abs(fract(vn)-.5)*2.;c*=1.-.20*smoothstep(.45,1.,ln)*fa;c=mix(c,c*1.35+.02,(1.-smoothstep(.04,.16,e))*.6*fa);
+   c=mix(c,vec3(.24,.15,.05),step(.90,fract(vR*31.))*smoothstep(.10,.02,abs(vU-.3-.5*fract(vR*53.)))*.7);
+   c*=.94+.10*sin(vU*19.+vR*40.)*fa;
+   // свет: травинка желобком, просвечивает на солнце и блестит вдоль
+   vec3 V=normalize(cameraPosition-vW),N=normalize(vN);if(dot(N,V)<0.)N=-N;N=normalize(N+vSd*ax*1.1+vec3(0.,.35,0.));vec3 Ls=normalize(uSunP-uSunT);float nl=dot(N,Ls),fr=max(nl,0.),bk=max(-nl,0.)+.35*pow(max(dot(-V,Ls),0.),3.);
+   float ao=mix(.34,1.,smoothstep(0.,.62,vH));vec3 dif=vec3(.50,.58,.62)+vL*(fr*vec3(1.02,.96,.82)+bk*vec3(1.05,1.12,.35)*(1.-dry*.5));
+   vec3 H=normalize(Ls+V);float sp=pow(max(dot(N,H),0.),26.)*.10*vL*smoothstep(.15,.6,vU)*(.6+.4*fa);
+   vec3 c0=c;c=(c*dif*ao*1.12+sp*vec3(1.,1.,.85))*uLight*(1.-vS*.18);c*=1.+.14*vG*vH;c+=(c0+vec3(.06,.03,0.)*vH)*lampGlow(vGw)*(.35+.65*min(vH,1.))*.8;c=mix(c,vec3(.9,.93,.98)*max(uLight.g,.3)*(.6+.4*vL),uSnow*(.25+.6*min(vH,1.))*(.7+.3*vR));gl_FragColor=vec4(c,1.);}`}),gm=mkM(false);grassNearM=mkM(true);
  grassMat=gm;grassGeo=bg;const im=new THREE.InstancedMesh(bg,gm,N);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new V3(),P=new V3();let k=0;
  for(let t=0;t<N*3&&k<N;t++){const a=ISL()*TAU,r=Math.sqrt(ISL())*12.7;P.set(Math.cos(a)*r,.08,Math.sin(a)*r);if(PLOT_POS.some(q=>q.distanceTo(P)<1.45)||P.length()<1.9||Math.hypot(P.x-3.6,P.z-2.4)<1.6||onBr(P))continue;
   Q.setFromAxisAngle(UP,ISL()*TAU);const s=.6+ISL()*.9;Sv.set(1,s,1);M.compose(P,Q,Sv);im.setMatrixAt(k++,M)}
  im.count=k;grassDone(im,0,0);scene.add(im)}
 // цветы
 addFlowers(scene,ISL,340,()=>{const a=ISL()*TAU,r=2.4+Math.sqrt(ISL())*10;const P=new V3(Math.cos(a)*r,0,Math.sin(a)*r);return PLOT_POS.some(q=>q.distanceTo(P)<2)?null:P},P=>P.length()>2&&P.length()<12.4&&!onBr(P)&&!PLOT_POS.some(q=>q.distanceTo(P)<1.6),()=>.05);
+addWild(scene,808,12.3,P=>P.length()>2.1&&!onBr(P)&&Math.hypot(P.x-3.6,P.z-2.4)>1.6&&!PLOT_POS.some(q=>q.distanceTo(P)<1.55),()=>.06);
 // камни
 {const L=[];for(let i=0;i<18;i++){const a=ISL()*TAU,r=13.4+ISL()*2.4,s=.3+ISL()*.6;if(angNear(a,BANG,.2)||angNear(a,.2+.5/P1*TAU,.13))continue;L.push({x:Math.cos(a)*r,y:-.12+ISL()*.12,z:Math.sin(a)*r,s})}addRocks(scene,L)}
 addPebbles(scene,ISL,150,1,a=>angNear(a,BANG,.2)||angNear(a,.2+.5/P1*TAU,.1));
@@ -986,7 +1067,8 @@ let ground2,beach2,bridge,bridgeDeck;const bridgeParts=[];
   im.count=k;im.geometry=grassGeo.clone();grassDone(im,C2.x,C2.z);isl2.add(im)}
  // цветы
  {const hy=(x,z)=>{const r=Math.hypot(x,z)/K;return .05+Math.sin(x*.31+1)*Math.cos(z*.27)*.12*smooth(13,6,r)+.08*smooth(12.6,3,r)-.02};
-  addFlowers(isl2,R2,500,()=>{const a=R2()*TAU,r=3+Math.sqrt(R2())*12.2;const P=new V3(Math.cos(a)*r,0,Math.sin(a)*r);return near(P,2.1)?null:P},P=>P.length()>2.6&&P.length()<15.8&&!onBr(P,1)&&!near(P,1.6),hy)}
+  addFlowers(isl2,R2,500,()=>{const a=R2()*TAU,r=3+Math.sqrt(R2())*12.2;const P=new V3(Math.cos(a)*r,0,Math.sin(a)*r);return near(P,2.1)?null:P},P=>P.length()>2.6&&P.length()<15.8&&!onBr(P,1)&&!near(P,1.6),hy);
+  addWild(isl2,909,15.8,P=>P.length()>2.6&&!onBr(P,1)&&!near(P,1.55)&&!CH_STATIC.some(o=>o.i===1&&Math.hypot(o.x-C2.x-P.x,o.z-C2.z-P.z)<(o.r||1)+.2),hy)}
  // камни, галька и кусты
  {const L=[];for(let i=0;i<26;i++){const a=R2()*TAU,r=(13.4+R2()*2.4)*K,s=.3+R2()*.7;if(angNear(a,BANG2,.16))continue;L.push({x:Math.cos(a)*r,y:-.12+R2()*.12,z:Math.sin(a)*r,s})}addRocks(isl2,L);
   addPebbles(isl2,R2,200,K,a=>angNear(a,BANG2,.18));
@@ -2479,7 +2561,7 @@ function loop(t){requestAnimationFrame(loop);gqTick(t-last);const dt=clamp((t-la
   if(drone){}else{if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,1-Math.exp(-3.4*dt));camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,1-Math.exp(-2.9*dt)));camera.position.copy(controls.target).add(off);
    if(controls.target.distanceTo(focusGoal.t)<.01&&Math.abs(L-focusGoal.d)<.05)focusGoal=null}
   controls.autoRotate=!skim&&sel<0&&performance.now()-lastInteract>9000;controls.update()}
-  for(let i=gAnims.length-1;i>=0;i--)if(!gAnims[i](dt))gAnims.splice(i,1);wUpdate(dt);fx.update(dt);fxa.update(dt)}
+  for(let i=gAnims.length-1;i>=0;i--)if(!gAnims[i](dt))gAnims.splice(i,1);wUpdate(dt);fx.update(dt);fxa.update(dt);lodUpdate()}
  else{renderer.toneMappingExposure=.9;if(eater)eater.update(dt);for(let i=eAnims.length-1;i>=0;i--)if(!eAnims[i](dt))eAnims.splice(i,1);eatCtl.update();efx.update(dt);efxa.update(dt)}
  composer.render();
  hudT+=dt;if(hudT>.25){hudT=0;if(mode==='garden'){$('clock').textContent=clockText;renderPanel()}}}
