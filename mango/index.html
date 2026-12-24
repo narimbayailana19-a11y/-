@@ -1281,11 +1281,13 @@ const HABIT=[
  {n:'multi',trunk:.42,split:3,spread:.52,up:1.9,k:2.05,lean:.10},  // ветвится почти от земли, несколько стволов
  {n:'tiers',trunk:.60,tiers:3,spread:1,up:.8,k:1,lean:.08},        // прямой ствол доверху, ветви ярусами
  {n:'wide',trunk:.74,split:4,spread:1.22,up:.8,k:1.22,lean:.42}]; // наклонный ствол, широкий зонтик
+// манго — высокое дерево: у всех форм стройный ствол и крона высоко над землёй (w — толщина ствола)
+const HABIT_M=[{trunk:1.14,w:.80},{trunk:.86,k:1.50,up:1.5,w:.80},{trunk:.98,w:.76},{trunk:1.08,spread:1.12,up:1.05,k:1.06,w:.80}];
 const habitOf=seed=>Math.floor(hash((seed%9973)*.731+4.2)*4)%4;
-function buildCanopy(kind,seed,plot){const c=TREE[kind],hv=habitOf(seed),V=HABIT[hv],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
+function buildCanopy(kind,seed,plot){const c=TREE[kind],hv=habitOf(seed),V=kind==='mango'?{...HABIT[hv],...HABIT_M[hv]}:HABIT[hv],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
  const bark=barkMat(kind==='mango'?'mango':'citrus',c.stem),thornM=new THREE.MeshStandardMaterial({color:0x52602a,roughness:.6});const parts=[],nodes=[],TH=[];
  const thorns=(m,len,rad,n)=>{if(!c.thorn)return;for(let k=0;k<n;k++){const t=new THREE.Mesh(THORN,thornM),a=R()*TAU;t.position.set(Math.cos(a)*rad*.8,len*(.2+R()*.7),Math.sin(a)*rad*.8);t.quaternion.setFromUnitVectors(UP,new V3(Math.cos(a),.6,Math.sin(a)).normalize());t.updateMatrix();TH.push({m,l:t.matrix})}};
- const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const sd=(R()*1e6)|0,geo=dep>c.depth?new THREE.CylinderGeometry(rad*.55,rad,len,5,1).translate(0,len/2,0):barkGeo(rad*.68,rad,len,[18,12,9,7][dep],[9,6,4,3][dep],sd,{flare:par<0?.55:0,collar:par<0?0:dep?.30:.0,bend:par<0?.018:dep?.055+.05*hash(sd):.02,flute:dep<2&&kind==='mango'?.035:dep<2?.022:0});const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
+ const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const sd=(R()*1e6)|0,geo=dep>c.depth?new THREE.CylinderGeometry(rad*.55,rad,len,5,1).translate(0,len/2,0):barkGeo(rad*.68,rad,len,[18,12,9,7][dep],[9,6,4,3][dep],sd,{flare:par<0?(kind==='mango'?.42:.55):0,collar:par<0?0:dep?.30:.0,bend:par<0?.018:dep?.055+.05*hash(sd):.02,flute:dep<2&&kind==='mango'?.035:dep<2?.022:0});const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
  const tilt=(axis,ang,az)=>{const u=new V3().crossVectors(axis,Math.abs(axis.y)>.95?new V3(1,0,0):UP).normalize(),v=new V3().crossVectors(axis,u);return axis.clone().multiplyScalar(Math.cos(ang)).addScaledVector(u,Math.sin(ang)*Math.cos(az)).addScaledVector(v,Math.sin(ang)*Math.sin(az)).normalize()};
  const branch=(s,d,len,rad,depth,t0,par=-1)=>{const t1=t0+c.seg,m=seg(s,d,len,rad,t0,t1,par,depth),pi=parts.length-1;thorns(m,len,rad,depth?2:1);const e=s.clone().addScaledVector(d,len);nodes.push({p:e,s:s.clone(),d:d.clone(),len,t:t1,t0,depth,pi});if(depth>=c.depth)return;
   // ярусы: ствол продолжается вверх, от каждого узла отходят две боковые ветви
@@ -1294,7 +1296,7 @@ function buildCanopy(kind,seed,plot){const c=TREE[kind],hv=habitOf(seed),V=HABIT
    branch(b,tilt(ax,.1,R()*TAU),c.trunk*.42,r*.95,2,tt,q);return}
   const n=depth===0?V.split:(R()<.35?3:2),a0=R()*TAU,sp=depth===0?V.spread:1+(V.spread-1)*.35,up=c.up*(depth===0?V.up:1+(V.up-1)*.4);
   for(let i=0;i<n;i++){const nd=tilt(d,c.spread*sp*(.75+R()*.5),a0+i/n*TAU+(R()-.5)*.6);nd.y+=up;nd.normalize();branch(e,nd,len*c.lenK*(depth?1:V.k)*(.82+R()*.36),rad*(depth===0&&V.n==='multi'?.72:.62),depth+1,t1-c.seg*.35,pi)}};
- {const a=R()*TAU,l=V.lean*(.5+R()*.5);branch(new V3(0,0,0),new V3(Math.cos(a)*l,1,Math.sin(a)*l).normalize(),c.trunk*V.trunk,c.rad*(V.n==='multi'?.98:1),0,.02)}
+ {const a=R()*TAU,l=V.lean*(.5+R()*.5);branch(new V3(0,0,0),new V3(Math.cos(a)*l,1,Math.sin(a)*l).normalize(),c.trunk*V.trunk,c.rad*(V.w||(V.n==='multi'?.98:1)),0,.02)}
  const tips=nodes.filter(n=>n.depth===c.depth),cen=tips.reduce((a,n)=>a.add(n.p),new V3()).multiplyScalar(1/tips.length);cen.y-=.4;
  const leaves=[],ends=[];
  const L=(p,d,t,s=1,an=null,e=null)=>leaves.push({p,d,s:s*(.85+R()*.3),roll:(R()-.5)*.8,t:Math.max(.02,t),col:c.cols[Math.floor(R()*c.cols.length)],an,e});
