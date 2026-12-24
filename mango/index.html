@@ -363,9 +363,10 @@ const outPass=new OutputPass();composer.addPass(outPass);
  c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;gl_FragColor.rgb=c;
 }`}
 // подстройка под устройство: если кадры не успевают — чуть снижаем чёткость, если запас есть — возвращаем
+{const f=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>{const k=GQ.lv>=2?.5:GQ.lv>=1?.7:1;f(Math.max(8,Math.round(w*k)),Math.max(8,Math.round(h*k)))}}
 const GQ={lv:0,acc:0,n:0,t:0,hold:0,trial:0,cap:0,L:[1.75,1.5,1.25,1.05,.85],prev:0,stuck:0};
-{const m=Math.min(devicePixelRatio||1,2);GQ.L=[m,m*.86,m*.74,m*.62,m*.52].map(v=>Math.max(.8,v));let v=NaN;try{v=parseInt(localStorage.getItem('mango-gfx'))}catch(e){}GQ.lv=v>=0&&v<5?v:(matchMedia('(pointer:coarse)').matches?1:0)}
-function gqApply(){renderer.setPixelRatio(GQ.L[GQ.lv]);composer.setPixelRatio(GQ.L[GQ.lv]);resize();for(const g of GRASS)g.count=Math.round(g.userData.n*(GQ.lv>3?.6:GQ.lv>2?.8:1));_lodP.x=1e9;try{localStorage.setItem('mango-gfx',GQ.lv)}catch(e){}}
+{const m=Math.min(devicePixelRatio||1,2);GQ.L=[m,m*.92,m*.86,m*.80,m*.75].map(v=>Math.max(Math.min(m,1),v));let v=NaN;try{v=parseInt(localStorage.getItem('mango-gfx2'))}catch(e){}GQ.lv=v>=0&&v<5?v:(matchMedia('(pointer:coarse)').matches?1:0)}
+function gqApply(){renderer.setPixelRatio(GQ.L[GQ.lv]);composer.setPixelRatio(GQ.L[GQ.lv]);resize();for(const g of GRASS)g.count=Math.round(g.userData.n*(GQ.lv>3?.6:GQ.lv>2?.8:1));_lodP.x=1e9;scene.traverse(o=>{if(o.userData.furI)o.visible=GQ.lv<3||o.userData.furI%2===0});try{localStorage.setItem('mango-gfx2',GQ.lv)}catch(e){}}
 function gqTick(ms){if(document.hidden||ms>250){GQ.acc=GQ.n=0;return}GQ.acc+=ms;if(++GQ.n<50)return;const a=GQ.acc/GQ.n;GQ.acc=GQ.n=0;if(GQ.hold>0){GQ.hold--;return}
  if(GQ.trial){GQ.trial=0;if(a>GQ.prev*1.12&&a>18){GQ.lv++;GQ.cap=GQ.lv;GQ.hold=1;gqApply()}return}
  if(a>21&&GQ.lv<4&&GQ.stuck<2){ // экран может быть ограничен 30 кадрами: если снижение не помогает — не продолжаем
@@ -462,13 +463,22 @@ const surfTex=(()=>{const N=256,D=new Uint8Array(N*N*4),R=rnd(2024),G=28,cx=[],c
   const px=x/N*G,py=y/N*G,gi=px|0,gj=py|0;let md=9,mi=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const q=((gj+b+G)%G)*G+(gi+a+G)%G,dx=gi+a+cx[q]-px,dy=gj+b+cy[q]-py,d=dx*dx+dy*dy;if(d<md){md=d;mi=q}}
   D[k*4]=255*clamp((f-.2)/.58);D[k*4+1]=255*clamp((g/4-.5)*1.7+.5);D[k*4+2]=255*Math.min(1,Math.sqrt(md)/.95);D[k*4+3]=255*id[mi]}
  const t=new THREE.DataTexture(D,N,N);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t})();
-const surfU={value:surfTex};
-const SURF_HEAD=`uniform sampler2D uSN;varying vec3 vSP;varying vec3 vSNo;varying vec3 vSW;varying vec2 vSU;float sH=0.;float sR=0.;
+const surfU={value:surfTex},shingU={value:null};
+// гонт 8×8 дощечек: R — тон с волокнами и тенью щелей, G — седина, B — мох, A — высота
+const shingTex=(()=>{const N=512,C=8,D=new Uint8Array(N*N*4),R=rnd(88),pal=[];for(let r=0;r<C;r++){const w=[];let t=0;for(let c=0;c<C;c++){const v=.78+R()*.44;w.push(v);t+=v}let a=R();const e=[];for(let c=0;c<C;c++){e.push(a);a+=w[c]*C/t}pal.push({e,o:e[0],k:[...Array(C)].map(()=>[R(),R(),R(),.94+R()*.06])})}
+ const G=(x,y)=>{const S=surfTex.image.data,w=256,X=((x%w)+w)%w,Y=((y%w)+w)%w,x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,at=(a,b)=>S[((b%w)*w+(a%w))*4]/255;return(at(x0,y0)*(1-fx)+at(x0+1,y0)*fx)*(1-fy)+(at(x0,y0+1)*(1-fx)+at(x0+1,y0+1)*fx)*fy};
+ for(let y=0;y<N;y++){const v=y/N*C,r=v|0,fy=v-r,P=pal[r];for(let x=0;x<N;x++){let u=x/N*C;if(u<P.o)u+=C;let c=0;while(c<C-1&&u>=P.e[c+1])c++;const x0=P.e[c],x1=c<C-1?P.e[c+1]:P.o+C,fx=(u-x0)/(x1-x0),K=P.k[c],ed=Math.min(u-x0,x1-u);
+   const grain=G(x*2+K[0]*256,y*.25+K[1]*256),fine=G(x*4+K[2]*256,y*.5),low=1-(K[3]-.94)*2,gap=smooth(.010,.105,ed),but=smooth(.0,.07,fy-(1-low)*.5),lap=1-.45*smooth(.80,1,fy);
+   const h=gap*but*(.30+.62*(1-fy)+.10*(grain-.5)-.10*Math.pow(Math.abs(fx*2-1),3)),q=(y*N+x)*4,mo=G(x*.5,y*.5);
+   D[q]=255*clamp((.42+.40*K[0]+.38*(grain-.5)+.16*(fine-.5))*(.30+.70*gap)*(.40+.60*but)*lap*1.12);D[q+1]=255*K[1];D[q+2]=255*clamp(mo*.8+(1-but)*.3+(1-gap)*.2+smooth(.7,1,fy)*.12);D[q+3]=255*clamp(h)}}
+ const t=new THREE.DataTexture(D,N,N);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t})();
+const SURF_HEAD=`uniform sampler2D uSN;uniform sampler2D uSH;varying vec3 vSP;varying vec3 vSNo;varying vec3 vSW;varying vec2 vSU;float sH=0.;float sR=0.;
 #define ST(u) texture2D(uSN,u)
 vec4 s3(vec3 p){vec3 w=pow(abs(normalize(vSNo)),vec3(4.));w/=w.x+w.y+w.z;return ST(p.zy)*w.x+ST(p.xz+.37)*w.y+ST(p.xy+.71)*w.z;}
 float sFade(float p){return 1.-smoothstep(.25,.8,fwidth(p));}
-vec3 sBump(vec3 N,float fd){vec3 P=-vViewPosition,a=dFdx(P),b=dFdy(P),r1=cross(b,N),r2=cross(N,a);float d=dot(a,r1)*fd;vec3 g=sign(d)*(dFdx(sH)*r1+dFdy(sH)*r2);return normalize(abs(d)*N-g);}
+vec3 sBump(vec3 N,float fd){vec3 P=-vViewPosition,a=dFdx(P),b=dFdy(P),r1=cross(b,N),r2=cross(N,a);float d=dot(a,r1)*fd;vec3 g=sign(d)*(dFdx(sH)*r1+dFdy(sH)*r2);float D=abs(d),m=length(g)/max(D,1e-9);return normalize(D*N-g/(1.+m*.35));}
 `;
+shingU.value=shingTex;
 const SURF={
  // дёрн: войлок травинок, сухие проплешины, кое-где проглядывает земля; у берега переходит в песок
  ground:`vec2 q=vSW.xz;vec4 a=ST(q*.071),b=ST(q*.37+a.rg*.06),g=ST(q*1.7),f=ST(q*vec2(4.3,3.1));float t=g.r*.55+f.r*.45;
@@ -481,38 +491,45 @@ const SURF={
  // грядка: комья, трещины между ними, камешки и сухие травинки
  soil:`vec2 q=vSW.xz;vec4 l=ST(q*.32),a=ST(q*.62+l.rg*.05),b=ST(q*1.55),g=ST(q*5.1);float h=(1.-a.b)*.6+(1.-b.b)*.4;
   c*=mix(.30,1.55,smoothstep(.15,.85,h))*(.75+.5*g.g);c=mix(c,vec3(dot(c,vec3(.45,.4,.15)))*vec3(1.12,.98,.80),.45);c*=mix(vec3(.85,.9,.95),vec3(1.2,1.02,.85),a.a);c*=.8+.4*l.r;
-  float st=step(.955,a.a)*smoothstep(.40,.32,a.b);c=mix(c,vec3(.17,.155,.135)*(.55+.7*g.r),st);sH=h*.055+g.g*.004+st*.012;`,
- leaf:`float u=vSP.y/LL,ax=abs(vSP.x),pv=u*13.-ax/LW*3.2;float v=abs(fract(pv)-.5)*2.,fa=sFade(pv),ln=smoothstep(.80,1.,v)*fa;vec4 m=ST(vSP.xy*1.7+vSW.xz*.35),m2=ST(vSP.xy*7.);
-  c*=.68+.55*m.r+.18*(m2.g-.5);c=mix(c,c*1.55+vec3(.02,.035,.0),ln*.45);c*=1.-.16*smoothstep(.45,.75,v)*(1.-ln)*fa;
-  float md=smoothstep(LW*.055,LW*.018,ax);c=mix(c,vec3(.30,.40,.12)*(.4+length(c)),md*.75);
-  c=mix(c,vec3(.22,.13,.04),step(.965,m.a)*smoothstep(.40,.22,m.b)*.75);c=mix(c,vec3(.40,.36,.08),smoothstep(.80,1.02,u+m.r*.22)*.35);
-  sH=(1.-v)*.0035*fa+md*.004;sR=(m2.r-.5)*.22;`,
+  float st=step(.955,a.a)*smoothstep(.36,.24,a.b);c=mix(c,vec3(.115,.095,.075)*(.55+.8*g.r),st);sH=h*.055+g.g*.004+st*.012;`,
+ // лист: дуговые боковые жилки поочерёдно слева и справа, сеточка мелких жилок, выпуклости между ними, матовая светлая изнанка
+ leaf:`float u=vSP.y/LL,ax=abs(vSP.x),w=ax/LW,kk=LW/LL;float pv=(u-kk*(.62*w+.40*w*w))*NV+step(0.,vSP.x)*.5,tv=abs(fract(pv)-.5)*2.,fa=sFade(pv*1.4);vec4 m=ST(vSP.xy*1.3+vSW.xz*.35),m2=ST(vSP.xy*6.+m.rg*.05);
+  float ln=smoothstep(.80+.10*w,1.,tv)*fa*(1.-.55*w),nt=smoothstep(.50,.80,m2.b)*sFade(vSP.y*170.);
+  c*=.72+.46*m.r;c*=1.+.16*(tv<.5?1.-tv*2.:0.)*fa;c=mix(c,c*1.22+vec3(.006,.012,.0),nt*.55);c=mix(c,c*1.7+vec3(.030,.048,.006),ln*.55);
+  float md=smoothstep(LW*.075,LW*.022,ax);c=mix(c,vec3(.33,.41,.13)*(.35+1.2*length(c)),md*.8);
+  c=mix(c,vec3(.20,.12,.04),step(.985,m.a)*smoothstep(.40,.22,m.b)*.8);c=mix(c,vec3(.40,.34,.09),smoothstep(.90,1.05,u+m.r*.14)*.45);
+  float bkf=gl_FrontFacing?0.:1.;c=mix(c,vec3(dot(c,vec3(.33,.45,.22)))*vec3(1.02,1.26,.66)+vec3(.012,.018,.006),bkf*.6);
+  sH=((1.-tv*tv)*.0042*(1.-.4*w)-ln*.0012)*fa*.55+md*.0025+(1.-nt)*.0005;sR=(m2.r-.5)*.16+bkf*.32;`,
  palm:`float pv=vSP.x*26.,v=abs(fract(pv)-.5)*2.,fa=sFade(pv);vec4 m=ST(vec2(vSP.x*3.,vSP.y*.8)+vSW.xz*.31);c*=.72+.5*m.r;c*=1.-.20*smoothstep(.6,1.,v)*fa;
   c=mix(c,vec3(.36,.42,.12),smoothstep(.007,.002,abs(vSP.x))*.6);c=mix(c,vec3(.42,.33,.12),smoothstep(.86,1.05,vSP.y+m.r*.2)*.6);sH=v*.0015*fa;sR=(m.g-.5)*.2;`,
  // кожица манго: светлые точки-чечевички, румяный бок, зелень у плодоножки, восковой налёт
  mango:`SK vec3 q=vSP*SS;vec4 a=s3(q*.55),b=s3(q*1.5),e=s3(q*4.);vec3 k=c*(.80+.34*a.r);k=mix(k,k*vec3(1.12,.52,.42),smoothstep(.45,.85,a.r*.55+clamp(q.x*1.5+.35,0.,1.)*.5)*.6);
   k=mix(k,k*vec3(.55,.86,.45),smoothstep(TOP-.16,TOP+.02,q.y)*.6);float dt=step(.42,b.a)*smoothstep(.27,.13,b.b);k=mix(k,k*1.2+vec3(.16,.13,.05),dt*.65);k*=1.-.35*step(.93,b.a)*smoothstep(.5,.2,b.b);k*=.94+.12*e.g;
-  c=mix(c,k,sk);sH=-dt*.0006/SS*sk+a.r*.006/SS*sk;sR=((a.r-.5)*.35+dt*.2)*sk;`,
- orange:`vec3 q=vSP*SS;vec4 a=s3(q*.8),b=s3(q*5.);float po=smoothstep(.05,.5,b.b);c*=(.80+.26*a.r)*(.78+.24*po);c=mix(c,c*vec3(.72,1.02,.5),smoothstep(.62,.85,a.r)*.35);sH=po*.0022/SS+a.r*.004/SS;sR=(1.-po)*.15;`,
+  c=mix(c,k,sk);sH=-dt*.0006/SS*sk+a.r*.006/SS*sk;sR=((a.r-.5)*.35+dt*.2)*sk;CAPC`,
+ orange:`vec3 q=vSP*SS;vec4 a=s3(q*.8),b=s3(q*5.);float po=smoothstep(.05,.5,b.b);c*=(.80+.26*a.r)*(.78+.24*po);c=mix(c,c*vec3(.72,1.02,.5),smoothstep(.62,.85,a.r)*.35);c=mix(c,c*vec3(.62,.95,.40),smoothstep(.80,1.,normalize(q-vec3(0.,TOP,0.)).y)*.0);sH=po*.0022/SS+a.r*.004/SS;sR=(1.-po)*.15;CAPC`,
  // шелуха кокоса: продольные волокна и потёртости
- coco:`vec4 a=s3(vSP*vec3(4.2,.5,4.2)),b=s3(vSP*1.7),e=s3(vSP*vec3(9.,1.1,9.));c*=.45+.55*a.r+.42*e.g;c=mix(c,c*.72+vec3(.07,.05,.028),smoothstep(.40,.9,b.r)*.7);c*=1.-.45*step(.86,b.a)*smoothstep(.5,.2,b.b);sH=a.r*.012+e.g*.003;sR=.15;`,
+ coco:`vec4 a=s3(vSP*vec3(4.2,.5,4.2)),b=s3(vSP*1.7),e=s3(vSP*vec3(9.,1.1,9.));c=mix(c,vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.12,.98,.72),.45);c*=.40+.50*a.r+.38*e.g;c=mix(c,c*.72+vec3(.07,.05,.028),smoothstep(.40,.9,b.r)*.7);c*=1.-.45*step(.86,b.a)*smoothstep(.5,.2,b.b);sH=a.r*.008+e.g*.0014;sR=.15;if(vSU.y>1.5){c=mix(vec3(.11,.08,.035),vec3(.12,.13,.045),a.r)*(.55+.8*e.r);}`,
+ // косточка манго: одревесневшие рёбра и бороздки вдоль, спутанные светлые волокна
+ mstone:`vec3 q=vSP*SS;vec4 a=s3(q*1.1),e=s3(q*vec3(7.,.8,7.)),f=s3(q*vec3(15.,1.7,15.)+a.r*.2);float th=atan(q.z*2.2,q.x),g=abs(fract(th*2.23+q.y*.14*sign(q.x)+a.r*.35)-.5)*2.;float gr=smoothstep(.70,1.,g);
+  c*=(.70+.36*e.r+.22*f.g)*(1.-.30*gr);c=mix(c,vec3(.62,.50,.30)*(.6+.6*f.r),smoothstep(.50,.80,e.r)*.55);c=mix(c,vec3(.30,.17,.07),smoothstep(.66,.88,a.r)*.32);sH=(gr*.034+e.r*.018+f.r*.010)/SS;sR=.1;`,
+ // семечко цитруса: кремовая кожица в тонких продольных морщинках, кончики темнее
+ cpip:`vec3 q=vSP*SS;vec4 a=s3(q*.9),e=s3(q*vec3(4.5,.45,4.5));float th=atan(q.z*1.4,q.x),g=abs(fract(th*WR+a.r*.7)-.5)*2.;float gr=smoothstep(.55,1.,g)*(1.-smoothstep(.75,1.05,abs(q.y)));c*=.84+.24*e.r;c*=1.-.20*gr;c=mix(c,vec3(.42,.29,.14),smoothstep(.72,1.12,abs(q.y))*.55);c=mix(c,vec3(.50,.50,.24),smoothstep(.55,.85,a.r)*.22);sH=((1.-gr)*.022+e.r*.018)/SS;sR=-.1*a.r;`,
  // деревянный гонт: ряды дощечек внахлёст, у каждой свой оттенок, мох в стыках
  shingle:`vec3 n0=normalize(vSNo);vec2 q=abs(n0.y)>.96?vec2(vSP.z,-vSP.x*sign(vSP.x+1e-5)):vec2(dot(vSP.xz,normalize(vec2(n0.z,-n0.x)+1e-5)),vSP.y*1.25);SQ
-  q*=SS;float ro=floor(q.y),fy=fract(q.y),xx=q.x*.8+ro*.47+textureLod(uSN,vec2(ro*.13,.3),0.).g;float co=floor(xx),fx=fract(xx);vec4 id=textureLod(uSN,vec2(co*.137+.05,ro*.219+.11),0.);vec2 wq=vec2(q.x*.55,q.y*.09);vec4 w=textureGrad(uSN,wq+id.rg,dFdx(wq),dFdy(wq)),g=ST(q*.21);
-  c*=(.55+.75*id.g)*(.62+.6*w.r);c=mix(c,vec3(dot(c,vec3(.4)))*vec3(1.1,1.02,.92),.22+.3*id.a);float gap=smoothstep(.0,.055,fx)*smoothstep(1.,.945,fx),lo=smoothstep(.0,.10,fy);c*=mix(.28,1.,gap)*mix(.38,1.,lo);
-  c=mix(c,vec3(.10,.15,.04)*(.6+w.r),smoothstep(.58,.78,g.r+(1.-lo)*.18)*.65);sH=((1.-fy)*.026*smoothstep(.0,.16,fy)+w.r*.007)*gap;`,
+  q*=SS;vec4 t=texture2D(uSH,q/8.,.35),b=ST(q*.043);c=mix(c,vec3(dot(c,vec3(.4)))*vec3(1.08,1.02,.94),.18+.34*t.g);c*=t.r*1.42*(.82+.36*b.r);
+  float mo=smoothstep(.62,.92,t.b*.62+b.r*.55);c=mix(c,vec3(.115,.150,.045)*(.45+t.r),mo*.7);sH=(t.a*.017+mo*.002)*(1.-smoothstep(.05,.22,max(fwidth(q.x),fwidth(q.y))));sR=.05;`,
  cloth:`vec2 q=vSP.xz;float a=sin(q.x*620.),b=sin(q.y*620.),fa=sFade(q.x*98.);vec4 g=ST(q*1.1+vSW.xz*.2),e=ST(q*vec2(.5,3.));c*=1.-.16*(a*b*.5+.5)*fa;c*=.80+.26*g.r;c=mix(c,c*vec3(.72,.66,.56),smoothstep(.55,.85,e.r)*.45);
   c*=1.-.35*smoothstep(.455,.470,abs(q.y))*step(abs(q.y),.474);sH=a*b*.0007*fa+e.r*.012;`,
  burlap:`vec3 n0=abs(normalize(vSNo));vec2 q=n0.y>.75?vSP.xz:vec2(atan(vSP.z,vSP.x)*.27,vSP.y);float k=74.,a=q.x*k,b=q.y*k,fa=sFade(b);float ch=mod(floor(a)+floor(b),2.),th=ch>.5?sin(fract(b)*3.1416):sin(fract(a)*3.1416);vec4 g=s3(vSP*1.3),e=s3(vSP*6.);
   c*=mix(.92,.48+.72*th,fa)*(.70+.5*g.r)*(.86+.28*e.g);c=mix(c,c*vec3(.6,.52,.44),smoothstep(-.12,-.34,vSP.y)*.6);sH=th*.0045*fa+g.r*.02;`,
  metal:`vec4 a=s3(vSP*1.4),b=s3(vSP*vec3(1.,9.,1.)),e=s3(vSP*6.);c*=.78+.34*a.r;c*=.93+.14*b.g;float ru=smoothstep(.62,.80,a.r*.7+e.r*.35);c=mix(c,vec3(.26,.10,.035)*(.5+e.r),ru*.8);sR=ru*.5+(b.g-.5)*.25;sH=a.r*.006+ru*.004;`,
  rope:`float t=vSU.y*46.+vSU.x*2.,w=abs(fract(t)-.5)*2.,fa=sFade(t);vec4 g=ST(vec2(vSU.x*2.,vSU.y*9.));c*=mix(.8,.42+.68*sqrt(1.-w*w*.96),fa)*(.75+.5*g.g);sH=sqrt(1.-w*w*.96)*.010*fa+g.g*.002;`,
- bark:`vec4 a=ST(vSU*vec2(.5,.31)),b=ST(vSU*vec2(1.,.77)+.4);c*=.62+.72*a.r;c=mix(c,c*vec3(.86,1.0,.76)+vec3(.006,.01,.0),smoothstep(.62,.85,b.r)*.5);sH=a.r*.010;`,
+ bark:`vec4 a=ST(vSU*vec2(.5,.31)),b=ST(vSU*vec2(1.,.77)+.4);c*=.62+.72*a.r;c=mix(c,c*vec3(.86,1.0,.76)+vec3(.006,.01,.0),smoothstep(.62,.85,b.r)*.5);sH=a.r*.004;`,
  // крылья бабочек: прожилки, тёмная кайма с белыми точками
  wing:`vec2 q=vec2(vSP.x-.12,vSP.z*1.33)/.13;float d=length(q),an=atan(vSP.z,vSP.x),vn=smoothstep(.90,1.,abs(cos(an*9.)))*smoothstep(.02,.06,vSP.x);c*=.75+.5*(1.-d);c=mix(c,vec3(.02,.015,.02),max(vn*.7,smoothstep(.70,.80,d)));
   float aa=atan(q.y,q.x)*3.2;c=mix(c,vec3(.95),smoothstep(.34,.2,length(vec2(fract(aa)-.5,(d-.89)*5.))));`};
-function surf(m,kind,o={}){const prev=m._raw,code=SURF[kind].replace(/\bLL\b/g,F1(o.L||.8)).replace(/\bLW\b/g,F1(o.W||.1)).replace(/\bSS\b/g,F1(o.s||1)).replace(/\bTOP\b/g,F1(o.top??-.05)).replace('SQ',o.q||'').replace(/^SK/,o.mask?'float sk=vSk;':'float sk=1.;');
- m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);sh.uniforms.uSN=surfU;
+function surf(m,kind,o={}){const prev=m._raw,code=SURF[kind].replace('CAPC','if(vSU.y>1.5){c=mix(vec3(.10,.17,.045),vec3(.17,.13,.06),smoothstep(.4,.8,a.r))*(.7+.6*b.g);sH=b.r*.002;sR=.3;}').replace(/\bLL\b/g,F1(o.L||.8)).replace(/\bLW\b/g,F1(o.W||.1)).replace(/\bSS\b/g,F1(o.s||1)).replace(/\bWR\b/g,F1(o.wr||1.6)).replace(/\bNV\b/g,F1(o.nv||20)).replace(/\bTOP\b/g,F1(o.top??-.05)).replace('SQ',o.q||'').replace(/^SK/,o.mask?'float sk=vSk;':'float sk=1.;');
+ m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);sh.uniforms.uSN=surfU;sh.uniforms.uSH=shingU;
   sh.vertexShader='varying vec3 vSP;varying vec3 vSNo;varying vec3 vSW;varying vec2 vSU;'+(o.mask?'attribute float aSk;varying float vSk;':'')+'\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
   vSP=position;vSNo=normal;vSU=uv;${o.mask?'vSk=aSk;':''}{vec4 sw=vec4(transformed,1.);
   #ifdef USE_INSTANCING
@@ -991,9 +1008,10 @@ const well=new THREE.Group();{const st=new THREE.MeshStandardMaterial({color:0xa
    c+=vec3(.8,.9,.95)*smoothstep(.835,.865,r)*(1.-smoothstep(.865,.87,r))*.18*lum;
    gl_FragColor=vec4(c,1.);}`}));
  wtr.position.y=.45;well.add(wtr);
- const wd=woodM(new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.9}));for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.14,2.3,.14),wd);plankUV(p);p.position.set(s*1.02,1.15,0);p.castShadow=true;well.add(p)}
+ const wd=woodM(new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.9}));for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.14,2.16,.14),wd);plankUV(p);p.position.set(s*1.02,1.08,0);p.castShadow=true;well.add(p)}
  const bar=new THREE.Mesh(woodPost(new THREE.CylinderGeometry(.07,.07,2.3,12)).rotateZ(Math.PI/2),wd);bar.position.y=1.75;well.add(bar);
- const roof=new THREE.Mesh((()=>{const g=new THREE.ConeGeometry(1.75,.95,4,1).toNonIndexed();g.computeVertexNormals();return g})(),surf(new THREE.MeshStandardMaterial({color:0xb4553a,roughness:.88}),'shingle',{s:7.5}));roof.position.y=2.65;roof.rotation.y=Math.PI/4;roof.castShadow=true;well.add(roof);
+ const roof=new THREE.Mesh((()=>{const g=new THREE.ConeGeometry(1.75,.95,4,1).toNonIndexed();g.computeVertexNormals();return g})(),surf(new THREE.MeshStandardMaterial({color:0xb4553a,roughness:.88}),'shingle',{s:7.5}));for(let k=0;k<4;k++){const a=k/4*TAU,A=new V3(0,.49,0),B=new V3(Math.sin(a)*1.80,-.485,Math.cos(a)*1.80),h=new THREE.Mesh(woodPost(new THREE.CylinderGeometry(.036,.045,A.distanceTo(B),8)),wd);h.position.copy(A).add(B).multiplyScalar(.5);h.quaternion.setFromUnitVectors(UP,A.clone().sub(B).normalize());h.castShadow=true;roof.add(h)}{const k=new THREE.Mesh(new THREE.SphereGeometry(.075,12,8),wd);k.position.y=.5;roof.add(k)}
+ roof.position.y=2.65;roof.rotation.y=Math.PI/4;roof.castShadow=true;well.add(roof);
  // ведро: деревянные клёпки, стянутые железными обручами, дужка, верёвка на вороте, ручка ворота
  {const ROPET=ctex(64,256,(x,w,h)=>{x.fillStyle='#cdb48a';x.fillRect(0,0,w,h);for(let i=-8;i<24;i++){const y=i*16;x.fillStyle='rgba(120,90,55,.55)';x.beginPath();x.moveTo(0,y);x.lineTo(w,y+22);x.lineTo(w,y+26);x.lineTo(0,y+4);x.fill();x.fillStyle='rgba(255,240,210,.35)';x.beginPath();x.moveTo(0,y+8);x.lineTo(w,y+30);x.lineTo(w,y+32);x.lineTo(0,y+10);x.fill()}
    for(let i=0;i<120;i++){x.fillStyle=`rgba(90,65,40,${Math.random()*.3})`;x.fillRect(Math.random()*w,Math.random()*h,1,3+Math.random()*5)}});
@@ -1126,7 +1144,7 @@ const ni=g=>g.index?g.toNonIndexed():g;
 function withColor(g,c){g=ni(g);const n=g.attributes.position.count,a=new Float32Array(n*3);_c.set(c);for(let i=0;i<n;i++)a.set([_c.r,_c.g,_c.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g}
 const LEAF={
  // манго: ланцетный, длинный, кожистый, с волнистым краем
- mango:(q=0)=>bladeGeo(.8,.2,u=>{if(u<.1)return .1;const v=(u-.1)/.9;return Math.pow(Math.sin(Math.PI*Math.min(1,v)),.8)*(1-.28*v)},{fold:.22,bend:.06,wave:q?0:.006,seg:[14,6,4][q],cols:q?2:4}),
+ mango:(q=0)=>bladeGeo(.8,.2,u=>{if(u<.1)return .1;const v=(u-.1)/.9;return Math.pow(Math.sin(Math.PI*Math.min(1,v)),.8)*(1-.28*v)},{fold:.24,bend:-.10,wave:[.014,.010,0][q],seg:[16,7,4][q],cols:q?2:4}),
  // апельсин: яйцевидный, с крылатым черешком
  orange:(q=0)=>bladeGeo(.46,.25,u=>{if(u<.2)return .08+.34*Math.sin(Math.PI*u/.2);const v=(u-.2)/.8;return Math.pow(Math.sin(Math.PI*Math.pow(v,.85)),.75)},{fold:.3,bend:.04,seg:[14,6,4][q],cols:q?2:4}),
  // мандарин: узкий ланцетный, крылышко поменьше
@@ -1161,7 +1179,7 @@ function growMat(mat,U){const inj=sh=>{Object.assign(sh.uniforms,{uP:U.p,uTime:g
  sh.vertexShader='attribute float aT;attribute float aE;uniform float uP,uTime,uYK,uDry;uniform vec3 uYoung;\n'+sh.vertexShader
  .replace('#include <begin_vertex>',`#include <begin_vertex>
  float age=uP-aT;transformed*=smoothstep(0.,.06,age)*(1.-smoothstep(aE,aE+.05,uP));float yk=(1.-smoothstep(.03,.16,age))*uYK;float L2=position.y*position.y;
- transformed.z-=(yk*1.3+uDry*.55)*L2;transformed.y-=(yk*.3+uDry*.14)*L2;
+ float rj=fract(aT*91.7+position.x*0.);transformed.z-=(yk*1.3+uDry*.55+(rj-.4)*.45)*L2;transformed.x+=(fract(rj*7.3)-.5)*.30*L2;transformed.y-=(yk*.3+uDry*.14)*L2;
  float sw=sin(uTime*1.7+aT*53.)*.06*position.y+sin(uTime*3.3+aT*91.)*.015;transformed.x+=sw;transformed.z+=sw*.6;`)
  .replace('#include <color_vertex>',`#include <color_vertex>
  #ifdef USE_INSTANCING_COLOR
@@ -1194,13 +1212,24 @@ const TREE={
  mandarin:{bark:0x8a735c,stem:0x5f8f35,young:0xa8d860,yk:.85,trunk:.9,rad:.15,depth:3,split0:3,spread:.95,lenK:.7,seg:.15,up:.26,twigs:5,tl:.45,alt:11,cols:[0x317228,0x3a7f2e,0x448b38],rough:.28,hang:.1,h:3.4,thorn:1}};
 
 function mangoShape(x,y,z){let X=x*.78,Y=y*1.12,Z=z*.62;X+=.16*y*y-.06;if(y<0){const k=1+.14*y;X*=k;Z*=k}if(y<-.6)X+=.12*(-y-.6);return[X,Y,Z]}
+// метка «чашечка/плодоножка»: uv.y=2 — шейдер красит эту часть отдельно от кожуры
+const capUV=g=>{g=ni(g);const u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,.5,2);return g};
+// апельсин и мандарин: приплюснутый шар с ямкой у плодоножки, складочками вокруг неё и пупочком снизу
+function citrusGeo(r,sy,man){const g=new THREE.SphereGeometry(1,30,22),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),f=Math.acos(clamp(y,-1,1)),b=Math.PI-f;
+  let k=1-(man?.17:.075)*Math.exp(-((f/.30)**2))-(man?.10:.035)*Math.exp(-((b/.20)**2));k+=(man?.032:.012)*Math.cos(a*(man?9:10)+.4)*Math.exp(-(((f-.35)/.32)**2));k+=(man?.014:.006)*Math.sin(a*3+1)*Math.sin(f*2+.6);p.setXYZ(i,x*k*r,y*k*r*sy,z*k*r)}
+ g.computeVertexNormals();const top=r*sy*(1-(man?.17:.075)),st=[];
+ const s=new THREE.CircleGeometry(r*.24,20,0,TAU).rotateX(-Math.PI/2),q=s.attributes.position;for(let i=1;i<q.count;i++){const a=Math.atan2(q.getZ(i),q.getX(i)),k=.62+.38*Math.pow(Math.abs(Math.cos(a*2.5)),1.6);q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k);q.setY(i,r*.035*k)}s.translate(0,top+r*.012,0);s.computeVertexNormals();
+ st.push(capUV(s),capUV(new THREE.CylinderGeometry(r*.055,r*.075,r*.16,7).translate(0,top+r*.08,0)));return mergeGeometries([ni(g),...st])}
 const FRUIT_GEO={
- mango:(()=>{const g=new THREE.SphereGeometry(1,26,20),p=g.attributes.position;const cols=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const[X,Y,Z]=mangoShape(x,y,z);p.setXYZ(i,X*.3,Y*.3,Z*.3);
-  const b=clamp(.5+.55*(x*.7+y*.45));_c.setRGB(1,1,1).lerp(_c2.setRGB(1,.45,.38),b*b*.85);cols.push(_c.r,_c.g,_c.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.computeVertexNormals();g.translate(0,-.33,0);return g})(),
- coconut:new THREE.SphereGeometry(.3,24,18).scale(1,1.12,1).translate(0,-.3,0),
- orange:new THREE.SphereGeometry(.24,24,18).translate(0,-.23,0),
- mandarin:new THREE.SphereGeometry(.21,24,18).scale(1,.8,1).translate(0,-.17,0)};
-const RIPE={mango:[[0,0x3f7f22],[.55,0x7fae34],[.82,0xf0c22e],[1,0xffa82a]],coconut:[[0,0x5c9a2c],[.6,0x8b8a30],[1,0x7a4a24]],orange:[[0,0x3f7f22],[.6,0x9fb02a],[1,0xff8a12]],mandarin:[[0,0x3f7f22],[.6,0xb0a82a],[1,0xff6f10]]};
+ mango:(()=>{const g=new THREE.SphereGeometry(1,30,24),p=g.attributes.position;const cols=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let[X,Y,Z]=mangoShape(x,y,z);const dm=.10*Math.exp(-((Math.acos(clamp(y,-1,1))/.22)**2));Y-=dm;p.setXYZ(i,X*.3,Y*.3,Z*.3);
+  const b=clamp(.5+.55*(x*.7+y*.45));_c.setRGB(1,1,1).lerp(_c2.setRGB(1,.45,.38),b*b*.85);cols.push(_c.r,_c.g,_c.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.computeVertexNormals();
+  const st=withColor(capUV(new THREE.CylinderGeometry(.013,.024,.055,8).translate(.03,.322,0)),0xffffff);return mergeGeometries([ni(g),st]).translate(0,-.33,0)})(),
+ // кокос в кожуре: чуть трёхгранный, сужается книзу, сверху чашечка из плотных чешуй
+ coconut:(()=>{const g=new THREE.SphereGeometry(1,30,20),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),k=1+.055*Math.cos(a*3)*(1-y*y)-.05*Math.max(0,-y);p.setXYZ(i,x*k*.285,(y*1.17+(y<-.75?-(-.75-y)*.18:0))*.3,z*k*.285)}g.computeVertexNormals();
+  const L=[ni(g)];for(let k=0;k<6;k++){const s=new THREE.SphereGeometry(.078,8,4,0,TAU,0,1.25).scale(1,.42,.86).translate(.058,0,0).rotateZ(-.42).rotateY(k/6*TAU+(k%2)*.2).translate(0,.352+(k%2)*.007,0);L.push(capUV(s))}L.push(capUV(new THREE.CylinderGeometry(.022,.034,.09,7).translate(0,.375,0)));return mergeGeometries(L).translate(0,-.3,0)})(),
+ orange:citrusGeo(.24,.97,false).translate(0,-.23,0),
+ mandarin:citrusGeo(.215,.80,true).translate(0,-.165,0)};
+const RIPE={mango:[[0,0x3f7f22],[.55,0x7fae34],[.82,0xf0c22e],[1,0xffa82a]],coconut:[[0,0x5c9a2c],[.6,0x8b8a30],[1,0x6b5238]],orange:[[0,0x3f7f22],[.6,0x9fb02a],[1,0xff8a12]],mandarin:[[0,0x3f7f22],[.6,0xb0a82a],[1,0xff6f10]]};
 function ripeCol(k,r,out){const st=RIPE[k];r=clamp(r);for(let i=1;i<st.length;i++)if(r<=st[i][0])return out.set(st[i-1][1]).lerp(_c2.set(st[i][1]),(r-st[i-1][0])/(st[i][0]-st[i-1][0]));return out.set(st[st.length-1][1])}
 const fruitProxyGeo=new THREE.SphereGeometry(.5,8,6);
 function makeFruit(kind,plot,slot){const m=new THREE.Mesh(FRUIT_GEO[kind],new THREE.MeshStandardMaterial({vertexColors:kind==='mango',roughness:kind==='coconut'?.75:.4,}));surf(m.material,kind==='mango'?'mango':kind==='coconut'?'coco':'orange',kind==='coconut'?{}:{s:1});
@@ -1209,59 +1238,63 @@ function makeFruit(kind,plot,slot){const m=new THREE.Mesh(FRUIT_GEO[kind],new TH
 
 /* ================= кора: бесшовные текстуры цвета и рельефа ================= */
 const BARK=(()=>{const W=256,H=512,out={};
- const mk=(seed,draw)=>{const R=rnd(seed),cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),bc=document.createElement('canvas');bc.width=W;bc.height=H;const b=bc.getContext('2d');
-  draw(x,b,R);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;const tb=new THREE.CanvasTexture(bc);for(const q of[t,tb]){q.wrapS=q.wrapT=THREE.RepeatWrapping;q.anisotropy=4}return{map:t,bump:tb}};
- // рисуем со сдвигом по x на ±W, чтобы шов совпал
- const wrap=(fn)=>{for(const o of[-W,0,W])fn(o)};
- const wav=(y,ph,a,k)=>Math.sin(y/H*TAU*k+ph)*a+Math.sin(y/H*TAU*(k*2+1)+ph*1.7)*a*.4;
- // манго: тёмная, с глубокими продольными трещинами и пластинками
- out.mango=mk(41,(x,b,R)=>{x.fillStyle='#cfc6bd';x.fillRect(0,0,W,H);b.fillStyle='#b0b0b0';b.fillRect(0,0,W,H);
-  for(let i=0;i<900;i++){const px=R()*W,py=R()*H,s=4+R()*14,l=200+R()*45|0;x.fillStyle=`rgba(${l},${l-8},${l-16},.25)`;x.fillRect(px,py,s,s*2);b.fillStyle=`rgba(${150+R()*60|0},${150+R()*60|0},${150+R()*60|0},.2)`;wrap(o=>b.fillRect(px+o,py,s,s*2))}
-  const N=16;for(let i=0;i<N;i++){const x0=(i+R()*.6)/N*W,ph=R()*TAU,a=3+R()*6,k=1+(R()*3|0),w=2+R()*4.5;
-   for(const [c,cb,ww] of [['rgba(70,58,50,.9)','#262626',w],['rgba(40,32,28,.95)','#000',w*.45]]){x.strokeStyle=c;b.strokeStyle=cb;x.lineWidth=ww;b.lineWidth=ww*1.2;
-    wrap(o=>{for(const [g] of [[x],[b]]){g.beginPath();for(let y=0;y<=H;y+=8){const xx=x0+o+wav(y,ph,a,k)+(R()-.5)*1.5;y?g.lineTo(xx,y):g.moveTo(xx,y)}g.stroke()}})}}
-  // поперечные трещинки между пластинками
-  for(let i=0;i<130;i++){const px=R()*W,py=R()*H,l=6+R()*16;x.strokeStyle='rgba(50,40,34,.75)';x.lineWidth=1.2+R()*1.5;b.strokeStyle='#202020';b.lineWidth=2;
-   wrap(o=>{for(const g of[x,b]){g.beginPath();g.moveTo(px+o,py);g.lineTo(px+o+l,py+(R()-.5)*4);g.stroke()}})}
-  // светлые гребни пластинок
-  for(let i=0;i<220;i++){const px=R()*W,py=R()*H;x.fillStyle='rgba(235,228,220,.18)';b.fillStyle='rgba(255,255,255,.25)';wrap(o=>{x.fillRect(px+o,py,2+R()*3,8+R()*20);b.fillRect(px+o,py,2,10+R()*16)})}
-  // лишайник: бледно-зелёные и рыжеватые пятнышки
-  for(let i=0;i<26;i++){const px=R()*W,py=R()*H,r=3+R()*9,c=R()<.75?'rgba(205,220,180,.75)':'rgba(230,170,90,.6)';
-   wrap(o=>{for(let j=0;j<7;j++){x.fillStyle=c;x.beginPath();x.arc(px+o+(R()-.5)*r*1.6,py+(R()-.5)*r*1.6,r*(.3+R()*.5),0,TAU);x.fill()}})}});
- // цитрусы: гладкая, в тонких продольных полосках и порах-чечевичках
- out.citrus=mk(52,(x,b,R)=>{x.fillStyle='#d6d0c6';x.fillRect(0,0,W,H);b.fillStyle='#909090';b.fillRect(0,0,W,H);
-  for(let i=0;i<60;i++){const x0=R()*W,ph=R()*TAU,a=1+R()*2.5,l=170+R()*60|0;x.strokeStyle=`rgba(${l},${l-6},${l-14},.5)`;x.lineWidth=1+R()*3;b.strokeStyle=`rgba(${R()<.5?60:200},${R()<.5?60:200},${R()<.5?60:200},.35)`;b.lineWidth=1.5;
-   wrap(o=>{for(const g of[x,b]){g.beginPath();for(let y=0;y<=H;y+=16){const xx=x0+o+wav(y,ph,a,1+(i%3));y?g.lineTo(xx,y):g.moveTo(xx,y)}g.stroke()}})}
-  for(let i=0;i<260;i++){const px=R()*W,py=R()*H,l=3+R()*5;x.fillStyle='rgba(120,105,90,.6)';b.fillStyle='#303030';wrap(o=>{x.fillRect(px+o,py,l,1.4);b.fillRect(px+o,py,l,1.6)})}
-  for(let i=0;i<14;i++){const px=R()*W,py=R()*H,r=3+R()*7;wrap(o=>{for(let j=0;j<6;j++){x.fillStyle='rgba(200,214,176,.6)';x.beginPath();x.arc(px+o+(R()-.5)*r*1.5,py+(R()-.5)*r*1.5,r*(.3+R()*.5),0,TAU);x.fill()}})}});
- // пальма: кольца-следы от листьев и волокна между ними
- out.palm=mk(63,(x,b,R)=>{x.fillStyle='#d2c4b2';x.fillRect(0,0,W,H);b.fillStyle='#a0a0a0';b.fillRect(0,0,W,H);
-  for(let i=0;i<120;i++){const px=R()*W,l=150+R()*80|0;x.strokeStyle=`rgba(${l},${l-12},${l-26},.45)`;x.lineWidth=1+R()*2;b.strokeStyle=R()<.5?'rgba(70,70,70,.4)':'rgba(220,220,220,.4)';b.lineWidth=1.5;
-   wrap(o=>{for(const g of[x,b]){g.beginPath();g.moveTo(px+o,0);g.lineTo(px+o+(R()-.5)*6,H);g.stroke()}})}
-  for(let i=0;i<70;i++){const px=R()*W,py=R()*H,l=14+R()*46;x.strokeStyle='rgba(74,56,40,.55)';b.strokeStyle='#1c1c1c';x.lineWidth=b.lineWidth=.8+R()*1.3;wrap(o=>{for(const g of[x,b]){g.beginPath();g.moveTo(px+o,py);g.lineTo(px+o+(R()-.5)*4,py+l);g.stroke()}})}
-  const rings=7;for(let k=0;k<rings;k++){const y0=(k+.6+(R()-.5)*.25)/rings*H,ph=R()*TAU;
-   for(const [c,cb,lw,dy] of [['rgba(96,76,58,.6)','#3a3a3a',4.5,0],['rgba(236,224,206,.4)','#dcdcdc',3,-5]]){x.strokeStyle=c;b.strokeStyle=cb;x.lineWidth=lw;b.lineWidth=lw;
-    for(const g of[x,b]){g.beginPath();for(let xx=0;xx<=W;xx+=8){const yy=y0+dy+Math.sin(xx/W*TAU+ph)*2.2+Math.sin(xx/W*TAU*3+ph*2)*.8;xx?g.lineTo(xx,yy):g.moveTo(xx,yy)}g.stroke()}}}});
+ // бесшовный шум на решётке nx×ny
+ const noise=(sd,nx,ny)=>{const R=rnd(sd),v=Float32Array.from({length:nx*ny},()=>R());return(u,w)=>{const x=(u-Math.floor(u))*nx,y=(w-Math.floor(w))*ny,i=x|0,j=y|0;let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);const i1=(i+1)%nx,j1=(j+1)%ny;return(v[j*nx+i%nx]*(1-a)+v[j*nx+i1]*a)*(1-b)+(v[j1*nx+i%nx]*(1-a)+v[j1*nx+i1]*a)*b}};
+ // пластины: расстояние до трещины между соседними ячейками (вытянуты вдоль ствола)
+ const plates=(sd,nx,ny,sy)=>{const R=rnd(sd),px=[],py=[],id=[];for(let i=0;i<nx*ny;i++){px.push(.15+R()*.7);py.push(.1+R()*.8);id.push(R())}return(u,w)=>{const x=(u-Math.floor(u))*nx,y=(w-Math.floor(w))*ny,i=x|0,j=y|0;let a=9,b=9,m=0;for(let q=-1;q<2;q++)for(let p=-1;p<2;p++){const k=((j+q+ny)%ny)*nx+(i+p+nx)%nx,dx=i+p+px[k]-x,dy=(j+q+py[k]-y)*sy,d=Math.sqrt(dx*dx+dy*dy);if(d<a){b=a;a=d;m=k}else if(d<b)b=d}return[b-a,id[m]]}};
+ // f(u,v) → [высота 0..1, r, g, b]; из высоты — карта нормалей и затенение в трещинах
+ const bake=(f,k)=>{const h=new Float32Array(W*H),C=new Uint8Array(W*H*4),N=new Uint8Array(W*H*4);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,q=f(x/W,y/H);h[i]=q[0];for(let c=0;c<3;c++)C[i*4+c]=255*Math.pow(clamp(q[c+1]),1/2.2);C[i*4+3]=255}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,g=(a,b)=>h[((y+b+H)%H)*W+(x+a+W)%W],dx=(g(1,0)-g(-1,0))*k,dy=(g(0,1)-g(0,-1))*k,l=1/Math.hypot(dx,dy,1);N[i*4]=127.5-dx*l*127.5;N[i*4+1]=127.5-dy*l*127.5;N[i*4+2]=127.5+l*127.5;N[i*4+3]=255}
+  const mk=(D,srgb)=>{const t=new THREE.DataTexture(D,W,H);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t};return{map:mk(C,true),norm:mk(N)}};
+ const lich=(sd)=>{const a=noise(sd,5,9),b=noise(sd+1,22,42);return(u,v)=>smooth(.66,.82,a(u,v)*.72+b(u,v)*.34)};
+ // манго: толстая, растрескавшаяся на вытянутые пластины, в глубине трещин почти чёрная
+ {const w1=noise(41,5,7),w2=noise(42,14,24),st=noise(43,46,20),fi=noise(44,90,120),P1=plates(45,8,4,.62),P2=plates(46,20,14,.5),L=lich(47);
+  out.mango=bake((u,v)=>{const U=u+(w1(u,v)-.5)*.17+(w2(u,v)-.5)*.075,V=v+(w2(v,u)-.5)*.05,[e,id]=P1(U,V),[e2,i2]=P2(U,V),s=st(u+(w2(u,v)-.5)*.04,v),f=fi(u,v),dk=.35+.65*smooth(.3,.62,w1(v*1,u*1)*.6+w2(u,v)*.4),deep=1-dk*(1-smooth(-.03,.34,e)),cr=smooth(.0,.13,e2);
+   const h=clamp(deep*(.52+.20*id+.14*s+.06*f)*(.74+.26*cr)+.03*f),li=L(u,v)*deep*cr,t=(.34+.66*deep)*(.70+.30*cr)*(.58+.24*id+.34*s+.14*f),wm=i2*.10;return[h,lerp(t*(.86+wm),.60,li*.6),lerp(t*(.80+wm*.4),.66,li*.6),lerp(t*.73,.50,li*.6)]},5.2)}
+ // цитрусы: тонкая сероватая, с продольными жилками, мелкими трещинками и поперечными чечевичками
+ {const w=noise(52,4,5),st=noise(53,34,5),s2=noise(54,80,14),f=noise(55,70,130),P=plates(56,14,26,.42),L=lich(57),bl=noise(58,4,8);
+  out.citrus=bake((u,v)=>{const U=u+(w(u,v)-.5)*.10,a=st(U,v),b=s2(U,v),g=f(u,v),[e,id]=P(U,v),ck=smooth(.0,.16,b)*.0+(a>.72?smooth(.98,.76,a):1),C=u*17,R=v*30,ci=Math.floor(C),ri=Math.floor(R),rn=hash((ci%17)*7.1+(ri%30)*3.7);let le=0;if(rn>.62){const X=(C-ci-.5)*2.1,Y=(R-ri-.25-.5*hash(rn*91))*4.2;le=smooth(1,.55,Math.hypot(X,Y))}
+   const h=clamp(.45+.22*a+.10*b+.05*g-.30*(1-ck)+le*.20-.16*le*smooth(.25,0,Math.abs((R-ri-.25-.5*hash(rn*91))*4.2))),li=L(u,v),t=(.62+.26*a+.14*b+.10*g+.12*(bl(u,v)-.5))*(.50+.50*ck);return[h,lerp(t*.88+le*.10,.66,li*.65),lerp(t*.85+le*.07,.72,li*.65),lerp(t*.76+le*.03,.56,li*.65)]},4.2)}
+ // кокосовая пальма: выпуклые рубцы от опавших листьев, вертикальные трещинки и волокна
+ {const w=noise(63,6,7),st=noise(64,60,9),s2=noise(65,28,12),f=noise(66,90,150),br=noise(67,3,7),L=lich(68),n=8,off=[...Array(n)].map((_,i)=>hash(i*5.3+2)*.28);
+  out.palm=bake((u,v)=>{const y=v*n+(w(u,v)-.5)*.34+.05*Math.sin(u*TAU*2),k0=Math.floor(y),k=((k0%n)+n)%n,o=off[k]*.5,t=clamp((y-k0-o*.0)),lip=Math.exp(-(((t-.90)/.055)**2)),cut=Math.exp(-(((t-.985)/.020)**2))+Math.exp(-(((t+.015)/.020)**2)),a=st(u,v),b=s2(u,v),g=f(u,v),ck=a>.70?smooth(1,.72,a):1;
+   const h=clamp(.42+.16*t+.30*lip-.34*cut+.12*b+.05*g-.30*(1-ck)*(1-lip)),li=L(u,v),c=(.58+.20*b+.16*g+.20*(br(u,v)-.5)+.16*lip)*(1-.52*cut)*(.48+.52*ck);return[h,lerp(c*.90,.62,li*.5),lerp(c*.83,.66,li*.5),lerp(c*.73,.52,li*.5)]},4.6)}
  return out})();
 // кора поверх цвета: молодой стебель гладкий, текстура проступает по мере одеревенения
-function barkMat(kind,color){const T=BARK[kind],m=new THREE.MeshStandardMaterial({color,roughness:.95,map:T.map,bumpMap:T.bump,bumpScale:2.2});m.userData.k={value:1};
+function barkMat(kind,color){const T=BARK[kind],m=new THREE.MeshStandardMaterial({color,roughness:.95,map:T.map,normalMap:T.norm,normalScale:new THREE.Vector2(1.25,1.25)});m.userData.k={value:1};
  m.onBeforeCompile=sh=>{sh.uniforms.uBK=m.userData.k;sh.fragmentShader='uniform float uBK;\n'+sh.fragmentShader.replace('#include <map_fragment>','#ifdef USE_MAP\n vec4 sampledDiffuseColor=texture2D(map,vMapUv);\n diffuseColor*=mix(vec4(1.),sampledDiffuseColor,uBK);\n#endif')};
  m.customProgramCacheKey=()=>'bark';return surf(m,'bark')}
 // ствол: круглее, с лёгкими неровностями, развёртка в метрах, чтобы кора не растягивалась
-function barkGeo(r0,r1,len,rs=11,hs=3,seed=1){const g=new THREE.CylinderGeometry(r0,r1,len,rs,hs),p=g.attributes.position,uv=g.attributes.uv,nU=Math.max(1,Math.round(TAU*r1/.3)),rr=rnd(seed);
- const bumps=[...Array(5)].map(()=>[rr()*TAU,rr(),.04+rr()*.06]);
- for(let i=0;i<p.count;i++){const y=p.getY(i),v=(y+len/2)/len;uv.setXY(i,uv.getX(i)*nU,v*len/.55);
-  if(v>.001&&v<.999){const a=Math.atan2(p.getZ(i),p.getX(i));let k=1;for(const [ba,bv,bs] of bumps)k+=bs*Math.exp(-((Math.atan2(Math.sin(a-ba),Math.cos(a-ba)))**2)*6-((v-bv)**2)*30);p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)}}
- g.translate(0,len/2,0);g.computeVertexNormals();return g}
-function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
+function barkGeo(r0,r1,len,rs=11,hs=3,seed=1,{flare=0,collar=.22,bend=0,flute=0}={}){const g=new THREE.CylinderGeometry(r0,r1,len,rs,hs),p=g.attributes.position,uv=g.attributes.uv,nU=Math.max(1,Math.round(TAU*r1/.3)),rr=rnd(seed);
+ const bumps=[...Array(5)].map(()=>[rr()*TAU,rr(),.05+rr()*.08]),f1=rr()*TAU,f2=rr()*TAU,ba=rr()*TAU,bx=Math.cos(ba)*bend*len,bz=Math.sin(ba)*bend*len;
+ for(let i=0;i<p.count;i++){const y=p.getY(i),v=(y+len/2)/len,a=Math.atan2(p.getZ(i),p.getX(i));uv.setXY(i,uv.getX(i)*nU,v*len/.55);let k=1+collar*Math.exp(-v*len/(r1*1.1));
+  if(flare)k+=flare*Math.exp(-v*len/(r1*.75))*(.55+.75*Math.pow(.5+.5*Math.cos(a*5+f1),2));if(flute)k+=flute*(Math.sin(a*5+f1+v*1.7)+.6*Math.sin(a*8+f2-v*2.3));
+  if(v>.001&&v<.999)for(const [q,bv,bs] of bumps)k+=bs*Math.exp(-((Math.atan2(Math.sin(a-q),Math.cos(a-q)))**2)*6-((v-bv)**2)*30);
+  const o=Math.sin(Math.PI*v);p.setX(i,p.getX(i)*k+bx*o);p.setZ(i,p.getZ(i)*k+bz*o)}
+ g.translate(0,len/2,0);g.computeVertexNormals();
+ // шов развёртки: одинаковые нормали с двух сторон
+ {const n=g.attributes.normal;for(let j=0;j<=hs;j++){const a=j*(rs+1),b=a+rs,x=n.getX(a)+n.getX(b),y=n.getY(a)+n.getY(b),z=n.getZ(a)+n.getZ(b),l=1/Math.hypot(x,y,z);n.setXYZ(a,x*l,y*l,z*l);n.setXYZ(b,x*l,y*l,z*l)}}
+ return g}
+// четыре характера роста: у каждого дерева свой, выбирается по его «зерну»
+const HABIT=[
+ {n:'round',trunk:1,split:3,spread:1,up:1,k:1,lean:.12},          // один ствол и круглая крона
+ {n:'multi',trunk:.42,split:3,spread:.52,up:1.9,k:2.05,lean:.10},  // ветвится почти от земли, несколько стволов
+ {n:'tiers',trunk:.60,tiers:3,spread:1,up:.8,k:1,lean:.08},        // прямой ствол доверху, ветви ярусами
+ {n:'wide',trunk:.74,split:4,spread:1.22,up:.8,k:1.22,lean:.42}]; // наклонный ствол, широкий зонтик
+const habitOf=seed=>Math.floor(hash((seed%9973)*.731+4.2)*4)%4;
+function buildCanopy(kind,seed,plot){const c=TREE[kind],hv=habitOf(seed),V=HABIT[hv],R=rnd(seed),g=new THREE.Group(),U=mkU(c.young,c.yk),UB=mkU(0,0);
  const bark=barkMat(kind==='mango'?'mango':'citrus',c.stem),thornM=new THREE.MeshStandardMaterial({color:0x52602a,roughness:.6});const parts=[],nodes=[],TH=[];
  const thorns=(m,len,rad,n)=>{if(!c.thorn)return;for(let k=0;k<n;k++){const t=new THREE.Mesh(THORN,thornM),a=R()*TAU;t.position.set(Math.cos(a)*rad*.8,len*(.2+R()*.7),Math.sin(a)*rad*.8);t.quaternion.setFromUnitVectors(UP,new V3(Math.cos(a),.6,Math.sin(a)).normalize());t.updateMatrix();TH.push({m,l:t.matrix})}};
- const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const geo=dep<2?barkGeo(rad*.68,rad,len,dep?9:12,3,(R()*1e6)|0):new THREE.CylinderGeometry(rad*.68,rad,len,6,1).translate(0,len/2,0);const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
+ const seg=(s,d,len,rad,t0,t1,par=-1,dep=0)=>{const sd=(R()*1e6)|0,geo=dep>c.depth?new THREE.CylinderGeometry(rad*.55,rad,len,5,1).translate(0,len/2,0):barkGeo(rad*.68,rad,len,[18,12,9,7][dep],[9,6,4,3][dep],sd,{flare:par<0?.55:0,collar:par<0?0:dep?.30:.0,bend:par<0?.018:dep?.055+.05*hash(sd):.02,flute:dep<2&&kind==='mango'?.035:dep<2?.022:0});const m=new THREE.Mesh(geo,bark);m.position.copy(s);m.quaternion.setFromUnitVectors(UP,d);m.castShadow=m.receiveShadow=true;parts.push({m,t0,t1,s0:s.clone(),d:d.clone(),len,par,dep});return m};
  const tilt=(axis,ang,az)=>{const u=new V3().crossVectors(axis,Math.abs(axis.y)>.95?new V3(1,0,0):UP).normalize(),v=new V3().crossVectors(axis,u);return axis.clone().multiplyScalar(Math.cos(ang)).addScaledVector(u,Math.sin(ang)*Math.cos(az)).addScaledVector(v,Math.sin(ang)*Math.sin(az)).normalize()};
  const branch=(s,d,len,rad,depth,t0,par=-1)=>{const t1=t0+c.seg,m=seg(s,d,len,rad,t0,t1,par,depth),pi=parts.length-1;thorns(m,len,rad,depth?2:1);const e=s.clone().addScaledVector(d,len);nodes.push({p:e,s:s.clone(),d:d.clone(),len,t:t1,t0,depth,pi});if(depth>=c.depth)return;
-  const n=depth===0?c.split0:(R()<.35?3:2),a0=R()*TAU;
-  for(let i=0;i<n;i++){const nd=tilt(d,c.spread*(.75+R()*.5),a0+i/n*TAU+(R()-.5)*.6);nd.y+=c.up;nd.normalize();branch(e,nd,len*c.lenK*(.85+R()*.3),rad*.62,depth+1,t1-c.seg*.35,pi)}};
- branch(new V3(),new V3((R()-.5)*.12,1,(R()-.5)*.12).normalize(),c.trunk,c.rad,0,.02);
+  // ярусы: ствол продолжается вверх, от каждого узла отходят две боковые ветви
+  if(depth===0&&V.tiers){let b=e,ax=d,r=rad*.68,q=pi,tt=t1-c.seg*.35,az=R()*TAU;for(let l=0;l<V.tiers;l++){const L=c.trunk*(.44-.05*l);ax=tilt(ax,.06+R()*.08,R()*TAU);const tm=seg(b,ax,L,r,tt,tt+.1,q,0),ti=parts.length-1,en=b.clone().addScaledVector(ax,L);nodes.push({p:en,s:b.clone(),d:ax.clone(),len:L,t:tt+.1,t0:tt,depth:1,pi:ti});thorns(tm,L,r,1);
+    for(let k=0;k<2;k++){const nd=tilt(ax,1.12+R()*.2-l*.14,az+k*Math.PI+(R()-.5)*.5);nd.y+=c.up*V.up*.5;nd.normalize();branch(en,nd,c.trunk*(.70-.13*l)*(.88+R()*.24),r*.56,2,tt+.05,ti)}az+=1.3+R()*.5;b=en;r*=.68;q=ti;tt+=.05}
+   branch(b,tilt(ax,.1,R()*TAU),c.trunk*.42,r*.95,2,tt,q);return}
+  const n=depth===0?V.split:(R()<.35?3:2),a0=R()*TAU,sp=depth===0?V.spread:1+(V.spread-1)*.35,up=c.up*(depth===0?V.up:1+(V.up-1)*.4);
+  for(let i=0;i<n;i++){const nd=tilt(d,c.spread*sp*(.75+R()*.5),a0+i/n*TAU+(R()-.5)*.6);nd.y+=up;nd.normalize();branch(e,nd,len*c.lenK*(depth?1:V.k)*(.82+R()*.36),rad*(depth===0&&V.n==='multi'?.72:.62),depth+1,t1-c.seg*.35,pi)}};
+ {const a=R()*TAU,l=V.lean*(.5+R()*.5);branch(new V3(0,0,0),new V3(Math.cos(a)*l,1,Math.sin(a)*l).normalize(),c.trunk*V.trunk,c.rad*(V.n==='multi'?.98:1),0,.02)}
  const tips=nodes.filter(n=>n.depth===c.depth),cen=tips.reduce((a,n)=>a.add(n.p),new V3()).multiplyScalar(1/tips.length);cen.y-=.4;
  const leaves=[],ends=[];
  const L=(p,d,t,s=1,an=null,e=null)=>leaves.push({p,d,s:s*(.85+R()*.3),roll:(R()-.5)*.8,t:Math.max(.02,t),col:c.cols[Math.floor(R()*c.cols.length)],an,e});
@@ -1273,13 +1306,15 @@ function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.
  const alternate=(s,axis,len,n,t0,t1,pi=-1,e=null)=>{const a0=R()*TAU;for(let j=0;j<n;j++){const f=.15+.85*j/n,d=tilt(axis,.75+R()*.35,a0+j*2.4);d.y-=.15;L(s.clone().addScaledVector(axis,len*f),d.normalize(),pi>=0?Math.max(lerp(t0,t1,f),tAt(pi,f)):lerp(t0,t1,f),1,pi>=0?{pi,f}:null,e==null?null:e+R()*.08)}};
  const st=nodes[0];
  if(kind==='mango'){rosette(st.s.clone().addScaledVector(st.d,st.len*.28),st.d,5,tAt(st.pi,.28),.3,1.1,{pi:st.pi,f:.28},.44);rosette(st.s.clone().addScaledVector(st.d,st.len*.58),st.d,7,tAt(st.pi,.58),.25,1.2,{pi:st.pi,f:.58},.5);rosette(st.p,st.d,9,st.t0+.012,.2,1.2,{pi:st.pi,f:1},.56)}
- else alternate(st.s,st.d,st.len,9,st.t0+.01,st.t,st.pi,.5);
+ else{alternate(st.s,st.d,st.len,9,st.t0+.01,st.t,st.pi,.5);
+  // первые листочки на верхушке ростка
+  const a0=R()*TAU;for(let j=0;j<5;j++){const d=tilt(st.d,.55+j*.17,a0+j*2.4);L(st.p.clone(),d,.045+j*.008,.62+.06*j,{pi:st.pi,f:1},.40+j*.02)}}
  for(const nd of nodes)if(nd.depth>0&&nd.depth<c.depth){if(kind==='mango')rosette(nd.p,nd.d,6,nd.t0+.015,.25,.9,{pi:nd.pi,f:1},nd.depth===1?.66:null);else alternate(nd.s,nd.d,nd.len,5,nd.t0,nd.t,nd.pi,nd.depth===1?.64:null)}
  for(const nd of tips)for(let k=0;k<c.twigs;k++){const d=nd.p.clone().sub(cen).normalize().add(rv(.9)).add(new V3(0,.35,0)).normalize(),len=c.tl*(.7+R()*.6),t0=nd.t-.03+R()*.04,t1=t0+.07;
   const tw=seg(nd.p,d,len,.028,t0,t1,nd.pi,c.depth+1),ti=parts.length-1;thorns(tw,len,.028,1);const e=nd.p.clone().addScaledVector(d,len);ends.push({p:e,d,t:t1});
   if(kind==='mango'){rosette(nd.p.clone().addScaledVector(d,len*.45),d,6,tAt(ti,.45),.3,.9,{pi:ti,f:.45});rosette(e,d,11+Math.floor(R()*4),t0+.01+R()*.03,.3,1,{pi:ti,f:1})}
   else{alternate(nd.p,d,len,c.alt,t0+.02,t1+.03,ti);rosette(e,d,3,t0+.02,.1,.9,{pi:ti,f:1})}}
- const leafIM=instLeaves(leaves,LEAF[kind](),new THREE.MeshStandardMaterial({roughness:c.rough+.06,side:THREE.DoubleSide,userData:{sf:['leaf',{mango:{L:.8,W:.1},orange:{L:.46,W:.125},mandarin:{L:.4,W:.085}}[kind]]}}),U,[LEAF[kind](1),LEAF[kind](2)]);g.add(leafIM);
+ const leafIM=instLeaves(leaves,LEAF[kind](),new THREE.MeshStandardMaterial({roughness:c.rough+.14,side:THREE.DoubleSide,userData:{sf:['leaf',{mango:{L:.8,W:.1,nv:21},orange:{L:.46,W:.125,nv:11},mandarin:{L:.4,W:.085,nv:12}}[kind]]}}),U,[LEAF[kind](1),LEAF[kind](2)]);g.add(leafIM);
  const wood=woodBake(parts.map(q=>q.m),bark);g.add(wood);const thIM=TH.length?new THREE.InstancedMesh(THORN,thornM,TH.length):null;if(thIM){thIM.boundingSphere=new THREE.Sphere(new V3(0,2.6,0),5);thIM.raycast=()=>{};g.add(thIM)}
  const cs=parts.map(()=>new V3()),lk=parts.map(()=>1);let lastP=-1;
  const fl=[];for(const e of ends){if(kind==='mango')fl.push({p:e.p,d:e.d.clone().add(new V3(0,1.3,0)).normalize(),s:.8+R()*.5,roll:R()*6,t:R()*.3});
@@ -1291,32 +1326,33 @@ function buildCanopy(kind,seed,plot){const c=TREE[kind],R=rnd(seed),g=new THREE.
  const stIM=new THREE.InstancedMesh(new THREE.CylinderGeometry(.012,.012,c.hang,5).translate(0,-c.hang/2,0),new THREE.MeshStandardMaterial({color:0x5a6a2a}),8);stIM.boundingSphere=new THREE.Sphere(new V3(0,2.6,0),5);stIM.raycast=()=>{};g.add(stIM);
  const fruits=[];for(let i=0;i<8;i++){const a=pool[i%pool.length].p.clone().add(new V3(0,-.05,0)),sm={v:null,set visible(v){if(v===this.v)return;this.v=v;_M.makeTranslation(a.x,a.y,a.z);if(!v)_M.scale(_S.setScalar(0));stIM.setMatrixAt(i,_M);stIM.instanceMatrix.needsUpdate=true}};sm.visible=false;
   const f=makeFruit(kind,plot,i);f.position.copy(a).add(new V3(0,-c.hang,0));f.rotation.y=R()*TAU;g.add(f);fruits.push({m:f,st:sm})}
- return{kind,g,fruits,leafIM,h:c.h,update(p,dry){const s=.42+.58*ease(p/.8);g.scale.setScalar(s);
+ return{kind,hv,g,fruits,leafIM,h:c.h,update(p,dry){const s=.42+.58*ease(p/.8);g.scale.setScalar(s);g.position.y=(1-Math.min(1,V.trunk))*.42*(1-smooth(.2,.5,p));
   if(Math.abs(p-lastP)>5e-6||(p===1&&lastP!==1)){lastP=p;
    // побег вытягивается от текущей верхушки родителя; толщина нарастает всю жизнь, ствол сначала тонкий
-   parts.forEach((q,i)=>{const k=smooth(q.t0,q.t1,p);lk[i]=ease(k);if(q.par<0)cs[i].copy(q.s0);else{const pq=parts[q.par];cs[i].copy(cs[q.par]).addScaledVector(pq.d,pq.len*lk[q.par])}
+   parts.forEach((q,i)=>{const k=smooth(q.t0,q.t1,p);lk[i]=ease(k);if(q.par<0){cs[i].copy(q.s0);cs[i].y-=.10*smooth(.25,.6,p)}else{const pq=parts[q.par];cs[i].copy(cs[q.par]).addScaledVector(pq.d,pq.len*lk[q.par])}
     const th=(q.dep>c.depth?.55:.16+.04*q.dep)+(q.dep>c.depth?.45:.84-.04*q.dep)*Math.pow(smooth(q.t0,1,p),.8);
     q.m.visible=k>0;q.m.position.copy(cs[i]);q.m.scale.set(th,Math.max(1e-4,lk[i]),th)});
    leaves.forEach((l,i)=>{if(!l.an)return;const q=parts[l.an.pi];_v.copy(cs[l.an.pi]).addScaledVector(q.d,q.len*Math.min(l.an.f,lk[l.an.pi]));leafIM.setMatrixAt(i,leafMatrix(_v,l.d,l.s,l.roll))});leafIM.instanceMatrix.needsUpdate=true;wood.userData.bake();if(thIM){TH.forEach((h,i)=>{if(h.m.visible)thIM.setMatrixAt(i,_M.multiplyMatrices(h.m.matrix,h.l));else thIM.setMatrixAt(i,_M.makeScale(0,0,0))});thIM.instanceMatrix.needsUpdate=true}}
-  {const bk=smooth(.08,.45,p);bark.color.set(c.stem).lerp(_c2.set(c.bark).multiplyScalar(1.35),bk);bark.userData.k.value=bk;bark.bumpScale=.3+2*bk}U.p.value=p;U.dry.value=dry;UB.p.value=smooth(.6,.66,p)*(1-smooth(.8,.88,p))*1.35;flIM.visible=UB.p.value>0;return s}}}
+  {const bk=smooth(.08,.45,p);bark.color.set(c.stem).lerp(_c2.set(c.bark).multiplyScalar(1.35),bk);bark.userData.k.value=bk;bark.normalScale.setScalar(.06+1.25*bk)}U.p.value=p;U.dry.value=dry;UB.p.value=smooth(.6,.66,p)*(1-smooth(.8,.88,p))*1.35;flIM.visible=UB.p.value>0;return s}}}
 
-function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d86a,.6);const H=5.6,lx=(R()-.5)*1.8,lz=(R()-.5)*1.8;
- const curve=new THREE.QuadraticBezierCurve3(new V3(0,0,0),new V3(lx*.05,H*.5,lz*.05),new V3(lx,H,lz));
+function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d86a,.6);const pv=habitOf(seed)%3,H=[5.7,4.9,5.5][pv]*(.94+R()*.12),la=R()*TAU,ll=[.25,1.75,1.0][pv]*(.8+R()*.4),lx=Math.cos(la)*ll,lz=Math.sin(la)*ll;
+ // прямая, наклонная к морю и изогнутая «лебединой шеей»
+ const curve=pv===2?new THREE.CubicBezierCurve3(new V3(0,-.12,0),new V3(lx*.95,H*.30,lz*.95),new V3(-lx*.35,H*.62,-lz*.35),new V3(lx*.55,H,lz*.55)):new THREE.QuadraticBezierCurve3(new V3(0,-.12,0),new V3(lx*(pv?.62:.05),H*(pv?.38:.5),lz*(pv?.62:.05)),new V3(lx,H,lz));
  const b1=barkMat('palm',0xa08466),b2=barkMat('palm',0x8c7258);const parts=[],N=18;
  // ствол появляется поздно: сначала пальма — розетка листьев у земли
- for(let i=0;i<N;i++){const a=curve.getPoint(i/N),b=curve.getPoint((i+1)/N),d=b.clone().sub(a),len=d.length();d.normalize();const r=lerp(.32,.17,i/N);
-  const r2=lerp(.32,.17,(i+1)/N),geo=new THREE.CylinderGeometry(r2*1.03,r*.99,len*1.02,14,2);{const pp=geo.attributes.position;for(let j=0;j<pp.count;j++){const yy=pp.getY(j)/len;if(Math.abs(yy)<.2){pp.setX(j,pp.getX(j)*1.035);pp.setZ(j,pp.getZ(j)*1.035)}}geo.computeVertexNormals()}{const uv=geo.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*3,uv.getY(j)*.25+(i%4)*.25)}geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,i%2?b1:b2);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d);
+ for(let i=0;i<N;i++){const a=curve.getPoint(i/N),b=curve.getPoint((i+1)/N),d=b.clone().sub(a),len=d.length();d.normalize();const rad=u=>lerp(.265,.165,Math.min(1,u*1.4))+.17*Math.exp(-u*11),r=rad(i/N);
+  const r2=rad((i+1)/N),geo=new THREE.CylinderGeometry(r2*1.02,r*.99,len*1.02,16,2);{const pp=geo.attributes.position;for(let j=0;j<pp.count;j++){const yy=pp.getY(j)/len;if(Math.abs(yy)<.2){pp.setX(j,pp.getX(j)*1.035);pp.setZ(j,pp.getZ(j)*1.035)}}geo.computeVertexNormals()}{const uv=geo.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*3,uv.getY(j)*.25+(i%4)*.25)}geo.translate(0,len/2,0);const m=new THREE.Mesh(geo,i%2?b1:b2);m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d);
   const t0=.42+i/N*.42;parts.push({m,t0,t1:t0+.05})}
  const w1=woodBake(parts.filter((_,i)=>i%2).map(q=>q.m),b1),w2=woodBake(parts.filter((_,i)=>i%2===0).map(q=>q.m),b2);g.add(w1,w2);let lastP=-1;
  const crown=new THREE.Group();g.add(crown);
  // росток из «глазка» ореха
  const shoot=new THREE.Mesh(new THREE.ConeGeometry(.06,.45,6).translate(0,.22,0),new THREE.MeshStandardMaterial({color:0x8a9a3a,roughness:.7}));shoot.position.y=.15;shoot.raycast=()=>{};crown.add(shoot);
  // первые листья — цельные, раздвоенные «рыбьим хвостом»
- const juvM=new THREE.MeshStandardMaterial({color:0x4f9a35,roughness:.55,side:THREE.DoubleSide}),JG=LEAF.bifid(),juv=[];
+ const juvM=surf(new THREE.MeshStandardMaterial({color:0x4f9a35,roughness:.55,side:THREE.DoubleSide}),'palm'),JG=LEAF.bifid(),juv=[];
  for(let k=0;k<5;k++){const m=new THREE.Mesh(JG,juvM),az=k*2.4+R(),tl=.3+k*.16;m.quaternion.setFromRotationMatrix(leafMatrix(new V3(),new V3(Math.cos(az)*Math.sin(tl),Math.cos(tl),Math.sin(az)*Math.sin(tl)),1,0));
   m.position.y=.15;m.castShadow=true;m.raycast=()=>{};crown.add(m);juv.push({m,t:.07+k*.045,s:1.35+k*.1})}
  const rm=new THREE.MeshStandardMaterial({color:0x6f8a2c,roughness:.7}),leafs=[],rach=[],nF=13;
- for(let k=0;k<nF;k++){const th=k/nF*TAU*2.618+R()*.3,dH=new V3(Math.cos(th),0,Math.sin(th)),side=new V3(-dH.z,0,dH.x),Lf=2.5+R()*.8,lift=.5+R()*.4,t=.26+(k/nF)*.5;
+ for(let k=0;k<nF;k++){const th=k/nF*TAU*2.618+R()*.3,dH=new V3(Math.cos(th),0,Math.sin(th)),side=new V3(-dH.z,0,dH.x),Lf=(pv===1?2.7:2.5)+R()*.8,lift=[.62,.38,.5][pv]+R()*.4,t=.26+(k/nF)*.5;
   const pts=[];for(let j=0;j<=10;j++){const s=j/10;pts.push(dH.clone().multiplyScalar(Lf*s).add(new V3(0,Lf*(lift*s-.9*s*s)+.08,0)))}
   const cv=new THREE.CatmullRomCurve3(pts),tube=new THREE.Mesh(new THREE.TubeGeometry(cv,18,.035,5),rm);rach.push({m:tube,t});
   for(let j=2;j<=27;j++){const s=j/28,p=cv.getPoint(s),tan=cv.getTangent(s);for(const sg of[-1,1]){const dir=side.clone().multiplyScalar(sg).addScaledVector(tan,.5).add(new V3(0,-.5-s*.45,0)).normalize();
@@ -1327,7 +1363,7 @@ function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d8
  for(let k=0;k<3;k++){const a=k*2.1+.4,b=new THREE.Group();b.position.set(Math.cos(a)*.3,-.05,Math.sin(a)*.3);for(let j=0;j<9;j++){const l=.4+R()*.35,s=new THREE.Mesh(new THREE.CylinderGeometry(.012,.018,l,4).translate(0,-l/2,0),im);s.rotation.set((R()-.5)*.9,R()*TAU,(R()-.5)*.9+.4);b.add(s)}
   b.rotation.y=-a;infl.add(b)}mergeStatic(infl);infl.children.filter(o=>o.isGroup).forEach(o=>infl.remove(o));crown.add(infl);
  const fruits=[];for(let i=0;i<8;i++){const a=i/8*TAU+R()*.3,f=makeFruit('coconut',plot,i);f.position.set(Math.cos(a)*.32,-.05-(i%2)*.14,Math.sin(a)*.32);crown.add(f);fruits.push({m:f})}
- return{kind:'coconut',g,fruits,leafIM,h:6.4,update(p,dry){const mv=Math.abs(p-lastP)>5e-6||(p===1&&lastP!==1);if(mv){lastP=p;for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}w1.userData.bake();w2.userData.bake()}
+ return{kind:'coconut',hv:pv,g,fruits,leafIM,h:6.4,update(p,dry){const mv=Math.abs(p-lastP)>5e-6||(p===1&&lastP!==1);if(mv){lastP=p;for(const q of parts){const k=smooth(q.t0,q.t1,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,ease(k)))}w1.userData.bake();w2.userData.bake()}
   crown.position.copy(curve.getPoint(clamp((p-.42)/.46)));crown.scale.setScalar(.32+.68*ease(p/.8));
   const sk=smooth(.02,.06,p)*(1-smooth(.1,.16,p));shoot.visible=sk>0;shoot.scale.setScalar(Math.max(1e-4,sk));
   for(const q of juv){const k=smooth(q.t,q.t+.06,p)*(1-smooth(.5,.62,p));q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,k*q.s))}
@@ -1335,17 +1371,40 @@ function buildPalm(seed,plot){const R=rnd(seed),g=new THREE.Group(),U=mkU(0xc8d8
   if(mv){for(const q of rach){const k=smooth(q.t,q.t+.07,p);q.m.visible=k>0;q.m.scale.setScalar(Math.max(1e-4,k))}rw.userData.bake()}
   const bl=smooth(.6,.66,p)*(1-smooth(.8,.9,p));infl.visible=bl>0;infl.scale.setScalar(Math.max(1e-4,bl));U.p.value=p;U.dry.value=dry;return .18+.82*smooth(.05,.88,p)}}}
 
-const SEED_GEO={mango:new THREE.SphereGeometry(1,20,14).scale(.13,.22,.06),coconut:new THREE.SphereGeometry(.34,20,14).scale(1,1.12,1),orange:new THREE.SphereGeometry(1,10,8).scale(.06,.09,.04),mandarin:new THREE.SphereGeometry(1,10,8).scale(.055,.08,.04)};
-const SEED_MAT={mango:new THREE.MeshStandardMaterial({map:texSeed,roughness:.9}),coconut:new THREE.MeshStandardMaterial({map:texNut,roughness:.9}),orange:new THREE.MeshStandardMaterial({color:0xf4ead0}),mandarin:new THREE.MeshStandardMaterial({color:0xf4ead0})};
+// форма настоящих косточек; на входе точка единичной сферы (y — вдоль косточки)
+const PIP={
+ // манго: плоская, продолговатая, чуть изогнута почкой, по краю острый шов, вдоль — рёбра
+ mango:(x,y,z)=>{const a=Math.atan2(z,x),k=1+(.024*Math.sin(a*10+y*.9)+.012*Math.sin(a*17-y*1.4))*(1-y*y*y*y);const w=(1-.16*Math.max(0,-y))*Math.pow(Math.max(0,1-y*y),-.12+.0);return[x*k*Math.min(1.16,w)+.30*(y*y-.35)+.05*y,y,z*k*(1-.22*x*x)*Math.min(1.1,w)]},
+ // апельсин: пухлый клинышек с плоскими гранями и вытянутым носиком
+ orange:(x,y,z)=>{const t=(y+1)/2,nose=Math.pow(clamp((t-.62)/.38),1.5),k=(1-.50*nose)*(1+.05*Math.cos(Math.atan2(z,x)*3+.6));return[x*k+.10*nose,y*1.06+.08*nose,(z>0?z*.80:z)*k]},
+ // мандарин: меньше и круглее, носик короткий и острый
+ mandarin:(x,y,z)=>{const t=(y+1)/2,nose=Math.pow(clamp((t-.70)/.30),1.3),k=(1.06-.62*nose);return[x*k+.06*nose,y*.96+.16*nose,z*k*(z>0?.9:1.02)]}};
+function pipGeo(kind,sc,ws=28,hs=20,ph0=0,ph=TAU){const g=new THREE.SphereGeometry(1,ws,hs,ph0,ph),p=g.attributes.position;for(let i=0;i<p.count;i++){const q=PIP[kind](p.getX(i),p.getY(i),p.getZ(i));p.setXYZ(i,q[0]*sc[0],q[1]*sc[1],q[2]*sc[2])}g.computeVertexNormals();return g}
+// волокна мякоти, приросшие к косточке манго: гуще всего по выпуклому краю (как на фото)
+function pipFuzz(sc,n,seed,len,half=0){const R=rnd(seed),P=[],N=[],U=[],v=new V3(),t=new V3(),b=new V3(),q=new V3(),S=(a,y)=>{const r=Math.sqrt(1-y*y),o=PIP.mango(Math.cos(a)*r,y,Math.sin(a)*r);return new V3(o[0]*sc[0],o[1]*sc[1],o[2]*sc[2])};
+ for(let i=0;i<n;i++){let a=R()<.86?(R()<.12?0:Math.PI)+(R()+R()-1)*.42:R()*TAU;if(half){a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))*half}const y=(R()*2-1)*.95;v.copy(S(a,y));q.copy(v).setY(v.y*.25).normalize();t.copy(S(a,Math.min(.99,y+.03))).sub(v).normalize();if(R()<.35)t.negate();b.crossVectors(q,t).normalize();
+  const l=len*(.35+R()),w=len*.016*(1+R()),e=v.clone().addScaledVector(t,l*.75).addScaledVector(q,l*(.08+R()*.42)).addScaledVector(b,(R()-.5)*l*.7),m=v.clone().lerp(e,.5).addScaledVector(q,l*.12),V=[v.clone().addScaledVector(b,w),v.clone().addScaledVector(b,-w),m.clone().addScaledVector(b,w*.8),m.clone().addScaledVector(b,-w*.8),e];
+  for(const k of[0,1,2,2,1,3,2,3,4]){P.push(V[k].x,V[k].y,V[k].z);N.push(q.x,q.y,q.z);U.push(0,0)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));return g}
+const PIP_SC={mango:[.125,.225,.058],orange:[.046,.082,.036],mandarin:[.042,.066,.036]};
+const FUZZ_MAT=new THREE.MeshStandardMaterial({color:0xb8986a,roughness:.95,side:THREE.DoubleSide});
+const pipMat=(k,s)=>surf(new THREE.MeshStandardMaterial({color:k==='mango'?0xd6c194:k==='orange'?0xdcc08a:0xdcc798,roughness:k==='mango'?.92:.55,side:THREE.DoubleSide}),k==='mango'?'mstone':'cpip',{s,wr:k==='orange'?2.1:1.3});
+// орех кокоса: три ребра, острый кончик, три «глазка» и волокна
+const nutGeo=(R0,ws,hs)=>{const g=new THREE.SphereGeometry(1,ws,hs),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x);let k=1+.030*Math.pow(.5+.5*Math.cos(a*3),6)*(1-y*y);for(let e=0;e<3;e++){const q=e/3*TAU+Math.PI/3,d=Math.hypot(x-Math.cos(q)*.21,z-Math.sin(q)*.21);if(y>0)k-=.055*Math.exp(-((d/.085)**2))}p.setXYZ(i,x*k*R0,(y*k*1.08+(y<-.8?(y+.8)*.35:0))*R0,z*k*R0)}g.computeVertexNormals();return g};
+const nutEyes=R0=>mergeGeometries([0,1,2].map(e=>{const q=e/3*TAU+Math.PI/3;return new THREE.SphereGeometry(.078*R0,12,6).scale(1,.35,1.15).rotateZ(-.22).rotateY(-q).translate(Math.cos(q)*.21*R0,1.012*R0,Math.sin(q)*.21*R0)}));
+const SEED_GEO={mango:pipGeo('mango',PIP_SC.mango),coconut:nutGeo(.34,36,26),orange:pipGeo('orange',PIP_SC.orange),mandarin:pipGeo('mandarin',PIP_SC.mandarin)};
+const SEED_MAT={mango:pipMat('mango',1/.225),coconut:surf(new THREE.MeshStandardMaterial({map:texNut,color:0xd2c4ae,roughness:.95}),'coco'),orange:pipMat('orange',1/.082),mandarin:pipMat('mandarin',1/.066)};
 function disposeTree(o){const ld=o.leafIM&&o.leafIM.userData.lod;if(ld)ld.forEach(g=>g.dispose());o.g.traverse(m=>{if(m.geometry&&!Object.values(FRUIT_GEO).includes(m.geometry)&&m.geometry!==fruitProxyGeo&&m.geometry!==THORN)m.geometry.dispose();if(m.material&&m.material!==lanternMat)m.material.dispose()});o.g.removeFromParent()}
-const GERM_ROOT=new THREE.MeshStandardMaterial({color:0xfff3c4,roughness:.45,emissive:0x3a3018}),GERM_HOOK=new THREE.MeshStandardMaterial({color:0x9a4a38,roughness:.55}),GERM_IN=new THREE.MeshStandardMaterial({color:0xf3e6b8,roughness:.7});
-function makeGerm(k){const g=new THREE.Group(),big=k==='mango',sc=big?[.13,.22,.06]:k==='orange'?[.06,.09,.04]:[.055,.08,.04],off=big?.14:.07;
+const GERM_ROOT=new THREE.MeshStandardMaterial({color:0xd9c79a,roughness:.6}),GERM_HOOK=new THREE.MeshStandardMaterial({color:0x9a4a38,roughness:.55}),GERM_IN=new THREE.MeshStandardMaterial({color:0xf3e6b8,roughness:.7}),GERM_GREEN=new THREE.MeshStandardMaterial({color:0xa9c06a,roughness:.6});
+const NUT_EYES=nutEyes(.34),EYE_MAT=new THREE.MeshStandardMaterial({color:0x2a180c,roughness:.75});
+function makeGerm(k){const g=new THREE.Group(),big=k==='mango',sc=PIP_SC[k],off=big?.14:.07;
  const seed=new THREE.Group();seed.position.x=-off;g.add(seed);const tilt=new THREE.Group();tilt.rotation.set(.3,1,big?1.3:.9);seed.add(tilt);
- const halves=[0,1].map(j=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14,j*Math.PI,Math.PI).scale(...sc),SEED_MAT[k]);m.material.side=THREE.DoubleSide;m.castShadow=true;tilt.add(m);return m});
- const ker=new THREE.Mesh(new THREE.SphereGeometry(1,14,10).scale(sc[0]*.8,sc[1]*.8,sc[2]*.7),GERM_IN);tilt.add(ker);
+ const halves=[0,1].map(j=>{const m=new THREE.Mesh(pipGeo(k,sc,16,18,j*Math.PI,Math.PI),SEED_MAT[k]);m.castShadow=true;tilt.add(m);if(big)m.add(new THREE.Mesh(pipFuzz(sc,110,31+j,.06,j?-1:1),FUZZ_MAT));return m});
+ const ker=new THREE.Mesh(pipGeo(k,[sc[0]*.80,sc[1]*.82,sc[2]*.70],16,12),k==='mandarin'?GERM_GREEN:GERM_IN);tilt.add(ker);
  // корешок: выходит из косточки и уходит вниз, в землю
- const rp=new THREE.CatmullRomCurve3([new V3(-off*.9,.03,0),new V3(-off*1.7,.09,.04),new V3(-off*2.6,.1,.12),new V3(-off*3.4,.06,.22),new V3(-off*3.9,-.02,.3),new V3(-off*4,-.2,.34),new V3(-off*3.8,-.6,.36)]);
- const root=new THREE.Mesh(new THREE.TubeGeometry(rp,48,big?.034:.02,8),GERM_ROOT);root.castShadow=true;g.add(root);
+ const sy=big?.05:.045;seed.position.y=sy;const rp=new THREE.CatmullRomCurve3([new V3(-off*1.5,sy,0),new V3(-off*2.1,sy+.018,.02),new V3(-off*2.7,sy+.004,.055),new V3(-off*3.1,-.03,.09),new V3(-off*3.2,-.14,.11),new V3(-off*3.1,-.4,.12)]);
+ const rg=new THREE.TubeGeometry(rp,48,big?.017:.0095,8);{const q=rg.attributes.position;for(let i=0;i<=48;i++){const c=rp.getPointAt(i/48),k=1.15-.55*i/48;for(let j=0;j<=8;j++){const n=i*9+j;_v.fromBufferAttribute(q,n).sub(c).multiplyScalar(k).add(c);q.setXYZ(n,_v.x,_v.y,_v.z)}}}
+ const root=new THREE.Mesh(rg,GERM_ROOT);root.castShadow=true;g.add(root);
  const hook=new THREE.Mesh(new THREE.BufferGeometry(),GERM_HOOK);hook.castShadow=true;g.add(hook);
  return{g,seed,halves,ker,root,hook,big,lastP:-1}}
 function updateGerm(G,p){if(Math.abs(p-G.lastP)<1e-6)return;G.lastP=p;
@@ -1361,7 +1420,7 @@ function updateGerm(G,p){if(Math.abs(p-G.lastP)<1e-6)return;G.lastP=p;
 function syncPlot(i){const pl=S.plots[i],o=plots[i];
  if(o.tree&&(!pl||o.tree.kind!==pl.k||o.tree.seedId!==pl.seed)){disposeTree(o.tree);o.tree=null;if(o.seed){o.seed.removeFromParent();o.seed=null;o.germ=null}}
  if(pl&&!o.tree){o.tree=pl.k==='coconut'?buildPalm(pl.seed,i):buildCanopy(pl.k,pl.seed,i);o.tree.seedId=pl.seed;o.g.add(o.tree.g);o.tree.update(prog(pl),0);o.si=null;
-  if(pl.k==='coconut'){o.seed=new THREE.Mesh(SEED_GEO[pl.k],SEED_MAT[pl.k]);o.seed.castShadow=true;o.seed.rotation.set(.3,1,0);o.germ=null}
+  if(pl.k==='coconut'){o.seed=new THREE.Mesh(SEED_GEO[pl.k],SEED_MAT[pl.k]);o.seed.add(new THREE.Mesh(NUT_EYES,EYE_MAT));o.seed.castShadow=true;o.seed.rotation.set(.3,1,0);o.germ=null}
   else{o.germ=makeGerm(pl.k);o.seed=o.germ.g;o.ck=prog(pl)>.009}o.g.add(o.seed)}}
 
 /* ================= уход: вода, удобрение, компост ================= */
@@ -1753,7 +1812,7 @@ const chin=(()=>{const g=new THREE.Group(),rig=new THREE.Group(),body=new THREE.
   new GLTFLoader().parse(bin.buffer,'',gl=>{const meshes={};gl.scene.traverse(o=>{if(o.isMesh)meshes[o.name]=o});const bd=meshes.body,hd=meshes.head;if(!bd||!hd)return;
    const shellGeo=(geo,d,bare)=>{const s=geo.clone(),p=s.attributes.position,n=s.attributes.normal,F=new Float32Array(p.count);s.setAttribute('aB',new THREE.BufferAttribute(p.array.slice(),3));
     for(let i=0;i<p.count;i++){let f=1;for(const[c,r]of bare)f=Math.min(f,smooth(r,r*1.9,Math.hypot(p.getX(i)-c.x,p.getY(i)-c.y,p.getZ(i)-c.z)));F[i]=f;const k=d*f;p.setXYZ(i,p.getX(i)+n.getX(i)*k,p.getY(i)+n.getY(i)*k,p.getZ(i)+n.getZ(i)*k)}s.setAttribute('aF',new THREE.BufferAttribute(F,1));return s};
-   const put=(geo,par,y,bare=[])=>{const a=mk(geo,furM,0,y,0);par.add(a);furL.forEach((m,i)=>{const sh=mk(shellGeo(geo,.0032*(i+1),bare),m,0,y,0);sh.castShadow=false;par.add(sh)})};
+   const put=(geo,par,y,bare=[])=>{const a=mk(geo,furM,0,y,0);par.add(a);furL.forEach((m,i)=>{const sh=mk(shellGeo(geo,.0032*(i+1),bare),m,0,y,0);sh.castShadow=false;sh.userData.furI=i+1;sh.visible=GQ.lv<3||(i+1)%2===0;par.add(sh)})};
    for(const m of[bd,hd]){if(!m.geometry.attributes.color)return}
    procs.forEach(o=>o.visible=false);put(bd.geometry,torso,-.27);
       // глазки садятся ровно на поверхность головы из Blender (а не тонут в ней)
@@ -2037,7 +2096,7 @@ function startEat(k){if(S.basket[k]<=0)return;S.basket[k]--;save();audio();mode=
  ['top','bar','panel'].forEach(id=>$(id).classList.add('hide'));$('eat').classList.remove('hide');controls.enabled=false;eatCtl.enabled=true;
  eatCam.position.set(0,2.7,5.6).multiplyScalar(camK());eatCtl.target.set(0,1.35,0);rpass.scene=eatScene;rpass.camera=eatCam;
  eater=k==='mango'?eaterMango():k==='coconut'?eaterCoconut():eaterCitrus(k);eater.kind=k;eater.root.traverse(m=>{if(m.material)m.material.envMapIntensity=.4});bloom.strength=.22;bloom.threshold=.95}
-function exitEat(){if(eater){eater.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});eater.root.removeFromParent();eater=null}eAnims.length=0;
+function exitEat(){if(eater){PIPS.forEach(q=>q.removeFromParent());PIPS.length=0;eater.root.traverse(m=>{if(m.geometry)m.geometry.dispose()});eater.root.removeFromParent();eater=null}eAnims.length=0;
  mode='garden';$('eat').classList.add('hide');['top','bar'].forEach(id=>$(id).classList.remove('hide'));controls.enabled=true;eatCtl.enabled=false;bloom.strength=.5;bloom.threshold=.88;rpass.scene=scene;rpass.camera=camera;renderAll()}
 function started(){if(!eater.started){eater.started=true;eatHUD(null,null,null,eater.acts())}}
 function finishEat(kind,seeds,title,text){S.eaten[kind]++;S.seeds[kind]+=seeds;S.fert+=3;text+=' За съеденный фрукт — +3 мешка удобрения.';save();setTimeout(checkAch,1800);sfx.chime();eater.done=true;eatHUD(null,'',1,[]);
@@ -2057,10 +2116,10 @@ function eaterMango(){const root=new THREE.Group();root.position.y=1.45;root.rot
   const b=clamp(.5+.55*(x*.7+y*.45));_c.set(0xffc93a).lerp(_c2.set(0xff4a2a),b*b*.85);if(y>.86)_c.lerp(_c2.set(0x8fb33a),smooth(.86,1,y)*.75);if(hash(i)>.985)_c.multiplyScalar(.82);col.set([_c.r,_c.g,_c.b],i*3);pos.setXYZ(i,X,Y,Z)}
  const aSk=new Float32Array(n).fill(1);g.setAttribute('aSk',new THREE.BufferAttribute(aSk,1));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();
  const mesh=new THREE.Mesh(g,surf(new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.36,clearcoat:.6,clearcoatRoughness:.3}),'mango',{s:.3,top:.27,mask:1}));mesh.castShadow=true;root.add(mesh);
- const sg=new THREE.SphereGeometry(1,48,32);{const p=sg.attributes.position;for(let i=0;i<p.count;i++){const k=1+(hash(i*3.1)-.5)*.06;p.setXYZ(i,p.getX(i)*SA*k,p.getY(i)*SB,p.getZ(i)*SC*k)}sg.computeVertexNormals()}
- const seed=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({map:texSeed,roughness:.85}));seed.castShadow=true;root.add(seed);
+ const PS=[SA*.95,SB*.98,SC*.95],sg=pipGeo('mango',PS,96,64);
+ const seed=new THREE.Mesh(sg,pipMat('mango',1/SB));seed.material.color.multiplyScalar(.72);seed.castShadow=true;root.add(seed);const fuzz=new THREE.Mesh(pipFuzz(PS,1100,77,.17),FUZZ_MAT);fuzz.visible=false;seed.add(fuzz);
  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.03,.05,.28,8),new THREE.MeshStandardMaterial({color:0x5a4020}));stem.position.set(.1,1.22,0);root.add(stem);
- const leaf=new THREE.Mesh(leafGeo(.32,1.1,.2),new THREE.MeshStandardMaterial({color:0x3a7f2c,side:THREE.DoubleSide,roughness:.5}));leaf.position.set(.1,1.3,0);leaf.rotation.set(.4,.6,-1.1);root.add(leaf);
+ const leaf=new THREE.Mesh(leafGeo(.32,1.1,.2),surf(new THREE.MeshStandardMaterial({color:0x3a7f2c,side:THREE.DoubleSide,roughness:.5}),'leaf',{L:1.1,W:.16,nv:20}));leaf.position.set(.1,1.3,0);leaf.rotation.set(.4,.6,-1.1);root.add(leaf);
  let bites=0,fin=-1,stage='flesh',idle=0;
  const E={root,started:false,done:false,targets:[mesh],
   acts:()=>[],
@@ -2074,7 +2133,7 @@ function eaterMango(){const root=new THREE.Group();root.position.y=1.45;root.rot
    if(pr>.74||bites>=20){stage='fin';fin=0;sfx.squish()}},
   update(dt){root.scale.lerp(_S.setScalar(1),.2);root.position.y=1.45+Math.sin(gTime.value*1.5)*.04;idle+=dt;eatCtl.autoRotate=idle>4&&stage!=='fin';
    if(stage==='fin'){fin+=dt;const k=1-Math.exp(-dt*5);for(let i=0;i<n;i++){L[i]+= (Lm[i]-L[i])*k;pos.setXYZ(i,D[i*3]*L[i],D[i*3+1]*L[i],D[i*3+2]*L[i])}pos.needsUpdate=true;
-    if(fin>.9){mesh.visible=false;stem.visible=false;stage='seed';E.targets=[seed];sparkleE(seed.getWorldPosition(new V3()),40);sfx.chime();E.done=true;
+    if(fin>.9){fuzz.visible=true;mesh.visible=false;stem.visible=false;stage='seed';E.targets=[seed];sparkleE(seed.getWorldPosition(new V3()),40);sfx.chime();E.done=true;
      eatHUD(null,'Осталась косточка! Возьми её, чтобы посадить новое дерево',1,[{label:'Взять косточку',fn:take}])}}
    if(stage==='seed')seed.rotation.y+=dt*1.2}};
  function take(){if(stage!=='seed')return;stage='taken';sfx.pop();finishEat('mango',1,'Ням! Манго съедено',`Это манго №${S.eaten.mango+1}. Косточка теперь у тебя — посади её, и через неделю вырастет ещё одно дерево.`)}
@@ -2087,8 +2146,8 @@ function eaterCoconut(){const root=new THREE.Group();root.position.y=1.32;eatSce
  const halves=[0,1].map(h=>{const geo=new THREE.SphereGeometry(RH,56,36,h*Math.PI,Math.PI).scale(1,1.1,1);{const p=geo.attributes.position;for(let i=0;i<p.count;i++){const k=1+Math.sin(Math.atan2(p.getZ(i),p.getX(i))*3)*.025;p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k)}geo.computeVertexNormals()}
   const grp=new THREE.Group(),a=new THREE.Mesh(geo,hOut),b=new THREE.Mesh(geo,hIn);a.castShadow=true;grp.add(a,b);hg.add(grp);return grp});
  const cm=new THREE.MeshBasicMaterial({color:0x1a0c04});const cracks=[0,1].map(s=>{const pts=[];for(let j=0;j<=44;j++){const th=j/44*Math.PI;pts.push(new V3((s?1:-1)*Math.sin(th)*RH*1.03,Math.cos(th)*RH*1.1*1.01,(hash(j+s*50)-.5)*.09))}const t=crackTube(pts,.028,cm);hg.add(t);return t});
- const nutG=new THREE.SphereGeometry(.8,56,40).scale(1,1.08,1);const nutM=new THREE.MeshStandardMaterial({map:texNut,roughness:.9});const nut=new THREE.Mesh(nutG,nutM);nut.castShadow=true;root.add(nut);
- for(let k=0;k<3;k++){const a=k/3*TAU,e=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshStandardMaterial({color:0x1a0d05,roughness:.6}));e.position.set(Math.cos(a)*.16,.84,Math.sin(a)*.16);nut.add(e)}
+ const nutG=nutGeo(.8,72,48);const nutM=new THREE.MeshStandardMaterial({map:texNut,roughness:.9});const nut=new THREE.Mesh(nutG,nutM);nut.castShadow=true;root.add(nut);
+ nut.add(new THREE.Mesh(nutEyes(.8),new THREE.MeshStandardMaterial({color:0x2a180c,roughness:.75})));
  const eqPts=[];for(let j=0;j<=60;j++){const a=j/60*TAU;eqPts.push(new V3(Math.cos(a)*.815,(hash(j*3)-.5)*.07,Math.sin(a)*.815))}const eq=crackTube(eqPts,.022,new THREE.MeshBasicMaterial({color:0xf2ead8}));nut.add(eq);
  let stage='husk',hits=0,sips=0,top=null,bot=null,juiceM=null,jl=-.1,flesh=[],painted=0,total=0,idle=0;
  const E={root,started:false,done:false,targets:halves.map(h=>h.children[0]),
@@ -2135,19 +2194,20 @@ function eaterCoconut(){const root=new THREE.Group();root.position.y=1.32;eatSce
  eatHUD('Кокос','Стучи по кокосу, чтобы расколоть волокнистую скорлупу',0,[]);return E}
 
 /* --- апельсин и мандарин --- */
-function eaterCitrus(kind){const man=kind==='mandarin',R0=man?.95:1,nS=man?9:10,nP=man?5:6;const root=new THREE.Group();root.position.y=man?1.05:1.25;root.scale.y=man?.8:1;eatScene.add(root);
+const PIPS=[],PIP_Y=.07;
+function eaterCitrus(kind){PIPS.length=0;const man=kind==='mandarin',R0=man?.95:1,nS=man?9:10,nP=man?5:6;const root=new THREE.Group();root.position.y=man?1.05:1.25;root.scale.y=man?.8:1;eatScene.add(root);
  const fm=new THREE.MeshPhysicalMaterial({color:man?0xff8a1a:0xff9a1f,roughness:.3,clearcoat:.6,emissive:0xff5a00,emissiveIntensity:.12});
  const sm=new THREE.MeshPhysicalMaterial({map:texVes,roughness:.35,clearcoat:.4,emissive:0xff6a00,emissiveIntensity:.1,side:THREE.DoubleSide});
- const segs=[],Rs=R0*.93,gap=.035;const pipSet=new Set();while(pipSet.size<(man?1:2))pipSet.add(Math.floor(Math.random()*nS));
+ const segs=[],Rs=R0*.93,gap=.035,pipG=pipGeo(kind,man?[.082,.135,.072]:[.092,.165,.074],36,28),pipM=pipMat(kind,1/(man?.135:.165));pipM.color.multiplyScalar(.74);const pipSet=new Set();while(pipSet.size<(man?1:2))pipSet.add(Math.floor(Math.random()*nS));
  for(let i=0;i<nS;i++){const a0=i/nS*TAU+gap/2,len=TAU/nS-gap,grp=new THREE.Group();const o=new THREE.Mesh(new THREE.SphereGeometry(Rs,12,28,a0,len),fm);
   const side=phi=>{const c=new THREE.CircleGeometry(Rs,28,-Math.PI/2,Math.PI);c.rotateY(phi+Math.PI);return new THREE.Mesh(c,sm)};grp.add(o,side(a0),side(a0+len));grp.children.forEach(m=>{m.castShadow=true;m.userData.seg=grp});
-  const mid=a0+len/2;grp.userData={dir:new V3(-Math.cos(mid),0,Math.sin(mid)),pip:pipSet.has(i)};root.add(grp);segs.push(grp)}
+  const mid=a0+len/2;grp.userData={dir:new V3(-Math.cos(mid),0,Math.sin(mid)),pip:pipSet.has(i)};if(pipSet.has(i)){const pq=new THREE.Mesh(pipG,pipM);pq.position.copy(grp.userData.dir).multiplyScalar(Rs*.40).add(new V3(0,.05,0));pq.rotation.set(.2,i,.15);pq.position.addScaledVector(new V3(Math.cos(a0),0,-Math.sin(a0)),0);const sd=new V3(-Math.cos(a0),0,Math.sin(a0));pq.position.copy(sd).multiplyScalar(Rs*.42).add(new V3(0,.04,0));pq.castShadow=true;grp.userData.pq=pq;grp.add(pq)}root.add(grp);segs.push(grp)}
  const core=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,Rs*1.8,8),new THREE.MeshStandardMaterial({color:0xfff4dc}));root.add(core);
  const pm=surf(new THREE.MeshStandardMaterial({color:man?0xff7a14:0xff8c12,roughness:.5}),'orange',{s:.3}),pth=new THREE.MeshStandardMaterial({color:0xfff0d2,roughness:.9,side:THREE.BackSide});
  const peels=[];for(let j=0;j<nP;j++){const a0=j/nP*TAU,len=TAU/nP,geo=new THREE.SphereGeometry(R0,18,36,a0,len),grp=new THREE.Group(),a=new THREE.Mesh(geo,pm),b=new THREE.Mesh(geo,pth);a.castShadow=true;a.userData.peel=grp;grp.add(a,b);
   const mid=a0+len/2;grp.userData.dir=new V3(-Math.cos(mid),0,Math.sin(mid));root.add(grp);peels.push(grp)}
  const calyx=new THREE.Group();{const gm=new THREE.MeshStandardMaterial({color:0x4a7a2a,roughness:.6});const st=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,.18,6),gm);st.position.y=R0+.06;const cx=new THREE.Mesh(new THREE.CircleGeometry(.14,5).rotateX(-Math.PI/2),gm);cx.position.y=R0+.005;
-  const lf=new THREE.Mesh(leafGeo(.3,.8,.2),new THREE.MeshStandardMaterial({color:0x2f6a27,side:THREE.DoubleSide,roughness:.4}));lf.position.y=R0+.12;lf.rotation.set(.2,0,-1.2);calyx.add(st,cx,lf);root.add(calyx)}
+  const lf=new THREE.Mesh(leafGeo(.3,.8,.2),surf(new THREE.MeshStandardMaterial({color:0x2f6a27,side:THREE.DoubleSide,roughness:.4}),'leaf',{L:.8,W:.15,nv:12}));lf.position.y=R0+.12;lf.rotation.set(.2,0,-1.2);calyx.add(st,cx,lf);root.add(calyx)}
  let stage='peel',eaten=0,pips=0,idle=0;const name=INFO[kind].name;
  const E={root,started:false,done:false,targets:peels.map(p=>p.children[0]),acts:()=>[],
   hit(h){idle=0;
@@ -2156,12 +2216,12 @@ function eaterCitrus(kind){const man=kind==='mandarin',R0=man?.95:1,nS=man?9:10,
     const v=grp.userData.dir.clone().multiplyScalar(2.2).add(new V3(0,2.4,0)),sp=rv(8);let t=0;
     eAnims.push(dt=>{t+=dt;v.y-=8*dt;grp.position.addScaledVector(v,dt);grp.rotation.x+=sp.x*dt;grp.rotation.z+=sp.z*dt;grp.scale.setScalar(Math.max(.001,1-smooth(.7,1.3,t)));if(t>1.3){grp.removeFromParent();return false}return true});
     E.targets=E.targets.filter(m=>m!==h.object);const left=E.targets.length;eatHUD(null,left?`Ещё ${left} ${left>4?'кусочков':left>1?'кусочка':'кусочек'} кожуры`:'',(nP-left)/nP*.35);
-    if(!left){stage='eat';E.targets=segs.flatMap(s=>s.children);setTimeout(()=>eatHUD(null,'Аромат! Теперь ешь дольки — по одной',.35,[]),300)}}
+    if(!left){stage='eat';E.targets=segs.flatMap(s=>s.children.filter(m=>m.userData.seg));setTimeout(()=>eatHUD(null,'Аромат! Теперь ешь дольки — по одной',.35,[]),300)}}
    else if(stage==='eat'){const grp=h.object.userData.seg;if(!grp||grp.userData.gone)return;grp.userData.gone=true;eaten++;sfx.bite();setTimeout(sfx.squish,70);juice(h.point,0xffa020,18);
     E.targets=E.targets.filter(m=>m.userData.seg!==grp);const from=grp.position.clone();let t=0;
     eAnims.push(dt=>{t+=dt/.6;const out=grp.userData.dir.clone().multiplyScalar(smooth(0,.35,t)*.7);const camLocal=root.worldToLocal(eatCam.position.clone()).multiplyScalar(.6);
      grp.position.copy(from).add(out).lerp(camLocal,smooth(.35,1,t));grp.scale.setScalar(Math.max(.001,1-smooth(.5,1,t)));if(t>=1){grp.removeFromParent();return false}return true});
-    if(grp.userData.pip){pips++;S.seeds[kind]++;save();toast('Попалась косточка! +1 к семенам');efx.emit(h.point,new V3(0,2,1.5),0xf4ead0,.12,1.2,-6)}
+    if(grp.userData.pip){{const q=grp.userData.pq;eatScene.attach(q);PIPS.push(q);const n=PIPS.length,to=new V3((n-1.5)*.42*(man?0:1)+(man?0:0),PIP_Y,.75),fr=q.position.clone(),r0=q.rotation.clone();let t=0;eAnims.push(dt=>{t=Math.min(1,t+dt/.9);const e=ease(t);q.position.lerpVectors(fr,to,e);q.position.y=lerp(fr.y,PIP_Y,t*t)+Math.sin(Math.PI*t)*.9;q.rotation.set(lerp(r0.x,Math.PI/2-.08,e)+(1-e)*6,r0.y*(1-e),lerp(r0.z,.5+n*.7,e));if(t>=1)sfx.tick();return t<1})}pips++;S.seeds[kind]++;save();toast('Попалась косточка! +1 к семенам');efx.emit(h.point,new V3(0,2,1.5),0xf4ead0,.12,1.2,-6)}
     eatHUD(null,eaten<nS?`Долька ${eaten} из ${nS}`:'',.35+eaten/nS*.65);
     if(eaten>=nS){E.done=true;stage='done';sparkleE(new V3(0,1.2,0));core.visible=false;
      S.seeds[kind]-=pips;setTimeout(()=>finishEat(kind,pips,`${name} съеден!`,`Все ${nS} долек — твои. Найдено косточек: ${pips}. Посади их, и через неделю вырастет новое дерево.`),500)}}},
@@ -2555,7 +2615,7 @@ let last=performance.now(),hudT=0;
 renderer.shadowMap.autoUpdate=false;let frameN=0;
 function loop(t){requestAnimationFrame(loop);gqTick(t-last);const dt=clamp((t-last)/1000,0,.05);last=t;gTime.value+=dt;
  // тени обновляем через кадр: глазу незаметно, а работы вдвое меньше
- if(mode!=='garden'||++frameN%2===0)renderer.shadowMap.needsUpdate=true;
+ if(mode!=='garden'||++frameN%(GQ.lv>=3?5:GQ.lv>=2?3:2)===0)renderer.shadowMap.needsUpdate=true;
  if(sun.shadow.map)grassU.uSM.value=sun.shadow.map.texture;
  if(mode==='garden'){updateSky();wxApply(dt);updateGarden(dt);updateBees(dt);
   if(drone){}else{if(focusGoal){const prev=controls.target.clone();controls.target.lerp(focusGoal.t,1-Math.exp(-3.4*dt));camera.position.add(controls.target.clone().sub(prev));const off=camera.position.clone().sub(controls.target);const L=off.length();off.setLength(lerp(L,focusGoal.d,1-Math.exp(-2.9*dt)));camera.position.copy(controls.target).add(off);
