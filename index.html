@@ -1,6 +1,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Аид</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Аид">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -835,18 +839,23 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 // ---------- помощник: справочник фактов и поиск в Википедии (helper.js) ----------
 let factIndex = null, webOn = false;
+let mcp = null;   // в версии на claude.ai интернет доступен только через коннектор поиска
+const canSearch = () => !window.AID_NO_WEB || !!mcp;
+if (window.AID_NO_WEB && window.claude && window.claude.use)
+  claude.use("mcp").then(x => { mcp = x; if (x) setWeb(profile.web, false); }).catch(() => {});
 fetch("facts.json").then(r => r.ok ? r.json() : null).then(f => { if (f) factIndex = buildIndex(f); }).catch(() => {});
 const SITE = "https://narimbayailana19-a11y.github.io/-/";
 function setWeb(on, save = true) {
-  webOn = !window.AID_NO_WEB && !!on;
+  webOn = canSearch() && !!on;
   $("web").setAttribute("aria-checked", String(webOn));
-  $("weblbl").textContent = window.AID_NO_WEB ? "Поиск в интернете: только на сайте" : "Поиск в интернете: " + (webOn ? "вкл" : "выкл");
-  $("web").title = window.AID_NO_WEB ? "Здесь интернет закрыт" : "Если включить, вопросы о фактах, которых нет в памяти Аида, отправляются в Википедию";
+  $("weblbl").textContent = canSearch() ? "Поиск в интернете: " + (webOn ? "вкл" : "выкл") : "Поиск в интернете: только на сайте";
+  $("web").title = !canSearch() ? "Здесь интернет закрыт" : "Если включить, вопросы о фактах, которых нет в памяти Аида, отправляются " + (mcp ? "в сервис Parallel Search" : "в Википедию");
   if (save) setProfile("web", webOn);
 }
 $("web").addEventListener("click", () => {
-  if (window.AID_NO_WEB) { addNote("В этой версии страница не может выходить в интернет. Поиск работает на сайте: " + SITE); return; }
+  if (!canSearch()) { addNote("Здесь страница не может выходить в интернет. Поиск работает на сайте: " + SITE); return; }
   setWeb(!webOn); refocus();
+  if (webOn && mcp) addNote("Поиск здесь идёт через коннектор Parallel Search: вопрос о факте отправляется в этот сервис. Если коннектор не добавлен: claude.ai → Настройки → Коннекторы → Parallel Search.");
 });
 // ответ не от нейросети: текст и подпись, откуда он
 function say(text, label, url, bubble = addRow("bot")) {
@@ -860,18 +869,30 @@ const PRONOUN = /(?<!\p{L})(он|она|оно|они|его|её|ее|их|ем
 async function fromWeb(last, want) {   // true — ответ из Википедии показан
   const prev = history.length >= 3 && PRONOUN.test(last) ? searchTerms(history[history.length - 3]).join(" ") + " " : "";   // «а сколько ему лет?»
   const bubble = addRow("bot");
-  bubble.innerHTML = '<span class="dots"><i></i><i></i><i></i><small>ищет в Википедии</small></span>';
+  bubble.innerHTML = `<span class="dots"><i></i><i></i><i></i><small>ищет в ${mcp ? "интернете" : "Википедии"}</small></span>`;
   setStatus("busy", "ищет…");
+  const lang = want || langOf(last) || "ru";
   try {
-    const r = await wikiSearch(prev + last, want || langOf(last) || "ru", u => fetch(u, { signal: AbortSignal.timeout?.(12000) }));
-    if (r) { say(r.text, "🌐 Википедия: " + r.title, r.url, bubble); return true; }
-    bubble.closest(".row").remove(); addNote("В Википедии подходящего не нашлось, отвечаю сам.");
-  } catch { bubble.closest(".row").remove(); addNote("Поиск не удался (нет связи с Википедией), отвечаю сам."); }
+    const r = mcp ? await connectorSearch(prev + last, lang, mcp)
+      : await wikiSearch(prev + last, lang, u => fetch(u, { signal: AbortSignal.timeout?.(12000) }));
+    if (r) { say(r.text, (mcp ? "🌐 " : "🌐 Википедия: ") + r.title, r.url, bubble); return true; }
+    bubble.closest(".row").remove(); addNote("Подходящего не нашлось, отвечаю сам.");
+  } catch (e) { bubble.closest(".row").remove(); addNote(searchError(e) + " Отвечаю сам."); }
   return false;
+}
+function searchError(e) {
+  if (!mcp) return "Поиск не удался (нет связи с Википедией).";
+  const code = e && e.code;
+  if (code === "server_not_connected" || code === "selection_required") return "Коннектор поиска не подключён: claude.ai → Настройки → Коннекторы → Parallel Search.";
+  if (code === "needs_reauth") return "Коннектор Parallel Search нужно переподключить в настройках claude.ai.";
+  if (["not_in_manifest", "approval_required", "blocked_by_policy", "not_granted", "consent_required", "capability_disabled"].includes(code))
+    return "Странице не разрешено пользоваться поиском.";
+  console.warn("поиск", e);
+  return "Поиск не удался.";
 }
 async function helperAnswer(last, want) {
   if (searchAsked(last)) {
-    if (!webOn) { say(window.AID_NO_WEB ? "В этой версии интернета нет. Поиск работает на сайте." : "Поиск в интернете выключен. Нажми кнопку «🌐» внизу и спроси ещё раз.", "помощник Аида", window.AID_NO_WEB ? SITE : null); return true; }
+    if (!webOn) { say(canSearch() ? "Поиск в интернете выключен. Нажми кнопку «🌐» внизу и спроси ещё раз." : "Здесь интернета нет. Поиск работает на сайте.", "помощник Аида", canSearch() ? null : SITE); return true; }
     return fromWeb(last, want);
   }
   const fact = /подробн|толығырақ|in detail/i.test(last) ? null : findFact(factIndex, last);
@@ -1237,8 +1258,8 @@ const weightCache = {
     }).catch(e => { this.db = null; throw e; });
   },
   async getMany(keys) {   // всё одним запросом; при любой ошибке — пусто, тогда просто качаем
-    try {
-      const db = await Promise.race([this.open(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000))]);
+    for (let attempt = 0; attempt < 2; attempt++) try {   // после долгого перерыва база может открываться не с первого раза
+      const db = await Promise.race([this.open(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000))]);
       return await new Promise(res => {
         const st = db.transaction("weights").objectStore("weights"), out = {};
         let left = keys.length;
@@ -1248,7 +1269,8 @@ const weightCache = {
           r.onerror = () => { if (!--left) res(out); };
         }
       });
-    } catch (e) { return {}; }
+    } catch (e) { this.db = null; }
+    return {};
   },
   async put(key, value) {   // ждём, пока транзакция действительно запишется на диск
     try {
@@ -1274,13 +1296,22 @@ const decode64 = t => {
   return part;
 };
 // веса: что уже есть в браузере — берём оттуда, недостающие части качаем одновременно и сразу сохраняем
-async function getWeights(meta, key, quiet = false) {   // quiet: фоновая докачка, без полосы загрузки и без сборки
-  const n = meta.parts.length, keys = meta.parts.map((_, k) => key + ":" + k);
-  const stored = await weightCache.getMany([key, ...keys]);
+// Запись "<модель>:meta" помнит последнюю целиком сохранённую версию {meta, slot}. Новая версия качается в другое место (slot),
+// поэтому после обновления страница сразу открывается с прежней моделью, а не заставляет ждать.
+const partKey = (key, slot, k) => key + (slot ? ":" + slot : "") + ":" + k;
+const savedRecord = async key => (await weightCache.getMany([key + ":meta"]))[key + ":meta"];
+// quiet: фоновая докачка без полосы загрузки и сборки, возвращает true, если всё сохранено; cachedOnly: только из браузера
+async function getWeights(meta, key, quiet = false, slot = "", cachedOnly = false) {
+  const n = meta.parts.length, keys = meta.parts.map((_, k) => partKey(key, slot, k));
+  const stored = await weightCache.getMany([key, key + ":meta", ...keys]);
+  const rec = stored[key + ":meta"];
+  const remember = () => rec && rec.meta.ver === meta.ver && rec.slot === slot ? true : weightCache.put(key + ":meta", { meta, slot });
   const whole = stored[key];   // кэш старого вида (вся модель одной записью) тоже годится
   if (whole && whole.ver === meta.ver && whole.buf && whole.buf.byteLength === meta.size) return whole.buf;
   const parts = keys.map(k => stored[k] && stored[k].ver === meta.ver ? stored[k].data : null);
   const missing = parts.map((p, k) => p ? -1 : k).filter(k => k >= 0);
+  if (cachedOnly && missing.length) return null;
+  let ok = true;
   if (missing.length) {
     const total = meta.size * 4 / 3, have = parts.reduce((a, p) => a + (p ? p.length * 4 / 3 : 0), 0);
     const got = new Array(n).fill(0);
@@ -1304,11 +1335,12 @@ async function getWeights(meta, key, quiet = false) {   // quiet: фоновая
     if (quiet) { for (const k of missing) await one(k); }   // в фоне по одной части: не мешаем чату
     else await Promise.all(missing.map(one));
     if (!quiet) $("loadtxt").textContent = "сохраняю веса в браузере, чтобы больше не качать…";
-    const ok = (await Promise.all(saves)).every(Boolean);
+    ok = (await Promise.all(saves)).every(Boolean);
     if (ok && whole) weightCache.del([key]);   // старая запись другой версии больше не нужна
     if (!ok) console.warn("кэш весов: браузер не дал сохранить, в следующий раз веса скачаются снова");
   }
-  if (quiet) return null;
+  if (ok) await remember();
+  if (quiet) return ok;
   const buf = new Uint8Array(meta.size);
   let off = 0;
   for (const p of parts) { buf.set(p, off); off += p.length; }
@@ -1348,14 +1380,30 @@ function renderModels() {
     pick.append(b);
   }
 }
+const stale = new Set();   // модели, открытые прежней версией: новую докачиваем в фоне
+async function fetchInBackground(m) {
+  const mt = await (await fetch(m.meta)).json();
+  const rec = await savedRecord(m.key);
+  const slot = !rec ? "" : rec.meta.ver === mt.ver ? rec.slot : rec.slot === "b" ? "" : "b";
+  if (!await getWeights(mt, m.key, true, slot)) return false;
+  if (rec && slot !== rec.slot) await weightCache.del(rec.meta.parts.map((_, k) => partKey(m.key, rec.slot, k)));
+  return true;
+}
 // уже собранные модели держим в памяти вкладки: обратное переключение мгновенное (не больше двух — они большие)
 const loaded = new Map();
 async function loadModel(m) {
   let L = loaded.get(m.id);
   if (!L) {
-    const mt = await (await fetch(m.meta)).json();
     // веса один раз скачиваются и остаются в браузере; при следующих заходах грузятся оттуда за доли секунды
-    const buf = await getWeights(mt, m.key);
+    const rec = await savedRecord(m.key);
+    let mt = null, buf = null;
+    try { mt = await (await fetch(m.meta)).json(); } catch (e) { if (!rec) throw e; }
+    if (rec && (!mt || mt.ver !== rec.meta.ver)) {   // вышла новая версия (или нет сети): открываем прежнюю сразу
+      buf = await getWeights(rec.meta, m.key, false, rec.slot, true);
+      if (buf) { if (mt) stale.add(m.id); mt = rec.meta; }
+      else if (!mt) throw new Error("нет сети, а сохранённые веса неполные");
+    }
+    if (!buf) buf = await getWeights(mt, m.key, false, rec ? rec.slot : "");
     const tk = new Tokenizer(mt.vocab, mt.merges);
     L = { meta: mt, keep: mt.keep_words || [], tok: tk, gpt: new GPT(mt, buf), bans: banLists(tk, mt.lang_exclusive) };
     m.stored = true;
@@ -1368,15 +1416,14 @@ async function loadModel(m) {
 }
 // остальные модели тихо скачиваются в фоне после первой загрузки: потом переключение — без ожидания загрузки
 async function prefetchModels() {
+  for (const id of [...stale]) {   // обновления открытых моделей
+    try { if (await fetchInBackground(modelOf(id))) { stale.delete(id); addNote("Обновление " + modelOf(id).name + " скачалось, включится при следующем заходе."); } } catch (e) {}
+  }
   const c = navigator.connection;
   if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;   // экономия трафика — не качаем без спроса
   for (const m of MODELS) {
     if (m.ok === false || m.stored || m === curModel) continue;
-    try {
-      const mt = await (await fetch(m.meta)).json();
-      await getWeights(mt, m.key, true);
-      m.stored = true; renderModels();
-    } catch (e) {}
+    try { if (await fetchInBackground(m)) { m.stored = true; renderModels(); } } catch (e) {}
   }
 }
 let switching = false;
@@ -1398,6 +1445,12 @@ async function switchModel(id) {
   $("loader").hidden = true; switching = false; renderModels(); refocus();
 }
 $("modelsel").addEventListener("change", e => switchModel(e.target.value));
+// Safari стирает данные сайтов, куда не заходили неделю. Добавленный на экран «Домой» сайт под это не попадает.
+function homeHint() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (window.AID_NO_WEB || !ios || app) return;
+  addNote("Чтобы iPhone не стирал скачанные модели, добавь Аида на экран «Домой»: «Поделиться» → «На экран „Домой“». С иконки модели скачаются ещё один раз и останутся. Чаты там начнутся заново.");
+}
 (async function boot() {
   const accountReady = connectAccount();
   try {
@@ -1424,6 +1477,7 @@ $("modelsel").addEventListener("change", e => switchModel(e.target.value));
     else newChat("chat");
     $("loader").hidden = true;
     if (!profile.name) await askName();
+    homeHint();
     setStatus("on", "на связи");
     canSend(); refocus();
     setTimeout(() => loadVision().catch(() => {}), 1500);   // зрение подгружаем, пока человек пишет
