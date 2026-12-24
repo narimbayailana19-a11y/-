@@ -182,4 +182,36 @@ async function wikiSearch(question, lang, fetchFn = (...a) => fetch(...a)) {
   return { text, title: top.p.title, url: host + "/wiki/" + encodeURIComponent(top.p.title.replace(/ /g, "_")) };
 }
 
-if (typeof module !== "undefined") module.exports = { concepts, buildIndex, findFact, searchAsked, looksFactual, searchTerms, wikiSearch, MATCH_MIN };
+// ---------- поиск через коннектор Claude (версия на claude.ai: там страница не может сама выйти в интернет) ----------
+const SEARCH_SERVER = "Parallel Search", SEARCH_TOOL = "web_search";
+const plain = md => String(md).replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, " ")
+  .replace(/\u0301/g, "").replace(/[#*_`>|]+/g, " ").replace(/\s+/g, " ").trim();
+function shortAnswer(terms, raw) {   // пара самых подходящих предложений, не больше 600 знаков
+  const all = sentences(plain(raw)).map(s => s.trim()).filter(s => s.length > 25);
+  if (!all.length) return plain(raw).slice(0, 600);
+  let best = 0;
+  all.slice(0, 40).forEach((s, i) => { if (hits(terms, s) > hits(terms, all[best])) best = i; });
+  const text = all.slice(best, best + 3).join(" ");
+  return text.length > 600 ? text.slice(0, 597).replace(/\s+\S*$/, "") + "…" : text;
+}
+async function connectorSearch(question, lang, mcp) {
+  const terms = searchTerms(question);
+  if (!terms.length) return null;
+  const asked = question.replace(ASK_SEARCH, "").trim() || question;
+  const hint = { ru: " (источники на русском языке)", kk: " (қазақ тіліндегі дереккөздер)" }[lang] || "";
+  const res = await mcp.callTool(SEARCH_SERVER, SEARCH_TOOL, { objective: asked + hint, search_queries: [terms.slice(0, 6).join(" ")] });
+  let data = res.payload;
+  if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) {} }
+  if (typeof data === "string") {   // коннектор ответил простым текстом
+    const url = (data.match(/https:\/\/[^\s)\]"]+/) || [""])[0], text = shortAnswer(terms, data);
+    return text ? { text, title: "результат поиска", url } : null;
+  }
+  const found = (data && (data.results || data.search_results) || []).slice(0, 5).map(r => ({
+    title: plain(r.title || "").slice(0, 80), url: String(r.url || ""), body: [].concat(r.excerpts || r.excerpt || r.snippet || r.content || []).join(" ") }))
+    .filter(r => r.body);
+  if (!found.length) return null;
+  const top = found.reduce((a, b) => hits(terms, b.title + " " + b.body) > hits(terms, a.title + " " + a.body) ? b : a);
+  return { text: shortAnswer(terms, top.body), title: top.title || "источник", url: top.url };
+}
+
+if (typeof module !== "undefined") module.exports = { concepts, buildIndex, findFact, searchAsked, looksFactual, searchTerms, wikiSearch, connectorSearch, MATCH_MIN };
